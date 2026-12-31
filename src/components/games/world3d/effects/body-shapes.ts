@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, SphereGeometry, Vector3 } from "three"
 import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
 import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack";
 import { loadHeroCore, type HeroCore } from "../hero/hero-library";
-import { growHorse, growSkeleton, growSword, growTentacles, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
+import { growHorse, growSkeleton, growSword, growTentacles, growWings, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
 import { growDryad, growFlame, growGolem, growShade } from "./risen-bodies";
 
 /// Тіло, порізане на шматки: aPiece — осередок шматка в позі спокою та його випадкове число.
@@ -42,14 +42,13 @@ export class BodyShapes {
   }
 }
 
-const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad };
+const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, wings: growWings };
 
 async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
   const grown = GROWN[form]?.();
   if (grown) return { facts: describeLimb(form, grown.bones), shape: cutIntoPieces(grown.corners, 1) };
   if (form === "eye") return buildEye();
   if (form === "palm" || form === "fist" || form === "grasp") return buildHand(await loadHeroCore("/world3d/figures", signal));
-  if (form === "wings") return keepWings(await loadBeast("drake", quality, signal));
   if (form === "jaw") return keepJaw(await loadBeast("wolf", quality, signal));
   const { facts, corners } = await loadBeast(form, quality, signal);
   const along = corners.map(({ spot }) => spot.z);
@@ -89,10 +88,6 @@ const findMiddle = ({ bones }: CreatureFacts, start: string) => {
   return near.reduce((sum, { at }) => sum.add(new Vector3(...at)), new Vector3()).divideScalar(near.length);
 };
 
-const keepWings = (beast: Loose) => {
-  const reach = findMost(beast.corners.map(({ spot }) => Math.abs(spot.x)));
-  return keepBones(beast, (name) => /^(wing|flap|finger)/.test(name), "wing1", reach * 2);
-};
 const keepJaw = (beast: Loose) => keepBones(beast, (name) => /^(head|jaw|ear|neck2)/.test(name), "head", 0.42);
 
 /// Кисть героя: пальці вгору, долоня вздовж +Z, зап'ясток над початком, уся висота — одиниця.

@@ -10,6 +10,7 @@ import { BodyShapes } from "./body-shapes";
 import { EffectBlocks } from "./effect-blocks";
 import { EffectClock } from "./effect-clock";
 import { EffectBands } from "./effect-bands";
+import { EffectBreakers } from "./effect-breakers";
 import { EffectClouds } from "./effect-clouds";
 import { EffectCrystals } from "./effect-crystals";
 import type { EffectCue, EffectTarget } from "./effect-cue";
@@ -18,6 +19,7 @@ import { EffectFlash } from "./effect-flash";
 import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
 import { EffectGlobes } from "./effect-globes";
+import { EffectWhirlpools } from "./effect-whirlpools";
 import { EffectGusts } from "./effect-gusts";
 import { EffectLiquids } from "./effect-liquids";
 import { EffectPlants } from "./effect-plants";
@@ -37,6 +39,7 @@ import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
 import { DoubleFigure } from "./double-figure";
 import { createGhostSample } from "./ghost-figure";
+import { VanishFigure } from "./vanish-figure";
 import { VeilFigure, type SkinChange } from "./veil-figure";
 import { SceneDepth } from "./scene-depth";
 
@@ -78,7 +81,9 @@ export class EffectStage {
   readonly bands: EffectBands;
   readonly threads: EffectThreads;
   readonly liquids: EffectLiquids;
+  readonly breakers: EffectBreakers;
   readonly globes: EffectGlobes;
+  readonly whirlpools: EffectWhirlpools;
   readonly gusts: EffectGusts;
   readonly pools: EffectPools;
   readonly signs: EffectSigns;
@@ -132,7 +137,9 @@ export class EffectStage {
     const tools = { shared, clock: this.clock, depth: this.depth, noise: this.noise };
     this.threads = new EffectThreads(this.clock, shared, this.depth);
     this.liquids = new EffectLiquids(this.clock, shared, this.depth, this.noise);
+    this.breakers = new EffectBreakers(this.clock, shared, this.depth, this.noise, base.isCalm);
     this.globes = new EffectGlobes(this.clock, shared, this.depth, this.noise);
+    this.whirlpools = new EffectWhirlpools(this.clock, shared, this.depth, this.noise);
     this.gusts = new EffectGusts(this.clock, shared, this.depth, this.noise);
     this.pools = new EffectPools(tools);
     this.signs = new EffectSigns(tools);
@@ -348,7 +355,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.globes, this.gusts, this.blocks, this.rifts];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.breakers, this.globes, this.whirlpools, this.gusts, this.blocks, this.rifts];
   }
 
   private listMeshes() {
@@ -358,7 +365,7 @@ export class EffectStage {
 
 export const findVolumeCenter = (volume: SpellVolume) => toMeters(volume.origin);
 
-/// Пелена одягає і фігурку, і тіло зі скелетом, а це дві програми. Схований зразок збирають разом зі сценою, а не посеред кадру.
+/// Пелена й зникнення одягають і фігурку, і тіло зі скелетом, а це різні програми. Схований зразок збирають разом зі сценою, а не посеред кадру.
 function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   const root = new Group();
   const skinned = new SkinnedMesh();
@@ -372,8 +379,10 @@ function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   const white = { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" };
   const changes = (["body", "weapon"] as const).map((on): SkinChange => ({ step: { pattern: "whole", course: "spots", on, cover: 1, glow: 0 }, seed: 0, isCalm: false, uniforms: skinUniforms }));
   const veils = [undefined, ...changes].map((change) => new VeilFigure(root, 0, 1, white, undefined, change));
+  const vanish = new VanishFigure(root, { floor: 0, height: 1, edge: white.edge, isFromTop: false, uniforms: skinUniforms });
+  vanish.hide(0.5);
   root.remove(...bodies);
-  return { root, dispose: () => { root.removeFromParent(); veils.forEach((veil) => veil.dispose()); } };
+  return { root, dispose: () => { root.removeFromParent(); [...veils, vanish].forEach((veil) => veil.dispose()); } };
 }
 
 /// Те саме для тіні й привида: фарба двійника теж має бути зібрана наперед для тіл зі скелетом і без.

@@ -1,15 +1,16 @@
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Quaternion, Vector3, type InstancedBufferGeometry } from "three";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EffectStage, type EffectBase, type EffectShow } from "@/components/games/world3d/effects/effect-stage";
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, rift, thread } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, inscribe, limb, pour, react, rift, thread, fume } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
-const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"];
-const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool"];
+const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"];
+const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller"];
+const GASES = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const;
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const SPIRITS = ["soul", "echo", "ancestor"] as const;
 const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
@@ -41,7 +42,7 @@ function openShow(isCalm: boolean, hasSkeleton: boolean) {
   const stage = new EffectStage(base);
   const [origin, ...points] = actors.map(({ spot }) => spot.clone().setY(1.2));
   const colors = Object.fromEntries(Object.entries(PALETTE).map(([name, tone]) => [name, new Color(tone)])) as EffectShow["colors"];
-  const show = { startAt: 0, from: origin, findPalm: () => origin.clone(), origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
+  const show = { startAt: 0, from: origin, towards: new Vector3(1, 0, 0), findPalm: () => origin.clone(), origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
   return { stage, show, scene, actors };
 }
 
@@ -56,6 +57,7 @@ function readShown({ scene }: ReturnType<typeof openShow>) {
 const STEPS: [string, EffectStep][] = [
   ...WAYS.map((way): [string, EffectStep] => [`нитка ${way}`, thread(way, "targets", 3, 0.01, LASTS)]),
   ...LIQUIDS.map((form): [string, EffectStep] => [`рідина ${form}`, pour(form, "targets", 2, 0.3, LASTS)]),
+  ...GASES.map((form): [string, EffectStep] => [`хмара ${form}`, fume("center", 3, 2, LASTS, { form })]),
   ...MOTIONS.map((motion): [string, EffectStep] => [`двійник ${motion}`, double("shadow", "targets", motion, [0.5, 0, 0], LASTS)]),
   ...SPIRITS.flatMap((spirit) => MOTIONS.map((motion): [string, EffectStep] => [`привид ${spirit} ${motion}`, double("ghost", "targets", motion, [0.5, 0, 0], LASTS, { spirit })])),
   ...RIFTS.map(([shape, inside]): [string, EffectStep] => [`розріз ${shape} ${inside}`, rift(shape, inside, "targets", 1, 2, LASTS)]),
@@ -98,4 +100,41 @@ it("рука тримає долоню, поки до неї тягнуться 
   stage.stageShow(() => stageStep(stage, show, thread("hand", "targets", 2, 0.01, LASTS)));
   stage.update(FRAME);
   expect(actors[0].figure.offerPalm).toHaveBeenCalled();
+});
+
+describe("зникнення справжньої постаті", () => {
+  const vanish = (isCalm: boolean) => {
+    const { stage, show, actors } = openShow(isCalm, true);
+    const body = actors[1].figure.root.children[0];
+    const run = (seconds: number) => { for (let passed = 0; passed < seconds && stage.clock.isBusy; passed += FRAME) stage.update(FRAME); };
+    stage.clock.keepUntil(LASTS / 1000 + 0.3);
+    const owner = stage.stageShow(() => stageStep(stage, show, react("vanish", 1, LASTS)));
+    run(0.6);
+    expect(body.layers.mask).toBe(0);
+    const expectWhole = () => {
+      expect([body.layers.mask, body.renderOrder]).toEqual([1, 0]);
+      expect(actors[1].figure.root.children).toEqual([body]);
+    };
+    return { stage, owner, run, expectWhole };
+  };
+
+  it.each([false, true])("минає саме; спокійно: %s", (isCalm) => {
+    const { stage, run, expectWhole } = vanish(isCalm);
+    run(0.55);
+    expect(stage.clock.isBusy).toBe(true);
+    expectWhole();
+    stage.dispose();
+  });
+
+  it.each([false, true])("вертається, коли показ скасували чи прибрали сцену; спокійно: %s", (isCalm) => {
+    const canceled = vanish(isCalm);
+    canceled.stage.cancel(canceled.owner);
+    canceled.expectWhole();
+    const cleared = vanish(isCalm);
+    cleared.stage.clear();
+    cleared.expectWhole();
+    const closed = vanish(isCalm);
+    closed.stage.dispose();
+    closed.expectWhole();
+  });
 });
