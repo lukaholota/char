@@ -1,8 +1,8 @@
 import type { CastShow, Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import type { BodyPart, FlameMatter } from "@/rules/world3d/spells/effect-steps";
-import { drawGlow, findSprite, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
-import { findAnchors, findBodyLayer, findBodyScale, listHotColors, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
+import { drawGlow, findSprite, mix, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
+import { easeOut, findAnchors, findBodyLayer, findBodyScale, findHeldAngle, listHotColors, listLeaps, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 const FULL_TURN = Math.PI * 2, GOLDEN_TURN = Math.PI * (3 - Math.sqrt(5));
 const TONGUE_MS = 620;
@@ -48,7 +48,55 @@ const paintRow = (step: StepOf<"tongues">, row: NonNullable<StepOf<"tongues">["r
   };
 });
 
-export const paintTongues: StepPainter<"tongues"> = (step, show, seed) => step.row ? paintRow(step, step.row, show, seed) : findAnchors(step, show).map((anchor) => {
+/// Частки довжини меча, де починається й закінчується лезо.
+const BLADE_FROM = 0.2, BLADE_TO = 0.96;
+const DRIPS_AFTER = 0.8;
+/// Полум'я сидить на лезі меча в руці; те, що біжить, дістається вістря й скрапує на землю.
+const paintBlade = (step: StepOf<"tongues">, blade: number, show: CastShow, seed: number): Painting[] => findAnchors(step, show).map((anchor) => {
+  const random = createRandom(seed + anchor.index * 31), { palette } = show.presentation, scale = findBodyScale(anchor), angle = findHeldAngle(show), long = blade * scale, runs = step.isRunning ?? false;
+  const tongues = Array.from({ length: step.amount }, (_, index) => ({ at: (index + random()) / step.amount, size: step.size * scale * (0.8 + random() * 0.6), aside: (random() - 0.5) * step.spread * scale, beat: random(), pace: 0.8 + random() * 0.5, variant: index }));
+  const findSpot = (share: number, aside: number): Spot => { const far = long * mix(BLADE_FROM, BLADE_TO, share); return { x: anchor.x + Math.cos(angle) * far - Math.sin(angle) * aside, y: anchor.y + Math.sin(angle) * far + Math.cos(angle) * aside }; };
+  return {
+    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
+    paint: (ctx, ms) => {
+      const lit = easeOut(Math.min(1, ms / 420)), shown = smooth(step.lasts, step.lasts - 450, ms);
+      if (step.burns === "bright") drawGlow(ctx, findSpot(0.55, 0), long * 1.1, palette.edge, 0.45 * lit * shown);
+      for (const { at, size, aside, beat, pace, variant } of tongues) {
+        const life = ms / TONGUE_MS * pace + beat, beats = life % 1, along = runs ? (at + ms / 900 * pace) % 1 : at, drip = runs ? Math.max(0, along - DRIPS_AFTER) / (1 - DRIPS_AFTER) : 0;
+        if (along > lit) continue;
+        const spot = findSpot(Math.min(along, runs ? DRIPS_AFTER + 0.2 : 1), aside);
+        drawTongue(ctx, { x: spot.x, y: spot.y + drip ** 2 * 0.4 * scale - size * 0.2 * beats, angle: Math.atan2(Math.sin(angle) * 0.35 - RISES, Math.cos(angle) * 0.35) + Math.sin(ms / 95 + beat * 9) * 0.25, size: widenThin(ctx, size, 11) * (0.5 + 0.6 * Math.sin(Math.PI * beats)) * (1 - drip * 0.6), variant: variant + Math.floor(life), alpha: shown * smooth(0, 0.2, beats) * smooth(1, 0.6, beats) }, step.burns, palette);
+      }
+    },
+  };
+});
+
+const LEAP_MS = 300;
+const LEAP_TAIL = 7;
+/// Полум'я стрибає дугою від влученої цілі на сусіда й спалахує на ньому.
+const paintLeap = (step: StepOf<"tongues">, from: Spot, next: Anchor, show: CastShow, seed: number): Painting[] => [{
+  layer: "top", startsAt: next.startsAt, lasts: LEAP_MS + 160,
+  paint: (ctx, ms) => {
+    const { palette } = show.presentation, high = Math.hypot(next.x - from.x, next.y - from.y) * 0.24;
+    for (let part = LEAP_TAIL; part >= 0; part--) {
+      const share = ms / LEAP_MS - part * 0.07;
+      if (share <= 0 || share >= 1) continue;
+      const at = { x: mix(from.x, next.x, share), y: mix(from.y, next.y, share) - Math.sin(Math.PI * share) * high }, size = step.size * (1.5 - part * 0.13);
+      if (!part) drawGlow(ctx, at, size * 2.2, palette.edge, 0.6);
+      drawTongue(ctx, { ...at, angle: Math.atan2(from.y - next.y - Math.cos(Math.PI * share) * high * -3, from.x - next.x), size: widenThin(ctx, size, 13), variant: part + Math.floor(ms / 70), alpha: 0.95 - part * 0.09 }, step.burns, palette);
+    }
+  },
+}, lickBody({ ...step, lasts: step.lasts - LEAP_MS }, { ...next, startsAt: next.startsAt + LEAP_MS }, show, seed)];
+
+export const paintTongues: StepPainter<"tongues"> = (step, show, seed) => {
+  if (step.row) return paintRow(step, step.row, show, seed);
+  if (step.blade) return paintBlade(step, step.blade, show, seed);
+  const anchors = findAnchors(step, show), licked = anchors.map((anchor) => lickBody(step, anchor, show, seed));
+  if (!step.leaps || !anchors.length) return licked;
+  return [...licked, ...listLeaps(show, step.when).flatMap(({ struck, next }, index) => paintLeap(step, struck, { ...next, index, startsAt: anchors[0].startsAt }, show, seed + 7 + index))];
+};
+
+function lickBody(step: StepOf<"tongues">, anchor: Anchor, show: CastShow, seed: number): Painting {
   const random = createRandom(seed + anchor.index * 31), { palette } = show.presentation, isBody = step.place === "targets" || step.place === "source", scale = step.place === "center" ? 1 : findBodyScale(anchor), lives = Math.min(TONGUE_MS, step.lasts);
   /// Живий вогонь охоплює все тіло від ступень, решта лиже лише край.
   const isWhole = isBody && step.burns === "bright" && (step.on ?? "body") === "body";
@@ -70,4 +118,4 @@ export const paintTongues: StepPainter<"tongues"> = (step, show, seed) => step.r
       }
     },
   };
-});
+}

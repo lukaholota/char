@@ -64,7 +64,7 @@ describe("малювання кроків постановки на пласкі
       const name = LOOK_FIELDS.map((field) => String(Reflect.get(step, field) ?? "")).join(" ");
       if (!looks.has(name)) looks.set(name, [key, step]);
     }
-    const single = buildShow("RULES_2014", "fireball"), fireball = { ...single, marks: [...single.marks, { ...single.marks[0], key: "creature-2", x: 9 }] }, unseen: string[] = [];
+    const single = buildShow("RULES_2014", "fireball"), fireball = { ...single, marks: [...single.marks, { ...single.marks[0], key: "creature-2", x: 9 }], figures: [CASTER, { key: "creature-3", x: 3, y: 1, radius: 0.75 }] }, unseen: string[] = [];
     for (const [name, [key, step]] of looks) {
       let strokes = 0;
       const ctx = new Proxy(createCheckedContext(), { get: (own, call: string) => { if (["drawImage", "fill", "stroke", "fillRect", "putImageData"].includes(call)) strokes++; return Reflect.get(own, call); } });

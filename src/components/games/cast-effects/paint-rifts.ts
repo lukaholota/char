@@ -137,8 +137,45 @@ function drawFog(ctx: Ctx, { middle, wide, high, seed }: Rift, ms: number, color
   }
 }
 
+const CLOUDS = 9;
+/// Далеке ясне небо: просинь угорі, сяйво при обрії й хмари на кількох глибинах, що пливуть повз.
+function drawSky(ctx: Ctx, { middle, wide, high, palette, seed }: Rift, _: Opening, ms: number): void {
+  const random = createRandom(seed + 9), depth = ctx.createLinearGradient(0, middle.y - high / 2, 0, middle.y + high / 2);
+  for (const [stop, color] of [[0, mixColors("#3f78b4", palette.edge, 0.2)], [0.6, mixColors("#a9d0ea", palette.body, 0.25)], [1, mixColors("#fff6df", palette.core, 0.3)]] as const) depth.addColorStop(stop, color);
+  ctx.fillStyle = depth;
+  ctx.fillRect(middle.x - wide, middle.y - high, wide * 2, high * 2);
+  drawGlow(ctx, { x: middle.x + wide * 0.12, y: middle.y + high * 0.12 }, wide * 0.8, "#fff8e2", 0.75);
+  for (let cloud = 0; cloud < CLOUDS; cloud++) {
+    const near = cloud / CLOUDS, drift = (random() + ms / 1000 * (0.03 + near * 0.09)) % 1, at = { x: middle.x + (drift - 0.5) * wide * 1.9, y: middle.y + (0.34 - near * 0.62 + random() * 0.12) * high }, size = wide * (0.34 + near * 0.5);
+    stampSprite(ctx, findSprite("smoke", cloud, ["#8fa9c2", "#c9d8e6"]), { x: at.x, y: at.y + size * 0.09, size, angle: 0, stretch: 0.5, alpha: 0.5 });
+    stampSprite(ctx, findSprite("mist", cloud, ["#eef4fa", "#ffffff"]), { ...at, size, angle: 0, stretch: 0.46, alpha: 0.95 });
+  }
+}
+
+const TRUNKS = 9, GLIMMERS = 9;
+/// Лісовий присмерк: світла імла вглибині, перед нею стовбури, листя згори й вогники між ними.
+function drawHollow(ctx: Ctx, { middle, wide, high, palette, seed }: Rift, _: Opening, ms: number): void {
+  const random = createRandom(seed + 11), now = ms / 1000, foot = middle.y + high * 0.46;
+  fillArea(ctx, middle, wide, high, "#10261f");
+  drawGlow(ctx, { x: middle.x, y: middle.y + high * 0.1 }, Math.max(wide, high) * 0.85, mixColors("#6fa884", palette.body, 0.4), 0.85);
+  for (let trunk = 0; trunk < TRUNKS; trunk++) {
+    const near = trunk / (TRUNKS - 1), x = middle.x + (((trunk * 0.618) % 1) - 0.5) * wide * 1.15, thick = wide * (0.03 + near * 0.075), lean = (random() - 0.5) * wide * 0.16;
+    ctx.fillStyle = mixColors("#3d6b57", "#0a1411", near);
+    fillQuad(ctx, { x: x + lean - thick * 0.36, y: middle.y - high * 0.6 }, { x: x + lean + thick * 0.36, y: middle.y - high * 0.6 }, { x: x + thick * 0.75, y: foot + near * high * 0.1 }, { x: x - thick * 0.75, y: foot + near * high * 0.1 });
+    if (trunk % 3 === 1) stampSprite(ctx, findSprite("mist", trunk, ["#4f8a6c", "#9ccfae"]), { x: middle.x + Math.sin(now * 0.4 + trunk) * wide * 0.2, y: middle.y + high * 0.26, size: wide * 1.1, angle: 0, stretch: 0.4, alpha: 0.4 });
+  }
+  for (let leaf = 0; leaf < 14; leaf++) {
+    const side = random() * 2 - 1, sway = Math.sin(now * 1.1 + leaf) * wide * 0.012;
+    stampSprite(ctx, findSprite("blot", leaf, leaf % 3 ? ["#0c1a14", "#16382a"] : ["#1d4a34", "#4c8a5c"]), { x: middle.x + side * wide * 0.55 + sway, y: middle.y - high * (0.5 - Math.abs(side) ** 2 * 0.1 - random() * 0.12) + (leaf % 4 === 0 ? high * 0.9 : 0), size: wide * (0.24 + random() * 0.24), angle: random() * 6, alpha: 0.95 });
+  }
+  for (let glimmer = 0; glimmer < GLIMMERS; glimmer++) {
+    const phase = random() * 6, at = { x: middle.x + (random() - 0.5) * wide * 0.8 + Math.sin(now * 0.8 + phase) * wide * 0.07, y: middle.y + (random() - 0.4) * high * 0.7 + Math.cos(now * 0.6 + phase) * high * 0.05 };
+    drawGlow(ctx, at, wide * 0.1, palette.core, Math.max(0, Math.sin(now * 2 + phase)) * 0.95);
+  }
+}
+
 const INSIDES: Record<RiftStep["inside"], (ctx: Ctx, rift: Rift, opening: Opening, ms: number) => void> = {
-  passage: drawPassage,
+  passage: drawPassage, sky: drawSky, hollow: drawHollow,
   void: (ctx, rift, _, ms) => {
     fillArea(ctx, rift.middle, rift.wide, rift.high, mixColors(rift.palette.dark, "#000000", 0.75));
     drawFog(ctx, rift, ms, [mixColors(rift.palette.dark, "#000000", 0.4), mixColors(rift.palette.edge, rift.palette.dark, 0.3)], 0.6, false);

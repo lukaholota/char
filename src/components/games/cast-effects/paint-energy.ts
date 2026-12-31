@@ -4,8 +4,9 @@ import { findCrossingMs, findFlightMs } from "@/rules/world3d/spells/effect-timi
 import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, isBlackFire, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawChip, drawLeaf } from "./chips";
 import { drawMergingDrops } from "./paint-liquids";
+import { paintSnowballs } from "./paint-snowballs";
 import { paintStream } from "./paint-stream";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, hasCloud, listGoals, listHotColors, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, hasCloud, listGoals, listHotColors, listLeaps, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
 
 const FULL_TURN = Math.PI * 2;
 
@@ -17,6 +18,7 @@ const LEAVES_HAND_SHARE = 0.55;
 export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
   const { head: look } = step;
   if (look === "stream") return paintStream(step, show, seed);
+  if (look === "snowballs") return paintSnowballs(step, show, seed);
   if (!show.source) return [];
   const { palette } = show.presentation;
   const shots = (step.course === "back" ? listReturns(step, show, show.source) : listShots(step, show, show.source)).map(({ start, goal, flightMs, side, startsAt }, index): Painting => {
@@ -140,7 +142,7 @@ function drawBlackTip(ctx: CanvasRenderingContext2D, spot: Spot, angle: number, 
 }
 
 type HeadDrawer = (ctx: CanvasRenderingContext2D, spot: Spot, angle: number, width: number, ms: number, palette: EffectPalette) => void;
-const HEADS: Record<Exclude<StepOf<"flight">["head"], "stream" | "drops">, HeadDrawer> = {
+const HEADS: Record<Exclude<StepOf<"flight">["head"], "stream" | "drops" | "snowballs">, HeadDrawer> = {
   flame: (ctx, spot, angle, width, ms, palette) => {
     const hot = listHotColors(palette);
     drawGlow(ctx, spot, width * 11, palette.edge, 0.7);
@@ -200,6 +202,7 @@ const VOID_SHARE = 0.55;
 export const paintBeam: StepPainter<"beam"> = (step, show, seed) => {
   if (!show.source) return [];
   const { path } = step;
+  if (step.along === "links") return paintLinks(step, show, seed);
   if (path === "void") return paintVoidBeam(step, show, seed);
   const { field, presentation: { palette } } = show, hand = findHand(show, show.source);
   const goals = step.along === "volume" && field && field.shape !== "circle"
@@ -211,6 +214,20 @@ export const paintBeam: StepPainter<"beam"> = (step, show, seed) => {
     paint: (ctx, ms) => BEAMS[path](ctx, { start, goal, ms, step, palette, seed: seed + index * 71 }),
   }));
 };
+
+const EARTHED_METERS = 0.8;
+/// Розряд іде крізь ціль у землю й перескакує на сусідів, а від них теж у землю.
+function paintLinks(step: StepOf<"beam">, show: CastShow, seed: number): Painting[] {
+  const { path } = step, [struck] = findAnchors({ ...step, place: "targets" }, show);
+  if (!struck || path === "void") return [];
+  const leaps = listLeaps(show, step.when).map(({ next }) => next), earth = ({ x, y, radius }: ShownToken, index: number) => {
+    const angle = show.towards + (index % 2 ? 1 : -1) * (0.7 + index * 0.5), at = (far: number) => ({ x: x + Math.cos(angle) * far, y: y + Math.sin(angle) * far });
+    return { start: at(radius * 0.9), goal: at(radius + EARTHED_METERS) };
+  };
+  return [...leaps.map((next) => ({ start: struck, goal: next })), ...[struck, ...leaps, struck].map(earth)].map(({ start, goal }, index) => ({
+    layer: "air", startsAt: struck.startsAt, lasts: step.lasts + BEAM_AFTERGLOW_MS, paint: (ctx, ms) => BEAMS[path](ctx, { start, goal, ms, step, palette: show.presentation.palette, seed: seed + index * 71 }),
+  }));
+}
 
 const BEAM_AFTERGLOW_MS = 420;
 interface BeamShot { start: Spot; goal: Spot; ms: number; step: StepOf<"beam">; palette: EffectPalette; seed: number }

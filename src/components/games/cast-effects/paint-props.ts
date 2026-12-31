@@ -4,7 +4,7 @@ import { findPlateShare, listPlates } from "@/rules/world3d/spells/plate-sets";
 import { listPropPieces, posePiece } from "@/rules/world3d/spells/prop-forms";
 import { drawSolid, LIFT } from "./draw-solid";
 import { drawGlow, mix, smooth, type EffectPalette } from "./effect-brushes";
-import { AIM_KEY, findAnchors, findBodyLayer, findBodyScale, type StepOf, type StepPainter } from "./painting";
+import { AIM_KEY, findAnchors, findBodyLayer, findBodyScale, findHeldAngle, type StepOf, type StepPainter } from "./painting";
 
 type PropStep = StepOf<"prop">;
 type Fading = Pick<PropStep, "ends" | "opensMs" | "lasts">;
@@ -25,8 +25,9 @@ export const paintProps: StepPainter<"prop"> = (step, show, seed) => findAnchors
   /// Обруч на тілі згори обіймає фігуру, а не лежить на її обличчі.
   const isHoop = step.form === "ring" && step.stands === "body" && step.radius === 0 && anchor.key !== AIM_KEY, fit = isHoop ? Math.max(1, anchor.radius * HOOP_SHARE / (step.size * scale)) : 1;
   const course = { motion: step.motion, points: step.points, radius: step.radius, tall: step.tall, size: step.size, turns: step.turns, opens: step.opensMs / 1000, lasts: step.lasts / 1000 };
+  const isHeld = step.stands === "wrist" && step.points === "in" && step.radius === 0;
   /// Лице стоячої речі дивиться на глядача, а те, що вказує шлях, — уздовж пострілу.
-  const facing = step.count === 1 && (step.points === "along" || step.points === "out") ? Math.PI / 2 - show.towards : 0;
+  const facing = step.count === 1 && (step.points === "along" || step.points === "out") ? Math.PI / 2 - show.towards : isHeld ? -Math.PI / 2 - findHeldAngle(show) : 0;
   const style = { form: step.form, matter: step.matter, tint: palette[step.tint], trim: palette[step.trim], core: palette.core };
   return {
     layer: step.stands === "behind" ? "ground" : findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,

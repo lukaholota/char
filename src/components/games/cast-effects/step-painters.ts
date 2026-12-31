@@ -1,6 +1,7 @@
 import type { CastShow } from "@/rules/cast-show";
 import type { EffectStep, EffectStepKind } from "@/rules/world3d/spells/effect-steps";
 import { paintBodies } from "./paint-beasts";
+import { paintBreaths } from "./paint-breaths";
 import { paintCircles } from "./paint-circles";
 import { paintFacet, paintSeam, paintSlash, paintSpirits, paintSyllables, paintVeil, paintWeave } from "./paint-body";
 import { paintCloud } from "./paint-clouds";
@@ -29,7 +30,7 @@ export const STEP_PAINTERS: { [Kind in EffectStepKind]: StepPainter<Kind> } = {
   facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
   surface: paintSurface, crack: paintCrack, fall: paintFall, tongues: paintTongues, growth: paintGrowth, skin: paintSkin,
   thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns, rift: paintRifts, structure: paintStructures, body: paintBodies,
-  prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions, figure: paintWeapons,
+  prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions, breath: paintBreaths, figure: paintWeapons,
 };
 
 const SEED_STRIDE = 613;

@@ -20,7 +20,8 @@ const FADES_MS = 900;
 const FADES_SHARE = 0.3;
 
 /// Істота чи частина тіла, видима згори: збирається зі своєї речовини, живе й тане нею ж; на шматки колеться лише камʼяне.
-export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
+export const paintBodies: StepPainter<"body"> = (given, show, seed) => findAnchors(given, show).map((anchor) => {
+  const step = { ...given, ...given.herd?.[anchor.index % given.herd.length] };
   const body = placeBody(step, anchor, show, seed + anchor.index * 31), closesAt = step.lasts - Math.min(FADES_MS, step.lasts * FADES_SHARE), isBreaking = isStony(step.matter);
   if (step.form === "worm") return { layer: body.layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => drawWorm(ctx, { ...body, anchor, opensMs: step.opensMs, lasts: step.lasts, colors: listMatterColors(step.matter, body.palette), carve: (mold) => BODY_SHAPES.worm.carve(mold, { stir: 0, open: 1 }) }, ms) };
   return {
@@ -42,11 +43,11 @@ export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchor
 });
 
 /// Руки, крила, око й меч — частини закляття; решта — цілі істоти, яких мапа не сміє сховати.
-const LIMBS: readonly BodyStep["form"][] = ["palm", "fist", "grasp", "jaw", "eye", "wings", "sword", "worm"];
+const LIMBS: readonly BodyStep["form"][] = ["palm", "fist", "grasp", "claw", "jaw", "eye", "wings", "sword", "worm"];
 const isStony = (matter: BodyMatter) => matter === "stone" || matter === "plates";
 
 /// Що обіймає фігуру, мусить виступати з-під неї: ширина в її радіусах.
-const LEAST_RADII = { grasp: 3.7, jaw: 3.5, wings: 4.6 } as const;
+const LEAST_RADII = { grasp: 3.7, claw: 3.5, jaw: 3.5, wings: 4.6 } as const;
 /// Дріада згори — ціла крона: з відстанями тривимірної сцени кілька зливалися б в один кущ.
 const CROWN_SPREAD = 2;
 /// Як високо над серединою фігури лежить те, що зависло над головою, — у радіусах фігури на метр висоти.
@@ -57,13 +58,13 @@ function placeBody(step: BodyStep, anchor: Anchor, { presentation: { palette }, 
   const least = !isAimed && form in LEAST_RADII ? anchor.radius * LEAST_RADII[form as keyof typeof LEAST_RADII] : 0, isAround = least > 0;
   const spot = isAround ? { x: anchor.x, y: anchor.y } : { x: anchor.x + aside * spread * scale, y: anchor.y + ahead * spread * scale - (isAimed ? rise * LIFT * scale : rise * RISE_ON_BODY * anchor.radius) };
   const isBeside = !isAimed && Math.hypot(spot.x - anchor.x, spot.y - anchor.y) > 0.2;
-  const heading = form === "eye" || form === "jaw" ? 0 : form === "wings" ? -Math.PI / 2 : form === "sword" ? Math.PI / 2 : form === "tentacles" ? (Math.round(turn) % 2) * Math.PI * 0.8 : isBeside ? Math.atan2(anchor.y - spot.y, anchor.x - spot.x) : towards + turn;
-  return { step, isCreature, palette, spot, heading, lean: form === "grasp" ? heading : 0, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
+  const heading = form === "eye" || form === "jaw" ? 0 : form === "wings" ? -Math.PI / 2 : form === "sword" || form === "claw" ? Math.PI / 2 : form === "tentacles" ? (Math.round(turn) % 2) * Math.PI * 0.8 : isBeside ? Math.atan2(anchor.y - spot.y, anchor.x - spot.x) : towards + turn;
+  return { step, isCreature, palette, spot, heading, lean: form === "grasp" || form === "claw" ? heading : 0, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
 }
 
 /// Звір і крила стоять під фігурами; що хапає чи дивиться — над ними.
 function findLayer({ form }: BodyStep, isAimed: boolean): PaintLayer {
-  if (form === "grasp" || form === "jaw" || form === "eye" || form === "palm" || form === "fist" || form === "sword" || form === "worm") return isAimed ? "air" : "top";
+  if (form === "grasp" || form === "claw" || form === "jaw" || form === "eye" || form === "palm" || form === "fist" || form === "sword" || form === "worm") return isAimed ? "air" : "top";
   return "ground";
 }
 
@@ -80,7 +81,7 @@ function findPose({ form, opensMs, lasts }: BodyStep, ms: number): BodyPose {
   const now = ms / 1000, opens = opensMs / 1000, strikes = opens + STRIKES_AFTER_S, struck = smooth(strikes, strikes + SNAP_S, now), sway = Math.sin(now * 2.7);
   if (form === "palm") return { stir: sway * 0.4, open: smooth(opens * 0.72, opens * 0.72 + 0.45, now) };
   if (form === "fist") return { stir: sway * 0.3, open: 1 - smooth(opens * 0.7, opens * 0.7 + 0.24, now) };
-  if (form === "grasp") return { stir: 0, open: 1 - struck * (0.88 + 0.12 * Math.sin(now * 5)) };
+  if (form === "grasp" || form === "claw") return { stir: 0, open: 1 - struck * (0.88 + 0.12 * Math.sin(now * 5)) };
   if (form === "wings") return { stir: Math.sin(now * 3.4), open: smooth(opens * 0.45, opens * 1.1, now) * (0.92 + 0.08 * Math.sin(now * 3.4)) };
   if (form === "jaw") return { stir: 0, open: smooth(opens * 0.4, opens * 0.9, now) - struck + 0.35 * smooth(strikes + 0.7, strikes + 1, now) };
   if (form === "eye") return { stir: sway, open: smooth(opens * 0.75, opens * 1.05, now) * (1 - bump(opens + 1, 0.24, now)) * smooth(lasts / 1000, lasts / 1000 - 0.5, now) };
@@ -104,6 +105,7 @@ const STONE = ["#1c1815", "#5d554c", "#a79c8c", "#e8dfcf"];
 const listMatterColors = (matter: BodyMatter, { dark, edge, body, core }: EffectPalette): string[] => ({
   hide: [dark, mixColors(dark, edge, 0.6), edge, mixColors(edge, body, 0.75), body], stone: STONE,
   smoke: [mixColors(dark, "#000000", 0.35), mixColors(dark, edge, 0.45), mixColors(edge, body, 0.35)], spirit: [edge, body, core],
+  wisp: [mixColors(edge, body, 0.3), mixColors(edge, body, 0.75), mixColors(body, core, 0.6)],
   veil: [mixColors(dark, edge, 0.6), edge, mixColors(edge, body, 0.6), mixColors(body, core, 0.4)], plates: ["#120f0e", "#48423d", mixColors("#8b847b", edge, 0.14), "#ddd6c8"], fire: ["#0d0504", "#2e130b", mixColors("#6a2a12", edge, 0.3), body],
 }[matter]);
 /// Барви істоти беруть відтінок закляття, а світлість — власну: темна шкіра на темній землі зливалася б у пляму.
@@ -122,8 +124,8 @@ function liftTo(color: string, light: number): string {
   const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255), own = red * 0.3 + green * 0.59 + blue * 0.11;
   return own >= light ? color : mixColors(color, LIGHT, (light - own) / (0.95 - own));
 }
-const CREATURE_HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, plates: 1, fire: 1, smoke: 1, spirit: 0.7, veil: 0.5 };
-const HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, plates: 1, fire: 1, smoke: 0.86, spirit: 0.55, veil: 0.45 };
+const CREATURE_HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, plates: 1, fire: 1, smoke: 1, spirit: 0.7, wisp: 0.6, veil: 0.5 };
+const HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, plates: 1, fire: 1, smoke: 0.86, spirit: 0.55, wisp: 0.48, veil: 0.45 };
 const STIRS = 4;
 const OPENS = 6;
 
@@ -191,7 +193,7 @@ function findShadow(mold: HTMLCanvasElement): HTMLCanvasElement {
 const contours = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const CONTOUR_SHARE = 0.018;
 /// Дух лишається світлом, тож контур у нього ледь помітний.
-const CONTOURS: Record<BodyMatter, number> = { hide: 0.9, stone: 0.9, plates: 0.95, fire: 0.5, smoke: 0.85, spirit: 0.5, veil: 0.35 };
+const CONTOURS: Record<BodyMatter, number> = { hide: 0.9, stone: 0.9, plates: 0.95, fire: 0.5, smoke: 0.85, spirit: 0.5, wisp: 0.3, veil: 0.35 };
 
 /// Темний обвід тримає постать окремо від будь-якої землі.
 function findContour(mold: HTMLCanvasElement): HTMLCanvasElement {
@@ -238,7 +240,7 @@ const PUFFS = 11;
 const MOTES = 16;
 /// Речовина, з якої постать постає й у яку розпадається: дим, камʼяний пил зі скалками чи світні порошинки.
 function drawMatter(ctx: CanvasRenderingContext2D, { step: { form, matter }, isCreature, palette, size, seed }: Body, spot: Spot, ms: number, loose: number, shown: number): void {
-  const random = createRandom(seed + 5), now = ms / 1000, isSmoke = matter === "smoke" || matter === "veil", isAiry = matter === "spirit" || matter === "veil", tones = matter === "smoke" ? listMatterColors("smoke", palette) : isAiry ? [palette.edge, palette.body] : matter === "fire" ? ["#1c1210", "#6b4a3c"] : ["#3a3029", "#9a8b78"];
+  const random = createRandom(seed + 5), now = ms / 1000, isSmoke = matter === "smoke" || matter === "veil" || matter === "wisp", isAiry = matter === "spirit" || matter === "veil" || matter === "wisp", tones = matter === "smoke" ? listMatterColors("smoke", palette) : isAiry ? [palette.edge, palette.body] : matter === "fire" ? ["#1c1210", "#6b4a3c"] : ["#3a3029", "#9a8b78"];
   /// Довкола готової істоти чисто, дим лишається тільки на її появу й розпад.
   const thick = shown * (isSmoke ? (isCreature ? (GRIM.includes(form) ? 0.4 : 0) + loose * 0.6 : (isAiry ? 0.16 : 0.28) + loose * 0.5) : loose * (isAiry ? 0.45 : 0.6));
   if (thick > 0.02) for (let puff = 0; puff < PUFFS; puff++) {

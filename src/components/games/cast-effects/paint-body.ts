@@ -4,6 +4,7 @@ import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprit
 import { AIM_KEY, easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
 import { carveGuardian, moldFigure } from "./molded";
 import { drawPalm } from "./palm";
+import { paintSpeech } from "./paint-breaths";
 
 const FULL_TURN = Math.PI * 2;
 const onArc = ({ x, y }: Spot, radius: number, angle: number): Spot => ({ x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius });
@@ -265,6 +266,26 @@ const SLASHES: Record<StepOf<"slash">["form"], (ctx: CanvasRenderingContext2D, b
     strokeGlowLine(ctx, Array.from({ length: 11 }, (_, ray) => [onArc(anchor, size * (0.35 + out * 0.6), ray * 0.571 + 0.2), onArc(anchor, size * (0.6 + out * (ray % 2 ? 1 : 0.7)), ray * 0.571 + 0.2)]), { width: widenThin(ctx, size * 0.05, 1.8), palette, alpha: shown });
     drawGlow(ctx, anchor, size * 1.8, palette.core, smooth(0.45, 0, share));
   },
+  /// Кігті лишають рвані мокрі борозни: темні всередині, з ясною крайкою; обличчя між ними видно.
+  rake: (ctx, { anchor, share, towards, palette }) => {
+    const { radius } = anchor, across = towards + Math.PI / 2 + 0.35, torn = easeOut(share * 7), shown = smooth(1, 0.55, share);
+    for (let claw = 0; claw < 4; claw++) {
+      const aside = (claw - 1.5) * radius * 0.42, long = radius * (1.25 - Math.abs(claw - 1.5) * 0.22), gash = Array.from({ length: 13 }, (_, part) => {
+        const along = part / 12 * torn, spot = onArc(onArc(anchor, aside + Math.sin(along * 3) * radius * 0.1, towards + 0.35), (along * 2 - 1) * long, across);
+        return { ...spot, half: Math.sin(Math.PI * Math.min(1, along * 0.92 + 0.04)) ** 0.7 * radius * (0.055 + claw % 2 * 0.015) * (part % 3 ? 1 : 0.7) };
+      });
+      const side = (sign: number, grows: number) => gash.map(({ x, y, half }) => ({ x: x + Math.cos(towards + 0.35) * half * grows * sign, y: y + Math.sin(towards + 0.35) * half * grows * sign }));
+      ctx.save();
+      for (const [grows, color, alpha] of [[2, palette.body, 0.5], [1.4, palette.core, 0.8], [1, palette.dark, 0.95]] as const) {
+        ctx.globalAlpha = alpha * shown;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        tracePath(ctx, [...side(1, grows), ...side(-1, grows).reverse()]);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  },
   parry: (ctx, { anchor, share, size, towards, palette }) => {
     const met = onArc(anchor, size * 0.8, towards), grown = easeOut(share * 3), shown = smooth(1, 0.4, share);
     strokeGlowLine(ctx, [0.62, -0.62].map((turn) => [onArc(met, -size * grown, towards + Math.PI / 2 + turn), onArc(met, size * grown, towards + Math.PI / 2 + turn)]), { width: widenThin(ctx, size * 0.07, 2.2), palette, alpha: shown });
@@ -341,7 +362,7 @@ function drawVoice(ctx: CanvasRenderingContext2D, mouth: Spot, reach: number, { 
 
 const LOOSE_WAVES = [[0, 1.5, 1], [2, 0.9, 1.16], [3.5, 1.7, 0.94]] as const;
 /// Слово видно хвилями голосу, що розходяться від уст.
-export const paintSyllables: StepPainter<"syllables"> = (step, show) => findAnchors({ ...step, place: "source" }, show).map((anchor) => {
+export const paintSyllables: StepPainter<"syllables"> = (step, show, seed) => step.course === "breath" ? paintSpeech(step, show, seed) : findAnchors({ ...step, place: "source" }, show).map((anchor) => {
   const { palette } = show.presentation, far = Math.max(anchor.radius * 2.4, Math.min(7, measure(anchor, show.aim))), isAimed = far > anchor.radius * 2.4 || show.marks.some(({ key }) => key !== anchor.key);
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,

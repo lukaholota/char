@@ -176,6 +176,19 @@ const drawFrostBreath: CloudDrawer = (ctx, ms, cloud) => {
   drawGlow(ctx, field.origin, field.meters * 0.5, palette.core, 0.6 * smooth(opensMs, 0, ms) * smooth(lasts, 0, ms));
 };
 
+const CHILL_STREAMS = 34;
+const CHILL_SPREAD = 0.42;
+/// Морозний подих: із пальців бʼють густі струмені, а далі холод стелиться по землі й рветься на клапті.
+const drawChill: CloudDrawer = (ctx, ms, cloud) => {
+  const { palette: { edge, body, core }, field: { origin, meters, angle }, step: { opensMs, lasts }, density } = cloud, blows = smooth(0, opensMs * 0.25, ms) * smooth(lasts * 0.62, lasts * 0.34, ms);
+  drawVapour(ctx, ms, cloud, "smoke", [mixColors(edge, body, 0.35), mixColors(body, core, 0.35), core], 0.62);
+  if (blows) for (let stream = 0; stream < CHILL_STREAMS; stream++) {
+    const life = (ms / (330 + stream % 5 * 45) + stream * 0.618) % 1, far = meters * (0.06 + life * (0.55 + stream % 4 * 0.13)), lean = angle + ((stream * 0.381) % 1 - 0.5) * 2 * CHILL_SPREAD;
+    if (far > meters * easeOut(ms / opensMs) + 0.4) continue;
+    stampSprite(ctx, findSprite("tongue", stream, [edge, body, core]), { x: origin.x + Math.cos(lean) * far, y: origin.y + Math.sin(lean) * far, size: 0.5 + far * 0.5, stretch: 0.36, angle: lean, alpha: 0.8 * density * blows * smooth(0, 0.1, life) * smooth(1, 0.35, life) });
+  }
+};
+
 /// Широке сяйво без куль: у середині воно не яскравіше, ніж деінде, інакше читається лампою.
 const BROAD_GLOW_METERS = 2;
 const drawRadiance: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, puffs, palette, density, isWall }) => {
@@ -227,4 +240,4 @@ const drawCurtain: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, pu
   }
 };
 
-const CLOUDS: Record<CloudStep["look"], CloudDrawer> = { fire: drawFireball, blaze: drawBlaze, jet: drawJet, frost: drawFrostBreath, mist: drawMist, murk: drawMurk, glow: drawRadiance, pillar: drawPillar, funnel: drawFunnel, gas: drawGas, shaft: drawShaft };
+const CLOUDS: Record<CloudStep["look"], CloudDrawer> = { fire: drawFireball, blaze: drawBlaze, jet: drawJet, frost: drawFrostBreath, chill: drawChill, mist: drawMist, murk: drawMurk, glow: drawRadiance, pillar: drawPillar, funnel: drawFunnel, gas: drawGas, shaft: drawShaft };

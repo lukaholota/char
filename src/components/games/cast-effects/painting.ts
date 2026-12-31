@@ -1,4 +1,4 @@
-import { placeField, METERS_PER_FOOT, type CastField, type CastMark, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
+import { measure, placeField, METERS_PER_FOOT, type CastField, type CastMark, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
 import type { CastPart, EffectStep, EffectStepKind } from "@/rules/world3d/spells/effect-steps";
 import { findStart } from "@/rules/world3d/spells/effect-timing";
 import { smooth, type EffectPalette } from "./effect-brushes";
@@ -14,15 +14,29 @@ export type StepOf<Kind extends EffectStepKind> = Extract<EffectStep, { kind: Ki
 export type StepPainter<Kind extends EffectStepKind> = (step: StepOf<Kind>, show: CastShow, seed: number) => Painting[];
 
 export interface Anchor extends ShownToken { startsAt: number; index: number }
-type PlacedStep = { place: "hand" | "source" | "center" | "targets"; from: "start" | "flight" | "impact"; at: number; when?: "hit" | "miss" };
+type PlacedStep = { place: "hand" | "source" | "center" | "targets"; from: "start" | "flight" | "impact"; at: number; when?: "hit" | "miss"; isNearby?: boolean };
 
 const isAnswered = (when: PlacedStep["when"], { outcome }: CastMark) => !when || (when === "miss") === (outcome === "miss");
 
 export const listMarks = (show: CastShow, when?: PlacedStep["when"]): CastMark[] => show.marks.filter((mark) => isAnswered(when, mark));
 
+const NEARBY_METERS = 6;
+const byDistance = (spot: Spot) => (one: Spot, other: Spot) => measure(spot, one) - measure(spot, other);
+/// Хто стоїть довкола заклинача й чує чи відчуває закляття, хоч по ньому й не кидали.
+export const listNearby = ({ figures, source }: CastShow): ShownToken[] => (source ? figures.filter((figure) => figure.key !== source.key && measure(figure, source) < NEARBY_METERS).sort(byDistance(source)) : []);
+
+const LEAPS = 2;
+/// Звідки й куди перескакує сила: з першої влученої цілі на найближчих, кого бачить глядач.
+export function listLeaps(show: CastShow, when?: PlacedStep["when"]): { struck: CastMark; next: ShownToken }[] {
+  const [struck] = listMarks(show, when);
+  if (!struck) return [];
+  return show.figures.filter(({ key }) => key !== struck.key && key !== show.source?.key).filter((figure) => measure(figure, struck) < NEARBY_METERS).sort(byDistance(struck)).slice(0, LEAPS).map((next) => ({ struck, next }));
+}
+
 /// Місця, де цей крок стається, кожне зі своєю миттю. Прихований заклинач місця не має.
-export function findAnchors({ place, from, at, when }: PlacedStep, show: CastShow): Anchor[] {
+export function findAnchors({ place, from, at, when, isNearby }: PlacedStep, show: CastShow): Anchor[] {
   const { windupMs } = show.presentation, startsAt = findStart(from, windupMs, show.schedule.impact) + at;
+  if (place === "targets" && isNearby) return listNearby(show).map((figure, index) => ({ ...figure, index, startsAt }));
   if (place === "targets") return listMarks(show, when).map((mark, index) => ({ ...mark, index, startsAt: findStart(from, windupMs, mark.impactAt) + at }));
   if (when && show.marks.length && !listMarks(show, when).length) return [];
   if (place === "center") return [{ key: AIM_KEY, ...(show.field?.centre ?? show.aim), radius: AIM_RADIUS, index: 0, startsAt }];
@@ -40,6 +54,10 @@ export function findHand({ towards, presentation: { castFrom = "wrist" } }: Cast
   const far = source.radius * HAND_SHARES[castFrom];
   return { x: source.x + Math.cos(towards) * far, y: source.y + Math.sin(towards) * far };
 }
+
+/// Меч у руці дивиться вперед і трохи вбік, щоб не лежати на лінії удару.
+const HELD_ASIDE = 0.45;
+export const findHeldAngle = ({ towards }: CastShow) => towards + (Math.cos(towards) < 0 ? HELD_ASIDE : -HELD_ASIDE);
 
 /// Куди летить постріл: у зону закляття або в кожну влучену чи схиблену ціль.
 export function listGoals(step: StepOf<"flight">, show: CastShow): (Spot & { impactAt: number; radius?: number })[] {

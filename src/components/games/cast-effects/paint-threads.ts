@@ -1,7 +1,7 @@
 import { type CastShow, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { drawGlow, drawShade, mix, smooth, tracePath, type EffectPalette } from "./effect-brushes";
-import { easeOut, findAnchors, findBodyLayer, findHand, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
+import { easeOut, findAnchors, findBodyLayer, findBodyScale, findHand, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
 
 type ThreadStep = StepOf<"thread">;
 interface Strand { points: Spot[]; delay: number }
@@ -19,10 +19,10 @@ export const paintThreads: StepPainter<"thread"> = (step, show, seed) => {
   const anchors = findAnchors(step, show);
   return anchors.flatMap((anchor) => {
     const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation;
-    const layer = step.way === "links" || step.way === "hand" || step.way === "spokes" ? "air" as const : findBodyLayer(anchor);
+    const layer = step.way === "links" || step.way === "hand" || step.way === "spokes" || step.way === "claws" ? "air" as const : findBodyLayer(anchor);
     if (step.way === "net") return [{ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx: CanvasRenderingContext2D, ms: number) => drawNet(ctx, anchor, ms, step, palette) }];
     /// Те, що виривається з тіла, росте само й ламається під кінець.
-    const isTorn = step.way === "spokes" || step.way === "brow";
+    const isTorn = step.way === "spokes" || step.way === "brow" || step.way === "claws", isBarbed = step.way === "spokes" || step.way === "claws";
     const strands = WAYS[step.way]({ step, show, anchor, random, anchors });
     if (!strands.length) return [];
     return [{
@@ -34,7 +34,7 @@ export const paintThreads: StepPainter<"thread"> = (step, show, seed) => {
           if (to - from < 0.01) return;
           const swayed = cutLine(strand.points, from, to).map((spot, part) => swayPoint(squeeze === 1 ? spot : { x: mix(anchor.x, spot.x, squeeze), y: mix(anchor.y, spot.y, squeeze) }, part, ms, index));
           const rest = step.snaps || isTorn ? smooth(step.lasts * SNAPS_SHARE, step.lasts, ms) : 0;
-          for (const line of rest > 0 ? snapLine(swayed, rest) : [swayed]) (step.way === "spokes" ? drawBarb : drawStrand)(ctx, line, step.width, palette, shown, step.glow);
+          for (const line of rest > 0 ? snapLine(swayed, rest) : [swayed]) (isBarbed ? drawBarb : drawStrand)(ctx, line, step.width, palette, shown, step.glow);
           if (step.pulse) drawPulse(ctx, strand.points, [from, to], ms, index, step, palette, shown);
         });
       },
@@ -162,6 +162,23 @@ const WAYS: Record<Exclude<ThreadStep["way"], "net">, (loom: Loom) => Strand[]> 
       const share = part / PARTS, spot = onRing(root, long * share, angle), curl = Math.max(0.1, step.radius * 0.24) * share;
       return { x: spot.x + Math.cos(phase + share * 10) * curl, y: spot.y + Math.sin(phase + share * 10) * curl };
     }) };
+  }),
+  /// Пасма відриваються від того боку, що до заклинача, і тягнуться до нього.
+  lean: ({ step, show: { source, towards }, anchor, random }) => {
+    const drawn = source && source.key !== anchor.key ? Math.atan2(source.y - anchor.y, source.x - anchor.x) : towards;
+    return Array.from({ length: step.count }, (_, index) => {
+      const aside = ((index + random()) / step.count - 0.5) * 2.2, root = onRing(anchor, anchor.radius * (0.86 + random() * 0.12), drawn + aside), long = anchor.radius * 0.5 + step.radius * findBodyScale(anchor) * (1 + random() * 0.7);
+      return { delay: random() * 0.5, points: hangLine(root, onRing(root, long, drawn + aside * 0.25), step.sag * (0.6 + random()), index % 2 ? 1 : -1) };
+    });
+  },
+  claws: ({ step, show, anchor }) => show.source ? Array.from({ length: step.count }, (_, index) => {
+    const turn = show.towards + (index / Math.max(1, step.count - 1) - 0.5) * 1.15, root = onRing(show.source!, anchor.radius * 0.9, turn), long = step.radius * 2.2 * findBodyScale(anchor) * (1 - Math.abs(index - (step.count - 1) / 2) * 0.12);
+    return { delay: index * 0.12, points: hangLine(root, onRing(root, long, turn - 0.18), 0.08, 1) };
+  }) : [],
+  /// Рядки письма лягають над сторінкою: кожен — рвана скоропис, що пишеться зліва направо.
+  script: ({ step, anchor, random }) => Array.from({ length: step.count }, (_, row) => {
+    const wide = step.radius * 2 * findBodyScale(anchor) * (0.8 + random() * 0.35), top = anchor.y - anchor.radius * 1.12 - (step.count - row) * 0.115 * findBodyScale(anchor), phase = random() * 9;
+    return { delay: row * 0.45, points: Array.from({ length: PARTS + 1 }, (_, part) => ({ x: anchor.x + (part / PARTS - 0.5) * wide * 1.5, y: top + Math.sin(part * 2.3 + phase) * 0.022 + Math.sin(part * 5.1 + phase * 2) * 0.026 })) };
   }),
   knot: ({ step, anchor }) => Array.from({ length: step.count }, (_, index) => ({
     delay: index * 0.1, points: Array.from({ length: PARTS * 2 + 1 }, (_, part) => {

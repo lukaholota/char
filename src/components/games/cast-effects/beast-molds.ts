@@ -258,6 +258,23 @@ const carveGrasp = (ctx: Ctx, { open }: BodyPose) => {
   carveMound(ctx, [-0.62, 0], [0.24, 0.42], 0.9);
 };
 
+const PHALANGES = 4;
+/// Всохла кистяна рука: пʼястя вузьке, пальці тонкі між вузлуватими суглобами й сходяться пазурами довкола середини.
+const carveClaw = (ctx: Ctx, { open, stir }: BodyPose) => {
+  const closed = 1 - open;
+  for (const side of SIDES) carveTube(ctx, [[-1, side * 0.1], [-0.84, side * 0.045], [-0.7, side * 0.1]], [0.03, 0.11], 0.62 + side * 0.08);
+  for (let finger = 4; finger >= 0; finger--) {
+    const isThumb = finger === 4, side = isThumb ? 1 : -1, reach = isThumb ? mix(0.84, 0.66, closed) : mix(0.94, 0.62, closed) + finger * 0.085 - 0.04, end = isThumb ? mix(1.7, 0.75, closed) : mix(1.75, 0.25, closed) + finger * 0.22 + stir * 0.05;
+    const path = Array.from({ length: PHALANGES + 1 }, (_, joint): At => { const angle = mix(2.86, end, joint / PHALANGES), far = Math.min(0.94, reach) * (joint === 0 ? 0.86 : 1 - (joint === PHALANGES ? 0.1 : 0)); return [Math.cos(angle) * far, Math.sin(angle) * side * far]; }), tone = 0.98 - finger * 0.09;
+    for (let bone = 0; bone < PHALANGES; bone++) {
+      const thick = 0.085 - bone * 0.016, [from, to] = [path[bone], path[bone + 1]], isNail = bone === PHALANGES - 1;
+      carveTube(ctx, [from, [mix(from[0], to[0], 0.5) * 1.02, mix(from[1], to[1], 0.5) * 1.02], to], isNail ? [thick, 0.008] : [thick, thick * 0.72], tone * (isNail ? 0.6 : 0.86));
+      carveMound(ctx, from, [thick * 0.82, thick * 0.7], tone);
+    }
+  }
+  carveMound(ctx, [-0.7, 0], [0.13, 0.25], 0.74);
+};
+
 const FEATHERS = 13;
 /// Пара пташиних крил: пера віялом від кістки назад; open — розмах.
 const carveWings = (ctx: Ctx, { stir, open }: BodyPose) => {
@@ -303,7 +320,7 @@ export const BODY_SHAPES: Record<BeastForm | LimbForm, BodyShape> = {
   snake: { span: 1.8, eyes: [[0.79, -0.08], [0.79, 0.08]], carve: carveSnake }, ooze: { span: 1.9, eyes: [], carve: carveOoze }, drake: { span: 2.6, eyes: [[0.79, -0.06], [0.79, 0.06]], carve: carveDrake },
   imp: { span: 1.9, eyes: [[0.3, -0.06], [0.3, 0.06]], carve: carveImp }, ogre: { span: 1.05, eyes: [[0.3, -0.05], [0.3, 0.05]], carve: carveOgre }, myconid: { span: 1.2, eyes: [], carve: carveMyconid }, beholder: { span: 1.5, eyes: [], carve: carveBeholder },
   palm: { span: 1.15, eyes: [], carve: carveOpenHand }, fist: { span: 1.25, eyes: [], carve: carveOpenHand }, grasp: { span: 1.5, eyes: [], carve: carveGrasp }, wings: { span: 1.15, eyes: [], carve: carveWings }, jaw: { span: 1.3, eyes: [], carve: carveJaws }, eye: { span: 1.5, eyes: [], carve: carveLids },
-  tentacles: { span: 1.6, eyes: [], carve: carveTentacles }, sword: { span: 1.35, eyes: [], carve: carveSword }, worm: { span: 1.55, eyes: [], carve: carveWorm }, dryad: { span: 1.9, eyes: [], carve: carveDryad },
+  claw: { span: 1.5, eyes: [], carve: carveClaw }, tentacles: { span: 1.6, eyes: [], carve: carveTentacles }, sword: { span: 1.35, eyes: [], carve: carveSword }, worm: { span: 1.55, eyes: [], carve: carveWorm }, dryad: { span: 1.9, eyes: [], carve: carveDryad },
   horse: { span: 1.7, eyes: [[0.63, -0.02], [0.66, 0.12]], carve: carveHorse }, skeleton: { span: 1.15, eyes: [[0.5, -0.07], [0.5, 0.07]], carve: carveSkeleton },
   golem: { span: 1.25, eyes: [[0.41, -0.05], [0.41, 0.05]], carve: carveGolem }, flame: { span: 1.35, eyes: [[0.34, -0.06], [0.34, 0.06]], carve: carveFlame }, shade: { span: 1.35, eyes: [[0.36, -0.05], [0.36, 0.05]], carve: carveShade },
 };
