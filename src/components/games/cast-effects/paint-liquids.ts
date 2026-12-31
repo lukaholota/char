@@ -47,7 +47,7 @@ const DROPS_LEAVE = 0.3;
 
 /// Вінець сплеску: стінка розходиться кільцем, з неї тягнуться пальці, і від кожного відривається крапля.
 function planCrown({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
-  const random = createRandom(seed), lean = random() * FULL_TURN, most = step.size * scale * CROWN_SCALE;
+  const random = createRandom(seed), lean = random() * FULL_TURN, most = step.size * scale * CROWN_SCALE, { palette } = matter(1, 1);
   const crowns = Array.from({ length: step.amount }, (_, index) => ({
     ...scatter(anchor, step.radius, random), late: step.amount > 1 ? index / step.amount * 0.45 : 0,
     fingers: Array.from({ length: LOBES }, (_, lobe) => ({ turn: (lobe + (random() - 0.5) * 0.95) / LOBES * FULL_TURN, long: 0.12 + random() ** 1.6 * 1.25, size: 0.7 + random() * 0.6 })),
@@ -62,7 +62,11 @@ function planCrown({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
       const outer = traceRing(CROWN_PARTS, (turn) => reach + sway(turn) + tall * measureFinger(turn)), inner = traceRing(CROWN_PARTS / 2, (turn) => reach + sway(turn) - wall * (0.8 + 0.3 * Math.sin(turn + lean)));
       const put = (ring: Contour) => ring.map((spot) => ({ x: x + spot.x, y: y + spot.y }));
       drawGlow(ctx, { x, y }, reach * 2.6, matter(1, 1).palette.body, 0.35 * fades);
-      drawFilm(ctx, [put(outer), put(inner)], wall * 0.8 + most * 0.05, matter(fades, 1.2));
+      drawFilm(ctx, [put(outer), put(inner)], wall * 0.8 + most * 0.05, matter(fades * (1 - step.foam), 1.2));
+      if (step.foam) for (const { turn, long, size } of fingers) {
+        const far = reach * (0.55 + long * 0.45);
+        stampSprite(ctx, findSprite("mist", Math.floor(turn * 9), [palette.body, palette.core]), { x: x + Math.cos(turn) * far, y: y + Math.sin(turn) * far, size: most * (0.8 + long * 0.5) * size, angle: turn, stretch: 0.7, alpha: 0.85 * step.foam * fades });
+      }
       for (const { turn, long, size } of fingers) {
         const flown = (share - DROPS_LEAVE) / (1 - DROPS_LEAVE);
         if (flown <= 0) continue;
