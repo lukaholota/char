@@ -266,10 +266,10 @@ function drawReadWriting(stage: EffectStage, show: EffectShow, step: SyllablesSt
   const [start, lasts] = [step.at / 1000, step.lasts / 1000];
   const scatter = (reach: number) => new Vector3(between(roll, -reach, reach), between(roll, -reach, reach), between(roll, -reach, reach));
   for (let index = 0; index < step.count; index += 1) {
-    carryWriting(stage, show, { from: mouth.clone().add(scatter(0.12)), to: eyes.clone().add(scatter(0.08)), after: start + (index / step.count) * lasts * 0.45, lasts: lasts * 0.4, size: between(roll, 0.38, 0.48), tilt: between(roll, -0.35, 0.35), cell: FOREIGN_CELL, ink: [colors.body, colors.dark] });
+    carryWriting(stage, show, { from: mouth.clone().add(scatter(0.1)).setY(mouth.y + (index % 3 - 1) * 0.24), to: eyes.clone().add(scatter(0.08)), after: start + (index / step.count) * lasts * 0.45, lasts: lasts * 0.4, size: between(roll, 0.38, 0.48), tilt: between(roll, -0.35, 0.35), cell: FOREIGN_CELL, ink: [colors.body, colors.dark] });
   }
   for (let line = 0; line < 3; line += 1) {
-    const at = eyes.clone().setY(eyes.y + 0.2 - line * 0.2);
+    const at = eyes.clone().setY(eyes.y + 0.3 - line * 0.3);
     carryWriting(stage, show, { from: at, to: at.clone().addScaledVector(towards, -0.08), after: start + lasts * (0.45 + line * 0.07), lasts: lasts * 0.55, size: 0.56, tilt: 0, cell: EVEN_CELL, ink: [colors.core, colors.body] });
   }
 }
@@ -284,7 +284,7 @@ function drawRetold(stage: EffectStage, show: EffectShow, step: SyllablesStep) {
   const said: [Color, Color] = [colors.body, colors.dark];
   for (const ear of ears) {
     for (let index = 0; index < 3; index += 1) {
-      const near = ear.clone().lerp(mouth, 0.1 + index * 0.09).setY(ear.y + (index - 1) * 0.16);
+      const near = ear.clone().lerp(mouth, 0.1 + index * 0.09).setY(ear.y + (index - 1) * 0.28);
       const lean = (index - 1) * 0.3;
       carryWriting(stage, show, { from: mouth, to: near, after: start + index * 0.09, lasts: lasts * 0.3, size: 0.46, tilt: lean, cell: FOREIGN_CELL, ink: said });
       carryWriting(stage, show, { from: near, to: mouth, after: start + lasts * 0.34 + index * 0.07, lasts: lasts * 0.22, size: 0.36, tilt: -lean, cell: FOREIGN_CELL, ink: said });

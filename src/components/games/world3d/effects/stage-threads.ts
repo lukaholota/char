@@ -223,7 +223,7 @@ type VineCoil = { radius: number; turns: number; phase: number; flat?: { yaw: nu
 type Vine = { findPath: () => ThreadPath; coil: VineCoil; width: number; tone: "core" | "edge" };
 
 const VINE_LEG = 0.095;
-const VINE_TORSO = 0.19;
+const VINE_TORSO = 0.23;
 const THORNS_PER_VINE = 8;
 const THORN = 0.11;
 
@@ -250,7 +250,7 @@ function listVines(stage: EffectStage, { figure, yaw }: CrewActor, step: ThreadS
   })));
   const torso = [1, -1].map((way): Vine => ({
     findPath: () => hang(find("pelvis").clone().addScaledVector(UP, -0.08 * scale), find("spine_03").clone().addScaledVector(UP, 0.14 * scale), 0, 0),
-    coil: { radius: VINE_TORSO * scale, turns: 1.9 * way, phase: way > 0 ? 0 : Math.PI, flat: { yaw, share: 0.35 } },
+    coil: { radius: VINE_TORSO * scale, turns: 1.9 * way, phase: way > 0 ? 0 : Math.PI, flat: { yaw, share: 0.22 } },
     width: step.width * (way > 0 ? 0.85 : 0.5),
     tone: way > 0 ? "core" : "edge",
   }));
@@ -338,7 +338,7 @@ function openGashes(stage: EffectStage, show: EffectShow, step: ThreadStep, at: 
     for (let drip = 0; drip < DRIPS; drip += 1) {
       const from = findOnGash();
       const to = from.clone().setY(floor + 0.02);
-      stage.ribbons.draw({ ...flat, mode: "trail", points: [from, from.clone().lerp(to, 0.3), from.clone().lerp(to, 0.65), to], bornAt: when + 0.3 + (drip / DRIPS) * 1.2, travel: 0.45, lasts: 0.7, seed: roll(), width: 0.009 }, colors.body, colors.edge);
+      stage.ribbons.draw({ ...flat, mode: "trail", points: [from, from.clone().lerp(to, 0.3), from.clone().lerp(to, 0.65), to], bornAt: when + 0.3 + (drip / DRIPS) * 1.2, travel: 0.45, lasts: 0.7, seed: roll(), width: 0.006, glow: 0 }, colors.edge, colors.edge);
     }
   });
 }

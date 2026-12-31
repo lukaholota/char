@@ -98,7 +98,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "comprehend-languages": stage("aura", paint("#ffeab8", "#e2a036", "#94600e", "#281a04"), [say("mock-voice", "source", 0.35), say("weave-hum", "source", 0.45, { at: 900 })], [
     { kind: "syllables", from: "impact", at: 0, lasts: 1500, count: 8, course: "breath" },
-    { kind: "syllables", from: "impact", at: 100, lasts: 3000, count: 9, course: "read" },
+    { kind: "syllables", from: "impact", at: 100, lasts: 3000, count: 6, course: "read" },
     later(1500, lightUp("source", 1.5, 3, 1500)),
   ]),
   "detect-evil-and-good": stage("aura", paint("#fff6c8", "#e8c470", "#6a3a86", "#1c0c28"), [say("radiant-hit", "source", 0.4), say("necrotic-hit", "source", 0.35, { at: 900 })], [
@@ -153,7 +153,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "ensnaring-strike": stage("aura", paint("#a8bc68", "#4a662a", "#b08550", "#1c240e"), [say("pierce-hit", "source", 0.55), say("step-grass", "source", 0.6, { at: 180 })], [
     prop("thorn", "wood", "hand", "palm", 0.14, 1000, { count: 6, radius: 0.1, points: "out", motion: "open", opensMs: 200, ends: "break", tint: "body", trim: "core" }),
     onHit(leave("roots", "targets", 1.3, 3000, 200)),
-    onHit(thread("vines", "targets", 1, 0.032, 3000, { opensMs: 750, glow: 0 })),
+    onHit(thread("vines", "targets", 1, 0.042, 3000, { opensMs: 750, glow: 0 })),
     onHit(grow("shoot", "targets", 12, 0.2, 0.42, 3000, { opensMs: 700, glow: 0 })),
     react("flinch", 1, 400, { at: 100 }),
     react("shake", 0.7, 1200, { at: 800 }),

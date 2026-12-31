@@ -29,7 +29,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "hail-of-thorns": aura(paint("#d8b084", "#76542a", "#402c12", "#1d180a"), [say("arrow-loose", "source", 0.5), say("pierce-hit", "source", 0.45, { at: 550 })], [
     prop("arrow", "wood", "source", "wrist", 0.9, 900, { motion: "open", opensMs: 200, ends: "break", tint: "edge", trim: "dark" }),
     fly("straight", "shaft", 0.14, 300, 18),
-    ...([[1.1, 0.26], [1.8, 0.22]] as const).map(([radius, size]) => onHit(prop("thorn", "wood", "targets", "body", size, 2600, { count: 14, radius, motion: "volley", opensMs: 260, ends: "break", tint: "edge", trim: "body" }))),
+    ...([[1.1, 0.4], [1.8, 0.34]] as const).map(([radius, size]) => onHit(prop("thorn", "wood", "targets", "body", size, 2600, { count: 14, radius, motion: "volley", opensMs: 260, ends: "break", tint: "edge", trim: "body" }))),
     after(100, onHit(leave("dust", "targets", 1.8, 1600))),
     after(100, onHit(lightUp("targets", 1.5, 3, 300))),
     react("flinch", 1, 400),

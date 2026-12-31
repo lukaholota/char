@@ -40,7 +40,7 @@ function paintSyllables() {
   Object.assign(pen, { font: `italic 700 ${CELL * 0.62}px Georgia, serif`, textAlign: "center", textBaseline: "middle", fillStyle: "#fff", shadowColor: "#fff", shadowBlur: CELL * 0.14 });
   SPOKEN.forEach((text, index) => pen.fillText(text, ((index % 4) + 0.5) * CELL, (Math.floor(index / 4) + 0.47) * CELL));
   paintBreath(pen, ...findCellCorner(BREATH_CELL));
-  Object.assign(pen, { strokeStyle: "#fff", lineCap: "round", lineJoin: "round", lineWidth: CELL * 0.036, shadowBlur: CELL * 0.05, shadowColor: "#fff" });
+  Object.assign(pen, { strokeStyle: "#fff", lineCap: "round", lineJoin: "round", lineWidth: CELL * 0.03, shadowBlur: CELL * 0.05, shadowColor: "#fff" });
   paintForeignWriting(pen, ...findCellCorner(FOREIGN_CELL));
   paintEvenWriting(pen, ...findCellCorner(EVEN_CELL));
   const texture = new CanvasTexture(canvas);
@@ -63,19 +63,19 @@ const EVEN_LETTERS = [
   [[0.8, -0.7], [0.1, -0.5], [0.1, -0.1], [0.8, 0]],
   [[0.1, 0], [0.1, -0.7], [0.8, -0.7], [0.8, 0]],
   [[0.1, -0.7], [0.1, 0], [0.8, -0.1], [0.8, -0.7]],
-  [[0.1, -1.4], [0.1, 0], [0.8, -0.35], [0.1, -0.65]],
+  [[0.1, -1.4], [0.1, 0], [0.8, 0]],
 ] as const;
 
 function paintForeignWriting(pen: CanvasRenderingContext2D, left: number, top: number) {
-  for (let place = 0; place < 9; place += 1) {
-    const baseline = top + CELL * (0.56 + Math.sin(place * 1.7) * 0.05);
-    paintLetter(pen, FOREIGN_LETTERS[(place * 3) % FOREIGN_LETTERS.length], left + CELL * (0.09 + place * 0.092), baseline, CELL * 0.085, CELL * 0.16);
-    if (place % 3 === 1) pen.fillRect(left + CELL * (0.12 + place * 0.092), baseline - CELL * 0.29, CELL * 0.03, CELL * 0.03);
+  for (let place = 0; place < 5; place += 1) {
+    const baseline = top + CELL * (0.56 + Math.sin(place * 1.7) * 0.04);
+    paintLetter(pen, FOREIGN_LETTERS[(place * 3) % FOREIGN_LETTERS.length], left + CELL * (0.08 + place * 0.174), baseline, CELL * 0.13, CELL * 0.24);
+    if (place % 3 === 1) pen.fillRect(left + CELL * (0.13 + place * 0.174), baseline - CELL * 0.42, CELL * 0.045, CELL * 0.045);
   }
 }
 
 function paintEvenWriting(pen: CanvasRenderingContext2D, left: number, top: number) {
-  for (const place of [0, 1, 2, 4, 5, 6, 7]) paintLetter(pen, EVEN_LETTERS[(place * 2) % EVEN_LETTERS.length], left + CELL * (0.09 + place * 0.104), top + CELL * 0.56, CELL * 0.09, CELL * 0.14);
+  for (let place = 0; place < 5; place += 1) paintLetter(pen, EVEN_LETTERS[place], left + CELL * (0.1 + place * 0.17), top + CELL * 0.62, CELL * 0.12, CELL * 0.22);
 }
 
 function paintLetter(pen: CanvasRenderingContext2D, spots: readonly (readonly [number, number])[], left: number, baseline: number, width: number, height: number) {
@@ -108,4 +108,4 @@ void main(){
   float jag=.035*sign(sin(vAt.x*34.)); float cut=dot(vAt,normalize(vec2(-.42,1.)))+jag; float half2=cut>0.?1.:-1.; vec2 slide=vec2(.13,.07)*vTime.y*half2; vec2 source=vAt-slide; float home=dot(source,normalize(vec2(-.42,1.)))+.035*sign(sin(source.x*34.)); float glyph=home*half2>vTime.y*.012?readGlyph(source):0.;
   vec2 grain=texture(uNoise,vec3(vAt*vec2(.34,.26)-vec2(0.,vTime.x*.3),vTime.z*.37+vTime.x*.25)).rg; float eaten=smoothstep(.45,1.,vTime.x)*1.1; float ink=smoothstep(.7,.95,glyph)*smoothstep(eaten-.2,eaten+.1,.3+grain.g*.9); float breath=smoothstep(.02,.8,readGlyph(source*.86+(grain-.45)*.3))*smoothstep(.3,.65,grain.r+.12)*(1.-length(vAt)*1.3);
   float fade=smoothstep(0.,.12,vTime.x)*(1.-smoothstep(.6,1.,vTime.x));
-  if(abs(vTime.z-${BREATH_CELL}.)<.5){ float puff=readGlyph(vAt+(grain-.45)*.5)*smoothstep(.25,.75,grain.r+.1)*smoothstep(0.,.2,vTime.x)*(1.-smoothstep(.75,1.,vTime.x)); gl_FragColor=vec4(vCore*puff*.5,puff*.35); return; } if(vTime.z>${BREATH_CELL}.5){ float drawn=readGlyph(vAt); float line=smoothstep(.45,.85,drawn); float halo=smoothstep(.02,.45,drawn)*(1.-line); gl_FragColor=vec4((vCore*line+vEdge*halo*.15)*fade,max(line*.95,halo*.45)*fade); return; } float smoke=max(breath,0.)*(1.-ink); float rim=smoothstep(.02,.45,glyph)*(1.-ink); gl_FragColor=vec4((mix(vEdge,vCore,.75)*ink+vEdge*(smoke*.4+rim*.12))*fade,max(ink*.88,max(rim*.7,smoke*.3))*fade); }`;
+  if(abs(vTime.z-${BREATH_CELL}.)<.5){ float puff=readGlyph(vAt+(grain-.45)*.5)*smoothstep(.25,.75,grain.r+.1)*smoothstep(0.,.2,vTime.x)*(1.-smoothstep(.75,1.,vTime.x)); gl_FragColor=vec4(vCore*puff*.5,puff*.35); return; } if(vTime.z>${BREATH_CELL}.5){ float drawn=readGlyph(vAt); float line=smoothstep(.25,.7,drawn); float halo=smoothstep(.02,.25,drawn)*(1.-line); gl_FragColor=vec4((vCore*line+vEdge*halo*.15)*fade,max(line*.95,halo*.45)*fade); return; } float smoke=max(breath,0.)*(1.-ink); float rim=smoothstep(.02,.45,glyph)*(1.-ink); gl_FragColor=vec4((mix(vEdge,vCore,.75)*ink+vEdge*(smoke*.4+rim*.12))*fade,max(ink*.88,max(rim*.7,smoke*.3))*fade); }`;
