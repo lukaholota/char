@@ -54,7 +54,7 @@ export function posePiece(course: PropCourse, { angle, level, way, lean, seed }:
   const radius = course.radius * findReach(motion, opened);
   const pose = {
     side: Math.sin(around) * radius, up: level * tall, ahead: Math.cos(around) * radius,
-    yaw: around + (points === "along" ? (way * Math.PI) / 2 : 0), pitch: PITCH[points] + lean, roll: 0, scale: 1,
+    yaw: around + (points === "along" ? (Math.sign(turns || 1) * way * Math.PI) / 2 : 0), pitch: PITCH[points] + lean, roll: 0, scale: 1,
   };
   if (motion === "hang") pose.up += Math.sin(seconds * 1.7 + seed * TURN) * size * 0.05;
   if (motion === "fall") pose.up += FALL_METERS * (1 - opened * opened);
