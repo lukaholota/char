@@ -29,7 +29,7 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   shield: () => [["main", shell(14, 14, placeHeater(1), 0.03)], ["trim", heaterRim()], ["trim", ball(0.09).scale(1, 1, 0.55).translate(0, 0.06, 0.13)]],
   shard: () => [["main", splinter([[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0]], 5)]],
   star: () => [["main", burst(4, 0.5, 0.115, 0.1)]],
-  thorn: () => [["main", tube([[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.085, true)], ["trim", splinter([[-0.05, 0.13], [0.02, 0.12], [0.09, 0.07]], 7)]],
+  thorn: () => [["main", tube([[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.1, true, 0.3)], ["trim", tube([[0.03, 0.42, 0.01], [-0.06, 0.51, 0], [-0.14, 0.55, 0]], 0.032, true)]],
   orb: () => [["main", new IcosahedronGeometry(0.5, 4)]],
   coin: () => [["main", turnProfile([[0, 0.035], [0.4, 0.035], [0.42, 0.055], [0.485, 0.055], [0.5, 0.04], [0.5, -0.04], [0.485, -0.055], [0.42, -0.055], [0.4, -0.035], [0, -0.035]], 40).rotateX(Math.PI / 2)], ["trim", burst(8, 0.27, 0.13, 0.05).translate(0, 0, 0.035)], ["trim", burst(8, 0.27, 0.13, 0.05).translate(0, 0, -0.035)]],
   lens: () => [["pane", new SphereGeometry(0.43, 32, 20).scale(1, 1, 0.2)], ["trim", hoop(0.45, 0.04)], ["trim", hoop(0.45, 0.02).translate(0, 0, 0.035)]],
@@ -136,7 +136,7 @@ function burst(rays: number, long: number, short: number, deep: number): BufferG
   return buildFlat(spots);
 }
 
-function tube(points: readonly Point[], radius: number, isTapered = false): BufferGeometry {
+function tube(points: readonly Point[], radius: number, isTapered = false, swellsBy = 0): BufferGeometry {
   const curve = new CatmullRomCurve3(points.map((point) => new Vector3(...point)));
   const [along, around] = [18, 10];
   const shape = new TubeGeometry(curve, along, radius, around);
@@ -145,7 +145,7 @@ function tube(points: readonly Point[], radius: number, isTapered = false): Buff
   for (let at = 0; at < spots.count; at += 1) {
     const share = Math.floor(at / (around + 1)) / along;
     const middle = curve.getPointAt(share);
-    const spot = new Vector3().fromBufferAttribute(spots, at).sub(middle).multiplyScalar((1 - share) ** 0.8).add(middle);
+    const spot = new Vector3().fromBufferAttribute(spots, at).sub(middle).multiplyScalar((1 - share) ** 0.8 * (swellsBy ? Math.min(1, share / swellsBy) ** 0.7 : 1)).add(middle);
     spots.setXYZ(at, spot.x, spot.y, spot.z);
   }
   shape.computeVertexNormals();

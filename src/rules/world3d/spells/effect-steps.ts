@@ -10,7 +10,8 @@ import type { StructureForm } from "./structure-plans";
 type Moment = { from: "start" | "flight" | "impact"; at: number; lasts: number };
 type Place = { place: "hand" | "source" | "center" | "targets" };
 /// Крок лише для влучання, лише для промаху або для обох.
-type Condition = { when?: "hit" | "miss" };
+/// isNearby: «цілі» — це всі, хто стоїть довкола заклинача, а не ті, по кому кидали.
+type Condition = { when?: "hit" | "miss"; isNearby?: boolean };
 
 export type GatherStep = Moment & Condition & { kind: "gather"; size: number; motes: number; swirl: number };
 /// З чого полумʼя: bright світиться барвами палітри (core у серці, body довкола); black — непрозоре тіло кольору dark, а світиться лише рваний край барвою body.
@@ -30,7 +31,7 @@ export type FlightStep = Condition & {
   /// Річ, що летить: уламок, лист чи ніж.
   carries?: { chip: Chip; size: number };
 };
-export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "woven" | "vine" | "void"; along: "volume" | "targets"; width: number; branches: number };
+export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "woven" | "vine" | "void"; along: "volume" | "targets" | "links"; width: number; branches: number };
 export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze";
 /// Тіла, що стоять на підлозі: funnel — лійка вітру, gas — важка хмара, що повзе по землі, shaft — стовп світла згори.
 export type VolumeLook = "funnel" | "gas" | "shaft";
@@ -71,7 +72,7 @@ export type SpiritsStep = Moment & { kind: "spirits"; count: number; isFell?: bo
 /// coat — тіло лишається видним: на ньому жар розпеченого заліза або іній.
 export type VeilStep = Moment & Condition & { kind: "veil"; coat?: "hot" | "rime" };
 /// Слід дотику: розтин, наскрізний укол, поштовх навсібіч, іскра на підставленому залізі, розряди по тілу, стовп світла згори, промені сонця над головою.
-export type SlashStep = Moment & Condition & { kind: "slash"; form: "cut" | "thrust" | "blow" | "parry" | "arcs" | "shaft" | "sun"; size: number };
+export type SlashStep = Moment & Condition & { kind: "slash"; form: "cut" | "rake" | "thrust" | "blow" | "parry" | "arcs" | "shaft" | "sun"; size: number };
 /// wrap — кола обіймають тіло, crown — вінець над головою, sigil — печать на землі. corners 0 — коло.
 export type CirclesStep = Moment & Condition & Place & { kind: "circles"; form: "wrap" | "crown" | "sigil" | "palm"; radius: number; corners: number; count: number; isRune?: boolean; breaksAt?: number };
 /// Павутина, лози чи колючки в межах зони.
@@ -79,7 +80,7 @@ export type StrandsStep = Moment & { kind: "strands"; place: "center"; form: "we
 /// Річ, намальована світлом: рука над місцем, клітка чи коробка навколо нього, годинник і око над головою, крила за спиною. size — у метрах.
 /// Форма з glyphs.ts — плаский знак лицем до камери; лише для нього діють motion (типово rise) і stands (типово overhead; ground — горілиць на підлозі). shift зсуває намальоване лініями, але не руку, бочку й кинджали.
 export type FigureStep = Moment & Condition & Place & { kind: "figure"; form: "hand" | "cage" | "box" | "hourglass" | "eye" | "wings" | "bones" | "glint" | "rays" | "nerves" | "barrel" | "daggers" | GlyphName; size: number; motion?: GlyphMotion; stands?: "overhead" | "face" | "chest" | "floor" | "ground"; shift?: readonly [side: number, ahead: number, up?: number]; tint?: keyof EffectPalette };
-export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number };
+export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number; course?: "breath" };
 
 /// Напівпрозора заповнена поверхня. upright — стоїть лицем до камери, а з bend (дуга в радіанах) огортає місце; dome — півкуля на всю зону; plate — лежить на землі, bend — висота валів.
 /// count полотен стають по колу на відстані radius; turn — довертає все коло відносно камери; rise — низ над підлогою.
@@ -105,6 +106,10 @@ export type TonguesStep = Moment & Condition & Place & {
   on?: BodyPart;
   /// Лише bright у center: замість окремих язиків один вогонь на землі — смуга впоперек камери чи кільце. size — висота, spread — половина товщі, meters — довжина смуги або радіус кільця; закляття-стіна в грі горить по своїй лінії й на свою висоту. Остання секунда lasts — лише дим.
   row?: { shape: "line" | "ring"; meters: number };
+  /// Язики сидять по лезу меча такого розміру в руці заклинача; isRunning — біжать від руків’я до вістря й скрапують.
+  blade?: number; isRunning?: boolean;
+  /// Полумʼя перескакує дугою з першої цілі на кожну наступну.
+  leaps?: boolean;
 };
 /// Справжні рослини, що проростають і розкриваються: стебло body, пелюстки edge, серцевина й світло core.
 export type GrowthStep = Moment & Condition & Place & {
@@ -204,8 +209,9 @@ export type ReactStep = Moment & Condition & { kind: "react"; place: "targets" |
 export type ThreadStep = Moment & Condition & Place & {
   kind: "thread";
   /// hand — від долоні до цілей; links — від цілі до цілі; ground — від тіла до землі довкола, rise — від землі до тіла;
-  /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці.
-  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow";
+  /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці, lean — рвані пасма, що тягнуться в бік заклинача.
+  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow" | "lean" | "claws" | "script";
+  /// claws — темні мокрі кігті ростуть із пальців руки, radius — їхня довжина; script — чорнильні штрихи відриваються від сторінки перед грудьми, сплутуються й лягають рівними рядками, radius — довжина рядка.
   /// spokes — матові гострі вістря вистрілюють із тулуба й ламаються на скалки, brow — пасма тягнуться з чола, рвуться й скручуються; radius — їхня довжина, motion і snaps не діють.
   /// Скільки ниток у пучку (для net не діє) і товщина однієї в метрах.
   count: number; width: number;
