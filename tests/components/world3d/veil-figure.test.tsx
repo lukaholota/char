@@ -68,7 +68,7 @@ describe("пелена вирізаної постаті", () => {
 describe("програма пелени", () => {
   afterEach(() => void vi.unstubAllGlobals());
 
-  it("обидва її різновиди чекають у сцені ще до першого кадру, а кадри нових не додають", () => {
+  it("обидва різновиди пелени й зміни на поверхні чекають у сцені ще до першого кадру, а кадри нових не додають", () => {
     const pen = new Proxy({}, { get: () => () => undefined, set: () => true });
     vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
     const scene = new Scene();
@@ -79,9 +79,9 @@ describe("програма пелени", () => {
       root.traverse((part) => { if (part instanceof Mesh && part.material instanceof ShaderMaterial && part.material.uniforms.uRise && part.material.uniforms.uFloor) veils.push(part instanceof SkinnedMesh); });
       return veils;
     });
-    expect(listVeils()).toEqual([false, true]);
+    expect(listVeils()).toEqual([false, true, true, false]);
     for (let frame = 0; frame < 3; frame += 1) effects.update(0.016);
-    expect(listVeils()).toEqual([false, true]);
+    expect(listVeils()).toEqual([false, true, true, false]);
     effects.dispose();
     expect(listVeils()).toEqual([]);
   });

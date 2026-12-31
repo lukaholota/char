@@ -1,7 +1,13 @@
-import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, type MeshStandardMaterial, type Object3D } from "three";
-import type { EffectPalette, VeilStep } from "@/rules/world3d/spells/effect-steps";
+import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, Vector4, type IUniform, type MeshStandardMaterial, type Object3D } from "three";
+import type { EffectPalette, SkinStep, VeilStep } from "@/rules/world3d/spells/effect-steps";
+import { COSTUME_KINDS } from "../hero/costume-material";
+import { SKIN_FRAGMENT } from "./skin-paint";
 
 const HAIR_HIDES_AT = 0.9;
+const METALS = ["brass", "steel", "mail"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number]));
+const PATTERNS: readonly SkinStep["pattern"][] = ["islands", "veins", "whole"];
+const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down"];
+export type SkinChange = { step: Pick<SkinStep, "pattern" | "course" | "on" | "cover" | "glow">; seed: number; uniforms: Record<string, IUniform> };
 const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
 
 /// Друга шкіра поверх фігури: пелена проходить знизу вгору, тіло під нею зникає, лишається тонкий контур.
@@ -16,15 +22,27 @@ export class VeilFigure {
   /// Меш фігури → його накладка; у волосся накладки немає.
   private readonly skins = new Map<Mesh, Mesh | null>();
 
-  constructor(private readonly root: Object3D, floor: number, height: number, palette: EffectPalette, coat?: VeilStep["coat"]) {
-    this.uniforms = { uFloor: { value: floor }, uHeight: { value: height }, uRise: { value: 0 }, uLeft: { value: 1 }, uCoat: { value: coat ? COATS.indexOf(coat) + 1 : 0 }, uCore: { value: new Color(palette.core) }, uEdge: { value: new Color(palette.body) } };
+  constructor(private readonly root: Object3D, floor: number, height: number, palette: EffectPalette, coat?: VeilStep["coat"], private readonly change?: SkinChange) {
+    this.uniforms = { uFloor: { value: floor }, uHeight: { value: height }, uRise: { value: 0 }, uLeft: { value: 1 }, uCoat: { value: coat ? COATS.indexOf(coat) + 1 : 0 }, uCore: { value: new Color(palette.core) }, uEdge: { value: new Color(palette.body) }, ...(change ? this.listSkinUniforms(change, height, palette) : {}) };
     this.whole.needsUpdate = true;
     this.material = this.buildMaterial(this.whole);
     this.coverNew();
   }
 
+  private listSkinUniforms({ step, seed, uniforms }: SkinChange, height: number, palette: EffectPalette) {
+    const bodies: Mesh[] = [];
+    this.root.traverse((part) => { if (part instanceof Mesh && part.visible) bodies.push(part); });
+    const isMetal = step.on === "metal" && bodies.some(hasMetal);
+    const tallest = Math.max(...bodies.filter((body) => body instanceof SkinnedMesh).map(measureHeight), 0);
+    return {
+      ...uniforms, uShape: { value: new Vector4(PATTERNS.indexOf(step.pattern), COURSES.indexOf(step.course), step.cover, step.glow) },
+      /// Моделі бестіарію виліплені не в метрах: візерунок міряється зростом постаті.
+      uSkin: { value: new Vector4(isMetal ? 1 : 0, step.on === "weapon" || !tallest ? 1 : height / tallest, seed, 0) }, uDark: { value: new Color(palette.dark) }, uBase: { value: new Color(palette.edge) },
+    };
+  }
+
   private buildMaterial(cut: Texture): ShaderMaterial {
-    return new ShaderMaterial({ uniforms: { ...this.uniforms, uCut: { value: cut } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+    return new ShaderMaterial({ uniforms: { ...this.uniforms, uCut: { value: cut } }, vertexShader: VERTEX, fragmentShader: this.change ? SKIN_FRAGMENT : FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   }
 
   /// rise 0–1 — доки піднялася пелена, 1–2 — як вона тане; left — скільки контуру лишається.
@@ -67,8 +85,20 @@ export class VeilFigure {
   private coverNew() {
     this.root.traverse((part) => {
       if (!(part instanceof Mesh) || part.material instanceof ShaderMaterial && "uCut" in part.material.uniforms || this.skins.has(part)) return;
-      this.skins.set(part, part.geometry instanceof InstancedBufferGeometry ? null : this.copyBody(part));
+      this.skins.set(part, part.geometry instanceof InstancedBufferGeometry || !this.isChanged(part) ? null : this.copyBody(part));
     });
+  }
+
+  /// Зброя — окремі суцільні меші, а тіло й одяг тримає скелет. Фігурка без скелета — теж тіло.
+  private isChanged(part: Mesh): boolean {
+    if (!this.change) return true;
+    return this.change.step.on === "weapon" ? !(part instanceof SkinnedMesh) : part instanceof SkinnedMesh || !this.hasSkeleton();
+  }
+
+  private hasSkeleton(): boolean {
+    let isFound = false;
+    this.root.traverse((part) => { isFound ||= part instanceof SkinnedMesh; });
+    return isFound;
   }
 
   private findMaterial({ material }: Mesh): ShaderMaterial {
@@ -93,10 +123,19 @@ export class VeilFigure {
   }
 }
 
+const hasMetal = ({ geometry }: Mesh) => {
+  const kinds = geometry.getAttribute("kind");
+  return Boolean(kinds) && Array.prototype.some.call(kinds.array, (kind: number) => METALS.includes(kind));
+};
+function measureHeight({ geometry }: Mesh): number {
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  return geometry.boundingBox!.max.y - geometry.boundingBox!.min.y;
+}
+
 const VERTEX = /* glsl */ `#include <common>
 #include <skinning_pars_vertex>
-varying vec3 vWorld,vOut; varying vec2 vCut;
-void main(){ vCut=uv;
+attribute float kind; varying vec3 vWorld,vOut,vRest; varying vec2 vCut; varying float vMetal;
+void main(){ vCut=uv; vRest=position; vMetal=${METALS.map((kind) => `(abs(kind-${kind}.)<.5)`).join("||")}?1.:0.;
 #include <beginnormal_vertex>
 #include <skinbase_vertex>
 #include <skinnormal_vertex>

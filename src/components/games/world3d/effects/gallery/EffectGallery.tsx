@@ -78,13 +78,18 @@ export function EffectGallery() {
     if (stageRef.current) Object.assign(stageRef.current, { speed, isPaused });
   }, [speed, isPaused, isReady]);
 
-  const turn = (event: PointerEvent) => event.buttons && stageRef.current?.look({ x: -event.movementX * TURN_PER_PIXEL, y: event.movementY * TURN_PER_PIXEL }, 1);
+  /// Із Shift камера їде вбік, а не обертається: дрібне на долоні треба підвести в середину кадру.
+  const moveView = (event: PointerEvent<HTMLElement>) => {
+    if (!event.buttons) return;
+    if (event.shiftKey) stageRef.current?.pan(event.movementX, event.movementY, event.currentTarget.clientHeight);
+    else stageRef.current?.look({ x: -event.movementX * TURN_PER_PIXEL, y: event.movementY * TURN_PER_PIXEL }, 1);
+  };
   const stepFrame = () => { setPaused(true); stageRef.current?.stepFrame(); };
   const replay = () => { setPaused(false); stageRef.current?.replay(); };
 
   return (
     <main className="fixed inset-0 flex flex-col bg-slate-950 text-slate-200 md:flex-row">
-      <div ref={hostRef} role="img" aria-label="Двір млина" onPointerMove={turn} onWheel={(event) => stageRef.current?.look({ x: 0, y: 0 }, event.deltaY > 0 ? 1.12 : 0.89)} className="relative min-h-0 flex-1" />
+      <div ref={hostRef} role="img" aria-label="Двір млина" onPointerMove={moveView} onWheel={(event) => stageRef.current?.look({ x: 0, y: 0 }, event.deltaY > 0 ? 1.12 : 0.89)} className="relative min-h-0 flex-1" />
       <aside aria-label="Керування ефектами" className="flex max-h-[50dvh] w-full flex-col gap-3 overflow-y-auto border-white/10 p-3 md:max-h-none md:w-80 md:border-l">
         <div className="flex items-center gap-2">
           <Button type="button" className="h-11 flex-1 gap-2" onClick={replay} disabled={!isReady}><RotateCcw className="h-4 w-4" aria-hidden />Ще раз</Button>

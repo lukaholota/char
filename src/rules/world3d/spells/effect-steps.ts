@@ -1,4 +1,5 @@
 import type { GlyphMotion, GlyphName } from "./glyphs";
+import type { PlantForm } from "./plant-forms";
 
 /// Складники показу: з них збирається кожне заклинання, тож нове описують даними, а не кодом.
 /// Час у мс. start — замах, flight — зліт снаряда, impact — дотик; за кілька цілей дотик у кожної свій.
@@ -8,12 +9,16 @@ type Place = { place: "hand" | "source" | "center" | "targets" };
 type Condition = { when?: "hit" | "miss" };
 
 export type GatherStep = Moment & Condition & { kind: "gather"; size: number; motes: number; swirl: number };
+/// З чого полумʼя: bright світиться барвами палітри (core у серці, body довкола); black — непрозоре тіло кольору dark, а світиться лише рваний край барвою body.
+export type FlameMatter = "bright" | "black";
 export type FlightStep = Condition & {
   kind: "flight"; from: "flight"; at: number;
-  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft" | "orb"; width: number; tailMs: number;
+  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft" | "orb" | "stream"; width: number; tailMs: number;
   metersPerSecond: number; minMs: number; maxMs: number; gapMs: number;
   /// Кожен кубик кидка — окремий снаряд у ту саму ціль.
   isPerDie?: boolean;
+  /// Лише для head "stream": суцільний обʼємний струмінь від руки до цілі, width — його товщина в метрах, tailMs — скільки горить після дотику. Типово bright.
+  burns?: FlameMatter;
   /// Річ, що летить: уламок, лист чи ніж.
   carries?: { chip: Chip; size: number };
 };
@@ -62,13 +67,55 @@ export type CrackStep = Moment & Condition & { kind: "crack"; course: "converge"
 /// Брили з неба: at — мить першого удару, далі через gapMs; meters — розкид довкола осередку, size — брила в метрах.
 export type FallStep = Moment & Condition & { kind: "fall"; matter: "stone" | "molten"; rocks: number; meters: number; size: number; gapMs: number; fallMs: number };
 
-export type EffectStep = SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+export type BodyPart = "body" | "feet" | "shoulders" | "head";
+/// Обʼємні язики полумʼя, що спалахують один за одним, поки триває крок: у руці, на тілі цілі чи в осередку.
+export type TonguesStep = Moment & Condition & Place & {
+  kind: "tongues"; burns: FlameMatter;
+  /// Скільки язиків за весь крок і висота одного в метрах.
+  amount: number; size: number;
+  /// Як далеко від місця вони спалахують, у метрах: 0.03 — на пальці, 0.25 — по тілу.
+  spread: number;
+  /// Для targets і source — яка частина тіла горить; типово body: від колін до шиї.
+  on?: BodyPart;
+};
+/// Справжні рослини, що проростають і розкриваються: стебло body, пелюстки edge, серцевина й світло core.
+export type GrowthStep = Moment & Condition & Place & {
+  kind: "growth"; form: PlantForm;
+  /// Скільки рослин на кожному місці й висота найвищої в метрах.
+  amount: number; size: number;
+  /// Радіус на підлозі довкола місця, в метрах; 0 — одна рослина на самому місці (у руці — на долоні).
+  radius: number;
+  /// ring — лише по колу радіуса (типово), patch — засіяне все коло.
+  sown?: "ring" | "patch";
+  /// За скільки рослина розкривається; решту lasts вона стоїть, а в кінці тане.
+  opensMs: number;
+  /// Власне світло: 0 — звичайна рослина, 1 — пагін зі світла.
+  glow: number;
+};
+
+/// Зміна на самій поверхні: речовина барв dark і edge росте по тілу, обладунку чи зброї, а її свіжий край світиться барвою body.
+export type SkinStep = Moment & Condition & {
+  kind: "skin"; place: "targets" | "source";
+  /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно.
+  pattern: "islands" | "veins" | "whole";
+  /// Звідки росте: spots — врізнобій по всьому тілу, up — від ступень, down — від голови.
+  course: "spots" | "up" | "down";
+  /// metal — лише латний і кольчужний метал (без нього — увесь одяг), weapon — лише те, що в руках.
+  on: "body" | "metal" | "weapon";
+  /// Яку частку поверхні зрештою вкриє, 0..1, і як світиться край, 0..1.
+  cover: number; glow: number;
+  /// За скільки розростається; решту lasts тримається, а в кінці тане.
+  opensMs: number;
+};
+
+export type EffectStep = SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };
 export type EffectSound = { name: string; from: Moment["from"]; at: number; gain: number; place: "source" | "center" | "targets"; when?: "hit" | "miss" };
 export type EffectRecipe = "projectile" | "beam" | "cone" | "burst" | "aura" | "touch" | "body" | "step" | "ward" | "interrupt" | "voice" | "strike" | "pillar" | "zone" | "boon" | "summon" | "curse" | "cast";
 
+export type CastPart = "wrist" | "palm" | "finger";
 export type EffectPresentation = {
   recipe: EffectRecipe;
   palette: EffectPalette;
@@ -76,6 +123,8 @@ export type EffectPresentation = {
   windupMs: number;
   steps: readonly EffectStep[];
   sounds: readonly EffectSound[];
+  /// Звідки сила зривається: зі стиснутої кисті (типово), з кінчика вказівного пальця чи з розкритої догори долоні, яку герой простягає, поки крок у руці триває.
+  castFrom?: CastPart;
   /// Частка частинок для слабкого пристрою.
   lightShare: number;
 };

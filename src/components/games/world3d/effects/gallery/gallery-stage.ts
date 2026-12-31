@@ -2,7 +2,9 @@ import { Vector3 } from "three";
 import type { Ruleset } from "@/rules/types";
 import { NO_TOKEN_CONDITIONS } from "@/rules/token-conditions";
 import { DEFAULT_APPEARANCE } from "@/rules/world3d/appearance";
+import { OUTFITS } from "@/rules/world3d/heroes/wardrobe";
 import { findCreatureFolk } from "@/rules/world3d/creatures/creature-folk";
+import { findSpellPresentation } from "@/rules/world3d/spells/spell-presentations";
 import { EMPTY_RUNTIME } from "@/rules/world3d/nodes";
 import type { WorldActorView } from "@/rules/world3d/protocol";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
@@ -77,7 +79,7 @@ export class GalleryStage {
   }
 
   play(show: GalleryShow) {
-    const hasMoved = show.distanceFeet !== this.show?.distanceFeet || show.hasLich !== this.show?.hasLich;
+    const hasMoved = show.distanceFeet !== this.show?.distanceFeet || show.hasLich !== this.show?.hasLich || changesMetal(show) !== changesMetal(this.show);
     this.show = show;
     if (hasMoved) this.placeCrew(show.distanceFeet);
     this.replay();
@@ -104,6 +106,10 @@ export class GalleryStage {
   look(turn: { x: number; y: number }, zoom: number) {
     this.stage.rig.turn(turn.x, turn.y);
     this.stage.rig.zoom(zoom);
+  }
+
+  pan(x: number, y: number, viewHeight: number) {
+    this.stage.rig.pan(x, y, viewHeight);
   }
 
   resize(width: number, height: number) {
@@ -214,10 +220,13 @@ export class GalleryStage {
     const at: Vec3Mm = [Math.round(x), this.stage.space.findSurfaceNear([x, 200, z], 3000)?.y ?? 0, z];
     const { dyes } = DEFAULT_APPEARANCE;
     const look = { ...DEFAULT_APPEARANCE, model: "bard" as const, dyes: key === "caster" ? dyes : { ...dyes, jacket: "#6b2f26", cloak: "#2c3a24" } };
-    return { key, at, supportId: null, facing, mode: "walk", revision: 1, size: "MEDIUM", canMove: false, isFoe: key !== "caster", look, move: null, ...(key === "target:0" && this.show?.hasLich ? LICH : {}) };
+    const armor = key === "target:0" && changesMetal(this.show) ? { look: { ...look, parts: { ...look.parts, ...OUTFITS.knight.parts, helm: null } } } : {};
+    return { key, at, supportId: null, facing, mode: "walk", revision: 1, size: "MEDIUM", canMove: false, isFoe: key !== "caster", look, move: null, ...armor, ...(key === "target:0" && this.show?.hasLich ? LICH : {}) };
   }
 }
 
+/// Зміну на металі видно лише на тому, хто в латах.
+const changesMetal = (show: GalleryShow | null) => Boolean(show?.entry.spell && findSpellPresentation(show.ruleset, show.entry.spell)?.steps.some((step) => step.kind === "skin" && step.on === "metal"));
 const LICH = { look: findCreatureFolk("lich", 156, "MEDIUM"), aura: "death" as const };
 
 const buildPerson = (key: string): WorldPerson => ({

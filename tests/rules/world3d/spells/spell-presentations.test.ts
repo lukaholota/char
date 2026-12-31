@@ -50,7 +50,7 @@ function expectComplete(shown: EffectPresentation) {
   Object.values(shown.palette).forEach((color) => expect(color).toMatch(/^#[0-9a-f]{6}$/));
 }
 
-const LASTING_KINDS = ["cloud", "wash", "circles", "slash", "beam", "flight", "crystals", "strands", "facet", "weave", "seam", "spirits", "veil", "syllables", "figure"];
+const LASTING_KINDS = ["cloud", "wash", "circles", "slash", "beam", "flight", "crystals", "strands", "facet", "weave", "seam", "spirits", "veil", "syllables", "figure", "tongues", "growth", "skin"];
 /// Після дотику має лишитися хоч щось видиме, хай і без жодної рухливої частинки.
 function expectCalm(steps: readonly EffectStep[]) {
   expect(steps.filter((step) => ["flash", "sparks", "vortex"].includes(step.kind) || (step.kind === "gather" && step.motes > 0))).toEqual([]);

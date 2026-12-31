@@ -37,6 +37,9 @@ function readTraits({ steps: all, sounds, palette }: EffectPresentation): Traits
       if (step.kind === "circles" || step.kind === "slash" || step.kind === "strands" || step.kind === "figure") return `${step.kind} ${step.form}`;
       if (step.kind === "surface") return `surface ${step.look} ${step.form}`;
       if (step.kind === "sparks") return step.chip ? `chip ${step.chip}` : null;
+      if (step.kind === "growth") return `growth ${step.form}`;
+      if (step.kind === "skin") return `skin ${step.pattern} ${step.on}`;
+      if (step.kind === "tongues") return `tongues ${step.burns}`;
       return ["crystals", "facet", "weave", "seam", "spirits", "veil", "syllables", "crack", "fall"].includes(step.kind) ? step.kind : null;
     }),
     motion: collect(steps, (step) => {

@@ -1,10 +1,9 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, FigureStep, SlashStep } from "../effect-steps";
-import { ACID, FLAME, FROST, RADIANT, buildZone, burst, circle, enchant, figure, fly, gather, leave, lightUp, paint, present, puff, say, tie, toss, drape } from "../presentation-parts";
+import { ACID, FLAME, FROST, RADIANT, buildZone, burst, circle, enchant, figure, fly, gather, grow, leave, lightUp, paint, present, overgrow, puff, say, tie, toss, drape } from "../presentation-parts";
 
 const PANE = paint("#ffffff", "#cfe8ff", "#7fa8e0", "#1c2a44");
 const SLATE = paint("#efe6d4", "#a89a86", "#6e6254", "#2c261f");
 const SHELL = paint("#d8f5d0", "#6fa86e", "#365c40", "#15241a");
-const DAWN = paint("#fffdf0", "#f3e6b4", "#a89a62", "#3a3524");
 const DEW = paint("#ffffff", "#bfeaff", "#6fb0d8", "#10202a");
 const BULWARK = paint("#fff4c8", "#e8b84a", "#4a78d8", "#1a2038");
 const GREYED = paint("#ff86e0", "#a3a3b4", "#5fe0ff", "#4a4a56");
@@ -72,11 +71,12 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     circle("wrap", "center", 0.85, 0, 3, 2200),
     leave("ring", "center", null, 1600, 1100),
   ]),
-  "aura-of-life": radiate(DAWN, "heal-breath", [
-    ...layRow([-0.55, 0.55], 200, figure("sprout", "targets", 0.55, 3600, { at: 450, stands: "floor", tint: "core" })),
-    ...layRow([-0.8, 0.8], 200, figure("sprout", "source", 0.65, 3600, { at: 100, stands: "floor", tint: "core" })),
-    circle("wrap", "targets", 0.55, 0, 2, 2200),
-    burst("center", "rise", 90, 1.6, { at: 300, lasts: 2600, pull: -0.4, size: 0.045, tint: "core" }),
+  "aura-of-life": radiate(paint("#fff6c0", "#86a04a", "#ffe9a0", "#2c4a1c"), "heal-breath", [
+    ...(["source", "targets"] as const).flatMap((place) => [
+      grow("shoot", place, 24, 0.55, 0.56, 4000, { at: 200, glow: 1 }),
+      { ...leave("pool", place, 0.75, 3400, 1800), at: 500 },
+      burst(place, "rise", 12, 0.5, { at: 1100, lasts: 2400, pull: -0.2, size: 0.014, tint: "core" }),
+    ]),
     leave("light", "center", null, 3800, 1000),
   ]),
   "aura-of-purity": radiate(DEW, "mist-in", [
@@ -221,12 +221,10 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     { kind: "veil", from: "impact", at: 300, lasts: 1500 },
     strikeAt("cut", 450, 0.8, 450),
   ], "curse"),
-  "vitriol-ichor": enchant(ACID, [say("acid-hit", "targets", 0.7), say("weave-hold", "targets", 0.4, { at: 600 })], [
-    { kind: "veil", from: "impact", at: 0, lasts: 3600, coat: "rime" },
-    figure("flower", "targets", 0.52, 2900, { at: 300, stands: "chest", shift: [-0.3, 0], tint: "body" }),
-    figure("flower", "targets", 0.42, 2600, { at: 650, stands: "face", shift: [0.3, 0], tint: "core" }),
-    figure("flower", "targets", 0.46, 2400, { at: 1000, stands: "floor", shift: [0.25, 0], tint: "core" }),
-    burst("targets", "fan", 22, 1.4, { at: 400, lasts: 2000, pull: 6, size: 0.045, tint: "core" }),
-    leave("pool", "targets", 0.9, 3200, 800),
+  "vitriol-ichor": enchant(paint("#f4ffc0", "#a8d62f", "#96561f", "#1c1209"), [say("acid-hit", "targets", 0.7), say("weave-hold", "targets", 0.4, { at: 600 })], [
+    overgrow("islands", "metal", 0.6, 4400, { opensMs: 2400 }),
+    burst("targets", "fan", 14, 0.6, { at: 500, lasts: 1500, pull: 5, size: 0.016 }),
+    puff("mist", "targets", 0.5, 2600, 900, { at: 700, strength: 0.12 }),
+    leave("pool", "targets", 0.6, 3400, 1400),
   ], "curse"),
 };

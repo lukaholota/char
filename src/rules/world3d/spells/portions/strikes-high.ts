@@ -1,6 +1,6 @@
 import type { BeamStep, EffectPalette, EffectPresentation, EffectStep, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildShot, burst, cast, circle, enchant, figure, fly, leave, lightUp, onHit, paint, present, puff, say, speak, STEEL, tie, toss } from "../presentation-parts";
+import { buildShot, burst, cast, circle, enchant, figure, fly, leave, lick, lightUp, onHit, paint, present, puff, say, speak, STEEL, stream, tie, toss } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const listHitSounds = (castSound: string, hitSound: string) => [cast(castSound, 0.4), say(hitSound, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })];
@@ -78,13 +78,17 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(puff("glow", "targets", 0.3, 1900, 200, { at: 1250, strength: 0.7, swirl: 0.2 })),
     onHit(showGlyph("coin", 0.16, 2200, { at: 1200, stands: "face", tint: "core" })),
   ]),
-  "finger-of-death": buildShot(paint("#b890e8", "#24102e", "#5a1a70", "#000000"), fly("straight", "void", 0.13, 620, 30), "eldritch-launch", [
-    { kind: "beam", from: "impact", at: 0, lasts: 700, path: "void", along: "targets", width: 0.07, branches: 0 },
-    onHit(puff("blaze", "targets", 0.7, 1500, 200, { swirl: 0.8, strength: 1 })),
-    onHit(showGlyph("flame", 0.9, 1800, { stands: "floor", motion: "rise", tint: "dark" })),
-    onHit(showGlyph("skull", 0.55, 1900, { at: 500, motion: "rise", tint: "core" })),
-    onHit(leave("scorch", "targets", 1.1, 2800, 200)),
-  ], [say("necrotic-hit", "targets", 0.85, { when: "hit" })]),
+  "finger-of-death": { ...present("projectile", paint("#e4dcf0", "#7d62a8", "#33244a", "#050308"), [
+    lick("black", "hand", 9, 0.13, 0.02, 760, { from: "start" }),
+    burst("hand", "inward", 26, 1.1, { from: "start", lasts: 420, pull: 0, size: 0.014, tint: "body" }),
+    stream("black", 0.065, 900),
+    { ...lightUp("hand", 2.2, 4, 420), from: "flight" },
+    onHit(lightUp("targets", 3, 5, 900)),
+    onHit(lick("black", "targets", 12, 0.42, 0.22, 1500)),
+    onHit(burst("targets", "rise", 30, 1, { lasts: 1500, pull: -0.5, size: 0.016 })),
+    onHit(leave("scorch", "targets", 0.8, 2800, 300)),
+    SPILL_ON_MISS,
+  ], [cast("arcane-gather", 0.4), { name: "eldritch-launch", from: "flight", at: 0, gain: 0.55, place: "source" }, say("necrotic-hit", "targets", 0.85, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 460), castFrom: "finger" },
   "fizbans-platinum-shield": enchant(paint("#ffffff", "#d0d8e4", "#8a98b0", "#303844"), [cast("shield-glass", 0.55), say("radiant-hit", "targets", 0.45, { at: 300 })], [
     showGlyph("wings", 1.5, 2800, { tint: "core" }),
     ...[0, 1, 2, 3, 4].map((index) => showGlyph("shield", 0.45 - index * 0.04, 2600 - index * 100, { at: 200 + index * 130, stands: index < 2 ? "chest" : "face", shift: [-0.6 - index * 0.4, 0], tint: "body" })),
