@@ -8,6 +8,7 @@ import { createSharedUniforms } from "@/components/games/world3d/world-material"
 import { FLASH_SECONDS } from "@/rules/world3d/combat/impacts";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
 import { build, creep, double, fume, inscribe, lick, limb, pour, puff, react, rift, summon, thread, wind } from "@/rules/world3d/spells/presentation-parts";
+import { findSpellPresentation } from "@/rules/world3d/spells/spell-presentations";
 
 const FRAME = 0.05;
 const LASTS = 1000;
@@ -42,11 +43,11 @@ function openShow(isCalm: boolean, hasSkeleton: boolean) {
     return { key: `hero:${index}`, yaw: 0, spot, figure: { height: 1.8, root, offerPalm: vi.fn(), findForwardHand: () => null, ...(hasSkeleton && { findJoint }) } };
   });
   const renderer = { compileAsync: () => ({ then: (go: () => void) => go() }), getRenderTarget: () => null, getClearColor: (into: Color) => into, getClearAlpha: () => 1, setRenderTarget: vi.fn(), setClearColor: vi.fn(), render: vi.fn() };
-  const base = { quality: "high", isCalm, wake: vi.fn(), crew: { list: () => actors }, stage: { renderer, shared: createSharedUniforms(), scene, space: { listSurfaces: () => [{ y: 0 }] }, rig: { now: { yaw: 0, pitch: 0.7 }, camera: { position: new Vector3(0, 8, 12) } } } } as unknown as EffectBase;
+  const base = { quality: "high", isCalm, wake: vi.fn(), crew: { list: () => actors }, stage: { renderer, shared: createSharedUniforms(), scene, space: { listSurfaces: () => [{ y: 0 }], findRayHit: () => null, findWaterTop: () => null }, rig: { now: { yaw: 0, pitch: 0.7 }, camera: { position: new Vector3(0, 8, 12) } } } } as unknown as EffectBase;
   const stage = new EffectStage(base);
   const [origin, ...points] = actors.map(({ spot }) => spot.clone().setY(1.2));
   const colors = Object.fromEntries(Object.entries(PALETTE).map(([name, tone]) => [name, new Color(tone)])) as EffectShow["colors"];
-  const show = { startAt: 0, from: origin, towards: new Vector3(1, 0, 0), findPalm: () => origin.clone(), findNearby: () => points, origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
+  const show = { cue: {}, startAt: 0, from: origin, towards: new Vector3(1, 0, 0), findPalm: () => origin.clone(), findNearby: () => points, origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
   return { stage, show, scene, actors };
 }
 
@@ -214,6 +215,23 @@ describe("зникнення справжньої постаті", () => {
     closed.stage.dispose();
     closed.expectWhole();
   });
+});
+
+it.each(["true-polymorph", "polymorph", "animal-shapes", "teleport"])("після %s ціль знову стоїть ціла", (spell) => {
+  const { stage, show, actors } = openShow(false, true);
+  vi.spyOn(stage.bodies, "load").mockReturnValue(new Promise(() => undefined));
+  const steps = findSpellPresentation("RULES_2014", spell)!.steps.filter(({ from }) => from === "impact");
+  const body = actors[1].figure.root.children[0];
+  const end = 0.1 + Math.max(...steps.map((step) => step.at + ("lasts" in step ? step.lasts : 0))) / 1000;
+  stage.clock.keepUntil(end + 0.05);
+  stage.stageShow(() => steps.forEach((step) => stageStep(stage, show, step)));
+  let wasHidden = false;
+  while (stage.clock.isBusy) {
+    stage.update(FRAME);
+    wasHidden ||= body.layers.mask === 0;
+  }
+  expect([wasHidden, body.layers.mask, actors[1].figure.root.children]).toEqual([true, 1, [body]]);
+  stage.dispose();
 });
 
 it("ховає не більше постатей, ніж показ може поставити тіл", () => {

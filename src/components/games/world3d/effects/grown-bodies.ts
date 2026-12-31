@@ -114,11 +114,12 @@ export function growHorse(): GrownBody {
     ring([0, 1.3, 0.38], 0.15, 0.3, "chest"), ring([0, 1.46, 0.56], 0.125, 0.24, "neck", "chest", 0.35), ring([0, 1.64, 0.7], 0.1, 0.185, "neck", "crest", 0.4), ring([0, 1.83, 0.82], 0.08, 0.145, "crest"), ring([0, 1.98, 0.92], 0.072, 0.12, "crest", "head", 0.5), ring([0, 2.05, 1.0], 0.05, 0.08, "head"),
   ], { dye: coat, sides: 12 });
   const face = loft([
-    ring([0, 2.1, 0.93], 0.03, 0.03, "head"), ring([0, 2.03, 1.0], 0.082, 0.105, "head"), ring([0, 1.93, 1.1], 0.088, 0.13, "head"), ring([0, 1.81, 1.21], 0.066, 0.095, "head"), ring([0, 1.7, 1.31], 0.054, 0.07, "head"), ring([0, 1.62, 1.385], 0.056, 0.064, "head"), ring([0, 1.58, 1.42], 0.02, 0.025, "head"),
+    ring([0, 2.1, 0.93], 0.03, 0.03, "head"), ring([0, 2.03, 1.0], 0.082, 0.105, "head"), ring([0, 1.93, 1.1], 0.088, 0.13, "head"), ring([0, 1.81, 1.21], 0.066, 0.095, "head"), { ...ring([0, 1.7, 1.31], 0.054, 0.07, "head"), dye: [0, 0.3, 0, 0.7] }, { ...ring([0, 1.62, 1.385], 0.056, 0.064, "head"), dye: [0, 0.62, 0, 0.6] }, { ...ring([0, 1.58, 1.42], 0.02, 0.025, "head"), dye: [0, 0.7, 0, 0.55] },
   ], { dye: coat, sides: 12 });
   const marks = [1, -1].flatMap((side) => [
     ...loft([ring([side * 0.05, 2.08, 0.94], 0.034, 0.02, "head"), ring([side * 0.062, 2.16, 0.95], 0.03, 0.016, "head"), ring([side * 0.06, 2.25, 0.97], 0.003, 0.003, "head")], { dye: coat, sides: 6 }),
     ...loft([ring([side * 0.074, 1.955, 1.115], 0.002, 0.002, "head"), ring([side * 0.082, 1.955, 1.115], 0.019, 0.015, "head"), ring([side * 0.092, 1.955, 1.115], 0.002, 0.002, "head")], { dye: [0, 0, 0, 3], sides: 8, across: [0, 0, 1] }),
+    ...loft([0.022, 0.044, 0.05].map((x, at) => ring([side * x, 1.655, 1.395], at < 2 ? 0.02 : 0.002, at < 2 ? 0.014 : 0.002, "head")), { dye: [0, 1, 0, 0], sides: 7, across: [0, 0, 1] }),
   ]);
   const mane = Array.from({ length: 11 }, (_, at) => {
     const share = at / 10;
@@ -130,8 +131,8 @@ export function growHorse(): GrownBody {
     ring([0, 1.42, -0.76], 0.04, 0.04, "tail1"), ring([x * 0.6, 1.45, -0.92], 0.055, 0.055, "tail1", "tail2", 0.4), ring([x, 1.32, -1.08], 0.07, 0.075, "tail2"), ring([x * 1.6, 1.32 - 0.28 * long, -1.18], 0.072, 0.085, "tail2", "tail3", 0.7), ring([x * 2, 1.32 - 0.56 * long, -1.24], 0.05, 0.065, "tail3"), ring([x * 2.4, 1.32 - 0.82 * long, -1.32], 0.004, 0.006, "tail3"),
   ], { dye: hair, sides: 8 }));
   const limbs = legs.flatMap(([name, x, isFore]) => {
-    const own = (at: Spot, thick: number, joint: number, share = 0): Ring => ring(at, thick, thick * 1.12, `${name}${joint}`, `${name}${Math.min(3, joint + 1)}`, share);
-    const hoof = (z: number): Ring[] => [own([x, 0.085, z], 0.052, 3), { ...own([x, 0.075, z + 0.01], 0.062, 3), dye: [0, 0.8, 0, 0.5] }, { ...own([x, 0, z + 0.03], 0.078, 3), dye: [0, 0.8, 0, 0.5] }, { ...own([x, -0.002, z + 0.03], 0.002, 3), dye: [0, 0.8, 0, 0.5] }];
+    const own = (at: Spot, thick: number, joint: number, share = 0): Ring => ({ ...ring(at, thick, thick * 1.12, `${name}${joint}`, `${name}${Math.min(3, joint + 1)}`, share), dye: [0, Math.min(0.6, Math.max(0, 0.75 - at[1])), 0, 0.7] });
+    const hoof = (z: number): Ring[] => [own([x, 0.085, z], 0.052, 3), { ...own([x, 0.075, z + 0.01], 0.062, 3), dye: [0, 1, 0, 0.25] }, { ...own([x, 0, z + 0.03], 0.078, 3), dye: [0, 1, 0, 0.25] }, { ...own([x, -0.002, z + 0.03], 0.002, 3), dye: [0, 1, 0, 0.25] }];
     return loft(isFore
       ? [own([x * 0.8, 1.32, 0.42], 0.1, 1), own([x, 1.12, 0.45], 0.125, 1), own([x, 0.9, 0.45], 0.088, 1), own([x, 0.66, 0.46], 0.058, 1, 0.1), own([x, 0.55, 0.465], 0.062, 1, 0.5), own([x, 0.45, 0.455], 0.045, 2), own([x, 0.26, 0.445], 0.038, 2, 0.1), own([x, 0.17, 0.445], 0.047, 2, 0.5), ...hoof(0.475)]
       : [own([x * 0.7, 1.34, -0.52], 0.15, 1), own([x, 1.12, -0.5], 0.2, 1), own([x, 0.9, -0.48], 0.145, 1), own([x, 0.72, -0.6], 0.082, 1, 0.1), own([x, 0.58, -0.69], 0.066, 1, 0.5), own([x, 0.46, -0.67], 0.05, 2), own([x, 0.28, -0.625], 0.042, 2, 0.1), own([x, 0.18, -0.605], 0.05, 2, 0.5), ...hoof(-0.575)], { dye: coat, sides: 9 });

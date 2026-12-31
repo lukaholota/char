@@ -293,6 +293,8 @@ export type LiquidStep = Moment & Condition & Place & {
   clear: number;
   /// Піна й пухирі, 0..1.
   foam: number;
+  /// Лише для pool: крізь калюжу тягнуться розводи решти барв палітри.
+  isMarbled?: boolean;
   glow: number;
 };
 
