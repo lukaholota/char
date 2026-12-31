@@ -4,7 +4,7 @@ import { buildEffectGround, type EffectGround } from "@/rules/map-effects";
 import { mixColors, type EffectPalette } from "../cast-effects/effect-brushes";
 
 /// Усе, що не змінюється між кадрами. Довжини — в одиницях мапи (її ширина — 100).
-export type PreparedEffect = { effect: LastingEffect; ground: EffectGround; palette: EffectPalette; seed: number; alpha: number };
+export type PreparedEffect = { effect: LastingEffect; ground: EffectGround; palette: EffectPalette; flameColors: readonly string[]; seed: number; alpha: number };
 /// detail від 0 до 1: скільки дрібного домальовувати, коли ефектів на екрані багато.
 /// mayPrepare — чи можна в цьому кадрі робити важку одноразову підготовку; true у відповідь — зроблено.
 export type PaintEffect = (ctx: CanvasRenderingContext2D, prepared: PreparedEffect, ms: number, detail: number, mayPrepare: boolean) => boolean;
@@ -31,9 +31,16 @@ function buildPalette(hex: string, kind: LastingEffect["kind"]): EffectPalette {
   };
 }
 
+/// Від кінчиків полумʼя до серцевини; темний вогонь світиться навпаки — лише рваним краєм.
+const buildFlameColors = ({ core, body, edge, dark }: EffectPalette, isDarkFire: boolean) => isDarkFire
+  ? [edge, core, mixColors(body, edge, 0.4), mixColors(edge, dark, 0.4), dark, dark, dark, dark]
+  : [mixColors(edge, dark, 0.7), mixColors(edge, dark, 0.35), edge, body, mixColors(body, core, 0.6), mixColors(core, "#ffffff", 0.3)];
+
 export function prepareEffect(drawing: SceneDrawingView, effect: LastingEffect, aspect: number): PreparedEffect {
   const seed = Math.abs(drawing.id) + 1;
   const ground = buildEffectGround(drawing, aspect, seed);
   ground.marks.sort((left, right) => left.y - right.y);
-  return { effect, ground, palette: buildPalette(findDrawingHex(drawing.color), effect.kind), seed, alpha: drawing.isHidden ? 0.5 : 1 };
+  const hex = findDrawingHex(drawing.color);
+  const palette = buildPalette(hex, effect.kind);
+  return { effect, ground, palette, flameColors: buildFlameColors(palette, isDark(hex)), seed, alpha: drawing.isHidden ? 0.5 : 1 };
 }

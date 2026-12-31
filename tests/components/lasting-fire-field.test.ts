@@ -13,16 +13,19 @@ const burn = (field: ReturnType<typeof lightField>, ms: number) => {
   return pixels;
 };
 
-describe("вогонь однією масою", () => {
-  it("у площі, що горить, ніколи немає дірок", () => {
-    const field = lightField();
-    const alphaAt = (pixels: Uint32Array, x: number, y: number) => pixels[Math.floor(((y - field.top) / field.height) * field.rows) * field.columns + Math.floor(((x - field.left) / field.width) * field.columns)] >>> 24;
-    for (const ms of [0, 700, 1900, 60_000]) {
-      const pixels = burn(field, ms);
-      for (let step = 0; step < 40; step += 1) {
-        const [angle, reach] = [step * 2.4, (step / 40) * 4];
-        expect(alphaAt(pixels, 50 + Math.cos(angle) * reach, 50 + Math.sin(angle) * reach)).toBeGreaterThan(120);
-      }
+describe("площа, що горить", () => {
+  it("має світлі серцевини, темні кінчики й прогалини, крізь які видно мапу", () => {
+    for (const power of [1, 3, 5]) {
+      const field = lightField({ power });
+      const mostlyBurning = Math.min(...field.threshold) + 100;
+      const frames = Array.from({ length: 5 }, (_, step) => burn(field, step * 1900));
+      const inside = frames.flatMap((pixels) => [...pixels].filter((_, index) => field.threshold[index] < mostlyBurning));
+      const openShare = inside.filter((pixel) => pixel >>> 24 < 90).length / inside.length;
+      expect(openShare).toBeGreaterThan(0.12);
+      expect(openShare).toBeLessThan(0.45);
+      const greens = inside.filter((pixel) => pixel >>> 24 > 200).map((pixel) => (pixel >>> 8) & 255);
+      expect(greens.filter((green) => green > 200).length / greens.length).toBeGreaterThan(0.05);
+      expect(greens.filter((green) => green < 90).length / greens.length).toBeGreaterThan(0.15);
     }
   });
 

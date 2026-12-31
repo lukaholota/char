@@ -5,8 +5,8 @@ import { buildFireField, burnFireField, measureFlames, type FireField } from "./
 
 const SOOT = ["#1c130d", "#060403"];
 const SMOKE = ["#26221f", "#847d76"];
-/// Повне поле важить до 1 МБ: полотно, його пікселі й розрахунок жару.
-const MOST_TEXELS = 60_000;
+/// Повне поле важить до 0,6 МБ: полотно, його пікселі й розрахунок жару.
+const MOST_TEXELS = 40_000;
 const GROUND_PIXELS = 160;
 const [MOST_SMOKE, MOST_EMBERS] = [6, 12];
 
@@ -44,7 +44,7 @@ function lightFire(prepared: PreparedEffect, detail: number): Burning {
     detail, field, image, pixels: new Uint32Array(image.data.buffer),
     flames: { canvas, left: field.left, top: field.top, width: field.width, height: field.height },
     soot: bakeGround(prepared, size * 1.3, (layer, { x, y, size, seed }) => stampSprite(layer, findSprite("blot", seed, SOOT), { x, y, size: size * 2, angle: seed, alpha: 0.5 })),
-    glow: bakeGround(prepared, size * 4, (layer, mark, index) => index % 2 === 0 && drawGlow(layer, mark, mark.size * 7.5, palette.edge, 0.4)),
+    glow: bakeGround(prepared, size * 4, (layer, mark, index) => index % 2 === 0 && drawGlow(layer, mark, mark.size * 7.5, palette.edge, 0.2)),
   };
   burning.set(prepared, lit);
   return lit;
@@ -94,7 +94,10 @@ export const paintFire: PaintEffect = (ctx, prepared, realMs, detail, mayPrepare
 
   burnFireField(field, ms, pixels);
   flames.canvas.getContext("2d")!.putImageData(image, 0, 0);
+  ctx.save();
+  ctx.rotate(field.turn);
   drawLayer(flames);
+  ctx.restore();
 
   eachParticle(MOST_EMBERS, 53, 1500, ({ x, y }, age, random) => {
     const heading = direction + (random() - 0.5) * 0.6 + Math.sin(age * 5 + random() * 6) * 0.2;
