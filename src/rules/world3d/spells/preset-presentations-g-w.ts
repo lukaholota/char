@@ -70,7 +70,6 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   /// Слово спалахує навколо заклинача й печеться на кожному, кого він обрав.
   "word-of-radiance": present("burst", paint("#fff6d8", "#ffd878", "#e8902c", "#64481c"), [
     gather(0.16, 14),
-    { kind: "syllables", from: "start", at: 40, lasts: 500, count: 1 },
     lightUp("source", 4, 5, 600),
     lick("bright", "source", 12, 0.2, 0.12, 700, { on: "shoulders" }),
     wind("front", "source", 1, 2.4, 0.4, 800, { to: 1.1, opensMs: 500, tint: "body" }),

@@ -13,7 +13,6 @@ const coverBody = (lasts: number, at = 0, coat?: VeilStep["coat"]): VeilStep => 
 export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "divine-word": present("curse", paint("#fffef2", "#ffd45a", "#c8891a", "#4a3608"), [
     gather(0.2, 16),
-    { kind: "syllables", from: "start", at: 40, lasts: 1400, count: 1 },
     wind("front", "source", 1, 6, 0.45, 1200, { from: "start", at: 250, to: 1.15, opensMs: 800 }),
     lightUp("source", 3, 5, 500, { from: "start", at: 250 }),
     onHit(puff("shaft", "targets", 0.5, 1900, 200, { tall: 7, lean: 0.7, strength: 1, swirl: 0 })),
@@ -55,7 +54,6 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     summon("wolf", "smoke", "targets", 1.3, 2900, { at: 1200, opensMs: 900, glow: 0.4 }),
   ]),
   "power-word-fortify": enchant(paint("#f2fbff", "#63b7ff", "#2668c4", "#0e2444"), [say("radiant-hit", "center", 0.45), say("shield-glass", "targets", 0.55, { at: 750 }), say("shield-block", "targets", 0.45, { at: 900 })], [
-    { kind: "syllables", from: "start", at: 40, lasts: 900, count: 3 },
     lightUp("center", 3, 4, 300),
     prop("shield", "metal", "targets", "chest", 0.62, 1700, { at: 250, motion: "fall", opensMs: 450, glow: 0.3 }),
     react("flinch", 0.5, 300, { at: 750 }),
@@ -70,7 +68,6 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     react("flinch", 1, 300, { at: 1800 }),
   ]),
   "power-word-stun": afflict(paint("#fbf7ff", "#b9a6ee", "#6650b0", "#1c1438"), [say("psychic-hit", "targets", 0.7), say("ice-settle", "targets", 0.4, { at: 350 })], [
-    { kind: "syllables", from: "start", at: 40, lasts: 500, count: 1 },
     lightUp("targets", 3, 2.4, 200),
     react("flinch", 1, 250),
     react("freeze", 1, 3000, { at: 250 }),
@@ -108,7 +105,6 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     react("freeze", 1, 1500),
   ]),
   "word-of-recall": enchant(paint("#fff5dc", "#f2a748", "#a8541c", "#38200c"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1400 })], [
-    { kind: "syllables", from: "start", at: 40, lasts: 600, count: 1 },
     rift("arch", "light", "center", 1.5, 2.4, 2900, { opensMs: 800, glow: 0.9 }),
     leave("dust", "center", 1.8, 2900, 800),
     wind("spiral", "targets", 1, 0.5, 0.1, 1200, { at: 700, to: 1.3, turns: 0.6, opensMs: 800, tint: "body" }),
@@ -133,7 +129,6 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     double("ghost", "targets", "split", [0, -1, 0.15], 1900, { at: 1300, size: 0.9, opensMs: 1300, glow: 0.7, spirit: "echo" }),
   ]),
   "power-word-heal": touch(paint("#fffdf4", "#ff8fa8", "#d87860", "#6a1420"), [say("weave-hum", "source", 0.45, { from: "start" }), say("heal-breath", "targets", 0.7, { at: 250 })], [
-    { kind: "syllables", from: "start", at: 40, lasts: 1300, count: 0 },
     fly("straight", "flame", 0.06, 500, 9),
     react("flinch", 0.35, 300),
     toss("grain", "targets", "inward", 50, 1.2, 0.05, { lasts: 900, pull: 0, tint: "dark" }),
@@ -172,7 +167,7 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     gather(0.06, 6, 260),
     ...[
       lick("bright", "hand", 4, 0.05, 0.02, 650, { from: "start" }),
-      overgrow("veins", "body", 0.35, 2700, { at: 80, glow: 0.2, opensMs: 1600 }),
+      overgrow("veins", "body", 0.55, 2700, { at: 80, glow: 0.55, opensMs: 1600 }),
       react("flinch", 0.5, 300, { at: 100 }),
       react("shake", 0.4, 900, { at: 900 }),
       toss("grain", "targets", "ball", 16, 0.7, 0.028, { at: 1100, lasts: 1300, pull: 8, tint: "dark" }),
