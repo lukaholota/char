@@ -60,8 +60,8 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
       return drape("murk", "upright", "center", 2.4 + (index % 3) * 0.5, 1.5, 1800, { at: index * 300, turn: index * 0.9, bend: 2.2, rise: 0.15 + (index % 4) * 0.3, tint, trim: tint, opacity: 0.6 });
     }),
     lightUp("targets", 1.8, 2.5, 4600),
+    puff("glow", "center", 2.4, 5000, 900, { strength: 0.35, swirl: 1.2 }),
     react("shake", 0.3, 4000, { at: 900 }),
-    leave("light", "center", 3.2, 5200, 700),
   ]),
   "sleet-storm": buildZone(SLEET, "frost-blast", [
     puff("pillar", "center", 1.8, 5400, 240, { from: "start", strength: 0.12, swirl: 0 }),
@@ -74,9 +74,9 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     burst("center", "inward", 60, 1, { at: 400, lasts: 3400, pull: 0, size: 0.09, tint: "edge" }),
   ]),
   "poison-needle": buildShot(VENOM, fly("straight", "shaft", 0.04, 280, 30), "arrow-loose", [
-    onHit(prop("thorn", "glass", "targets", "chest", 0.75, 2400, { opensMs: 120, ends: "break", tint: "edge", trim: "body", glow: 0.45 })),
+    onHit(prop("thorn", "metal", "targets", "chest", 1.1, 2400, { radius: 0.3, points: "in", opensMs: 120, ends: "break", tint: "core", trim: "edge", glow: 0.35 })),
     onHit({ kind: "slash", from: "impact", at: 0, lasts: 500, form: "thrust", size: 0.32 }),
-    onHit(puff("murk", "targets", 0.32, 2200, 120, { strength: 1.6, swirl: 0 })),
+    onHit(puff("murk", "targets", 0.22, 1400, 300, { at: 500, strength: 0.8, swirl: 0 })),
     onHit(overgrow("veins", "body", 0.22, 1950, { at: 250, course: "spots", glow: 0.5 })),
     onHit(toss("grain", "targets", "ball", 3, 0.7, 0.22, { lasts: 3400, pull: 0, tint: "dark" })),
     onHit(react("flinch", 0.6, 300)),
@@ -84,7 +84,6 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
   "starry-wisp": buildShot(WISP, fly("arc", "orb", 0.17, 620, 15, { maxMs: 700 }), "missile-note", [
     onHit(prop("star", "glass", "targets", "chest", 0.7, 3400, { motion: "swing", opensMs: 200, ends: "break", tint: "body", trim: "core", glow: 0.7 })),
     onHit(puff("glow", "targets", 0.7, 3000, 220, { strength: 0.45 })),
-    onHit(leave("light", "targets", 1.3, 3400, 200)),
     onHit(burst("targets", "ball", 30, 3.4, { pull: 1, size: 0.024, tint: "core" })),
   ], [say("radiant-hit", "targets", 0.7, { when: "hit" })]),
 };

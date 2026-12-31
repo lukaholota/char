@@ -58,7 +58,6 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     rift("round", "light", "targets", 1.3, 1.3, 2700, { at: 500, rise: 1.9, opensMs: 1100, glow: 0.8 }),
     prop("crescent", "bone", "targets", "overhead", 0.5, 2600, { at: 800, motion: "hang", opensMs: 700, tint: "core", trim: "body", glow: 0.6 }),
     onHit(toss("feather", "targets", "swirl", 26, 0.5, 0.12, { at: 800, tint: "core", pull: 0.3, lasts: 2400 })),
-    leave("light", "targets", 1, 2600, 900),
   ]),
   "elemental-bane": afflict(paint("#fff0c8", "#e8721c", "#8a2a08", "#20100a"), "arcane-gather", "shield-glass", [
     prop("shield", "glass", "targets", "chest", 1.1, 1300, { opensMs: 400, ends: "break", tint: "core", trim: "body", glow: 0.3 }),
@@ -112,7 +111,6 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     onHit(puff("murk", "targets", 0.7, 1800, 500, { at: 1100, swirl: 0.5, strength: 0.9 })),
     onHit(toss("grain", "targets", "rise", 30, 0.8, 0.05, { at: 1150, lasts: 1900, pull: -0.6, tint: "dark" })),
     onHit(overgrow("whole", "body", 0.31, 1350, { at: 1100, course: "down", glow: 0, opensMs: 675 })),
-    leave("light", "targets", 0.8, 1300, 300),
     SPILL_ON_MISS,
   ], "curse"),
   "modify-memory": afflict(paint("#f4fffc", "#7ab8b4", "#d8a0b4", "#10282a"), "weave-cut", "weave-hum", [
@@ -140,7 +138,6 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("targets", "ball", 30, 2.4, { at: 520, chip: "shard", size: 0.07, pull: 7, tint: "core", when: "miss" }),
     onHit(burst("targets", "inward", 50, 2.2, { lasts: 500, pull: 0, tint: "core" })),
     onHit(lightUp("targets", 2, 4, 600)),
-    onHit(leave("ring", "targets", 1.2, 2800, 350)),
     SPILL_ON_MISS,
   ], "curse"),
   "phantasmal-killer": afflict(paint("#d8c8d8", "#3a2c48", "#c82840", "#050308"), "veil-fall", "psychic-hit", [
