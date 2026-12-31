@@ -2,6 +2,8 @@ import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, Effe
 import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss, plate, double, overgrow, pour, prop } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
+const freezeInAir = (form: "shard" | "orb", size: number, count: number, radius: number, tall: number, turn: number) =>
+  prop(form, form === "orb" ? "glass" : "stone", "center", "body", size, 4400, { count, radius, tall, turn, lift: 0.2, points: "out", motion: "spread", opensMs: 650, ends: "break", tint: form === "orb" ? "core" : "body" });
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const sign = (form: FigureStep["form"], stands: FigureStep["stands"], size: number, lasts: number, more: Partial<FigureStep> = {}) => figure(form, "source", size, lasts, { stands, ...more });
 
@@ -122,12 +124,14 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(900, sign("fist", "overhead", 0.36, 2100, { tint: "edge" })),
     circle("sigil", "source", 1.1, 4, 2, 3000),
   ]),
-  "time-stop": stage("aura", paint("#fff6d4", "#eccc7c", "#a8742c", "#181426"), [say("weave-cut", "source", 0.55), say("ice-settle", "source", 0.45, { at: 700 })], [
-    toss("grain", "source", "ball", 110, 2.2, 0.055, { lasts: 9000, pull: 0, tint: "body" }),
-    toss("grain", "source", "fan", 90, 4.4, 0.06, { lasts: 9000, pull: 0, tint: "edge" }),
-    burst("source", "ball", 90, 3.6, { lasts: 9000, pull: 0, size: 0.045, tint: "core" }),
-    leave("dust", "source", 2.8, 5000, 300),
-    lightUp("source", 3.5, 7, 4000),
+  "time-stop": stage("aura", paint("#e8eef4", "#a4a8ac", "#6a6660", "#1c1a18"), [say("weave-cut", "source", 0.55), say("ice-settle", "source", 0.45, { at: 700 })], [
+    freezeInAir("shard", 0.11, 11, 1.1, 1.7, 0.3),
+    freezeInAir("shard", 0.07, 16, 1.9, 2.1, 0.1),
+    freezeInAir("shard", 0.15, 7, 2.5, 1.5, 0.7),
+    freezeInAir("orb", 0.06, 13, 1.5, 1.9, 0.5),
+    toss("grain", "source", "ball", 80, 4.6, 0.035, { lasts: 9000, pull: 0, tint: "dark" }),
+    leave("dust", "source", 2.8, 4400, 650),
+    lightUp("source", 2.2, 7, 4200),
   ]),
   wish: stage("aura", paint("#ffffff", "#ffd4f6", "#6cdcfc", "#120e3c"), [say("radiant-hit", "source", 0.55, { at: 800 }), say("arcane-hit", "source", 0.55, { at: 1700 })], [
     leave("maze", "source", 2.6, 1500, 300),

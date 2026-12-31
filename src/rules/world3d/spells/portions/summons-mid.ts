@@ -28,6 +28,11 @@ const stampHoof = (side: number, ahead: number, at: number) => showGlyph("moon",
 const CORPSE_PLACES = [[-1.7, -0.2], [-0.9, 1], [0.1, -1], [1, 0.9], [1.7, -0.3]] as const;
 const linkShackle = (side: number, ahead: number) => showGlyph("chain", 0.65, 2700, { at: 250, stands: "floor", motion: "shatter", shift: [side, ahead] });
 
+const LOOSE_BONES = [
+  [0.2, 0.7, 0.7, "along"], [0.9, 1.5, 0.55, "out"], [1.4, 0.95, 0.8, "out"], [2.5, 1.7, 0.65, "along"], [3.0, 0.6, 0.5, "out"],
+  [3.9, 1.35, 0.75, "along"], [4.3, 0.85, 0.6, "out"], [5.2, 1.65, 0.7, "out"], [5.6, 1.1, 0.55, "along"],
+] as const;
+
 export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "animate-objects": arrive(paint("#ffe2a8", "#aab6c6", "#8a5a30", "#141020"), [["step-wood", 0], ["arcane-gather", 450], ["step-metal", 800]], [
     burst("source", "cone", 60, 8, { lasts: 900, pull: 0, size: 0.035, tint: "core" }),
@@ -65,9 +70,8 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "danse-macabre": arrive(paint("#f2ecd4", "#6a9a7c", "#3a5a48", "#07120e"), [["necrotic-hit", 0], ["heavy-thump", 0], ["heavy-thump", 600]], [
     ...CORPSE_PLACES.map(([side, ahead]) => double("shadow", "center", "stand", [side, ahead, 0], 4400, { opensMs: 1500, glow: 0.35 })),
-    prop("bone", "bone", "center", "ground", 0.75, 4600, { count: 9, radius: 1.3, points: "out", motion: "tremble", tint: "core" }),
-    toss("grain", "center", "rise", 70, 3.4, 0.07, { lasts: 1600, pull: 9, tint: "dark" }),
-    ...[1500, 2100, 2700].flatMap((at) => [later(at, lightUp("center", 2.6, 6, 260)), toss("grain", "center", "rise", 26, 2.2, 0.07, { at, lasts: 900, pull: 9, tint: "edge" })]),
+    ...LOOSE_BONES.map(([turn, radius, size, points]) => prop("bone", "bone", "center", "ground", size, 4600, { turn, radius, points, motion: "tremble", tint: "core" })),
+    ...[1500, 2100, 2700].map((at) => later(at, lightUp("center", 2.6, 6, 260))),
     puff("murk", "center", 2.4, 4000, 500, { swirl: 0.3, strength: 0.4 }), leave("pool", "center", 2.4, 4600, 600),
   ]),
   "find-greater-steed": arrive(paint("#ffffff", "#ffe6a8", "#8fb8e8", "#3a3a52"), [["step-stone", 0], ["step-stone", 140], ["step-stone", 280], ["radiant-hit", 500]], [

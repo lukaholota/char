@@ -1,12 +1,12 @@
 import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, SlashStep } from "../effect-steps";
-import { burst, circle, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, toss, prop, FLAME, ACID } from "../presentation-parts";
+import { burst, circle, drape, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, thread, toss, prop, FLAME, ACID } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
 const hear = (name: string, gain: number, at = 0) => say(name, "center", gain, { at });
 const sweep = (form: SlashStep["form"], size: number, at: number, lasts: number): SlashStep => ({ kind: "slash", from: "impact", at, lasts, form, size });
 
-const LOCK_METAL = { turn: 0, motion: "open", opensMs: 220 } as const;
+const clampBand = (at: number, rise: number) => drape("rock", "upright", "center", 1.25, 0.11, 3600 - at, { at, rise, motion: "close", opacity: 1, tint: "body", trim: "core" });
 const WISPS = [
   { turn: -1.2, radius: 1.3, lift: 0.2, turns: 0.2, size: 0.4, flashAt: 300 },
   { turn: 0.5, radius: 0.9, lift: 1.35, turns: -0.24, size: 0.32, flashAt: 1000 },
@@ -26,15 +26,15 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     lightUp("center", 1.4, 4, 260),
   ], [hear("weave-hold", 0.5), hear("shield-glass", 0.45, 450)]),
 
-  "arcane-lock": stage("touch", paint("#fff0c8", "#8d97a6", "#4a505e", "#121016"), [
-    prop("shield", "metal", "center", "body", 0.85, 4200, { ...LOCK_METAL, lift: 0.15, tint: "body", trim: "edge", glow: 0.15 }),
-    prop("ring", "metal", "center", "body", 0.6, 4200, { turn: Math.PI, radius: 0.03, lift: 0.64, points: "out", motion: "fall", opensMs: 560, tint: "edge", trim: "body" }),
-    prop("orb", "metal", "center", "body", 0.15, 4000, { ...LOCK_METAL, at: 200, radius: 0.15, lift: 0.24, tint: "dark", trim: "dark" }),
-    prop("shard", "metal", "center", "body", 0.24, 4000, { ...LOCK_METAL, at: 200, radius: 0.15, lift: 0.11, points: "down", tint: "dark", trim: "dark" }),
-    burst("center", "inward", 60, 1, { at: 200, lasts: 900, pull: 0, size: 0.03, tint: "core" }),
-    { ...lightUp("center", 3, 4, 500), at: 620 },
-    burst("center", "ball", 40, 2.4, { at: 620, lasts: 900, pull: 3, size: 0.03, tint: "core" }),
-  ], [hear("weave-hum", 0.45), hear("door-close", 0.7, 550)]),
+  "arcane-lock": present("touch", paint("#ffe6a8", "#8d97a6", "#4a505e", "#121016"), [
+    gather(0.12, 10),
+    thread("hand", "center", 1, 0.012, 1700, { pulse: 1, glow: 1, opensMs: 300 }),
+    thread("rise", "center", 1, 0.018, 3450, { at: 150, tall: 2.25, radius: 0.1, sag: 0, pulse: 1, glow: 1.3, opensMs: 600 }),
+    clampBand(500, 0.4), clampBand(850, 1), clampBand(1200, 1.6),
+    { ...lightUp("center", 3, 4, 450), at: 1700 },
+    toss("grain", "center", "ball", 26, 2.6, 0.03, { at: 1700, lasts: 900, pull: 6, tint: "dark" }),
+    { ...leave("dust", "center", 1, 1900, 300), at: 1700 },
+  ], [hear("weave-hum", 0.45), hear("door-close", 0.7, 1600)]),
 
   "catapult": present("projectile", paint("#a58862", "#8a6c48", "#5e4a32", "#2c2218"), [
     gather(0.2, 14),
