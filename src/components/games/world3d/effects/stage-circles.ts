@@ -12,8 +12,11 @@ const AHEAD = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
 /// Руна не світить яскравіше за речовину чарів: тонка, у кольорі школи, розкривається за мить.
 const RUNE = { width: 0.5, wait: 0.3, travel: 0.1, glow: 0.8 };
-const BRIGHT = { width: 1, wait: 1, travel: 0.32, glow: 2.2 };
+const BRIGHT = { width: 1, wait: 1, travel: 0.32, glow: 1.6 };
 const OPENS_SECONDS = 0.45;
+/// Вінець обіймає чоло, а ширший сповзає на плечі: коло, що висить над головою, читається намальованим.
+const BROW_RADIUS = 0.2;
+const findCrownRise = (head: number, radius: number) => head - 0.02 - Math.max(0, radius - BROW_RADIUS) * 0.9;
 const between = (roll: () => number, low: number, high: number) => low + (high - low) * roll();
 
 type Ring = { rise?: number; radius: number; corners?: number; seed?: number; width?: number; wait?: number };
@@ -25,10 +28,13 @@ const RINGS: Readonly<Record<CirclesStep["form"], (step: CirclesStep, body: Body
     const share = count > 1 ? index / (count - 1) : 0.5;
     return { rise: feet + (head - feet) * (0.1 + share * 0.72), radius: radius * (1 - 0.18 * share), corners, wait: index * 0.12 };
   }),
-  crown: ({ radius, corners, count }, { head }) => Array.from({ length: count }, (_, index) => ({ rise: head + 0.3, radius: radius * (1 - index * 0.32), corners: index ? corners : 0, wait: index * 0.1 })),
+  crown: ({ radius, corners, count }, { head }) => Array.from({ length: count }, (_, index) => {
+    const across = radius * (1 - index * 0.32);
+    return { rise: findCrownRise(head, across), radius: across, corners: index ? corners : 0, width: 0.05, wait: index * 0.1 };
+  }),
   palm: ({ radius, corners, count }) => Array.from({ length: count }, (_, index) => ({ radius: radius * (1 - index * 0.3), corners: index ? 0 : corners, width: 0.022, wait: index * 0.08 })),
   sigil: ({ radius, corners, count }, { feet }) => [
-    { rise: feet + 0.05, radius, width: 0.055 }, { rise: feet + 0.05, radius: radius * 0.42, wait: 0.2 },
+    { rise: feet + 0.05, radius, width: 0.034 + radius * 0.012 }, { rise: feet + 0.05, radius: radius * 0.42, wait: 0.2 },
     ...Array.from({ length: count }, (_, index) => ({ rise: feet + 0.05, radius: radius * 0.94, corners, seed: index / (count * corners), wait: 0.1 + index * 0.08 })),
   ],
 };
@@ -44,7 +50,7 @@ export function drawCircles(stage: EffectStage, show: EffectShow, step: CirclesS
       const spin = show.isCalm ? 0 : (step.form === "sigil" ? 0.12 : 0.6) * (step.form !== "sigil" && index % 2 ? -1 : 1);
       stage.ribbons.draw({
         mode: "ring", points: [at.clone().setY(rise ?? at.y), side, rising, new Vector3(radius, spin, corners)], bornAt: when + wait * look.wait, travel: look.travel,
-        lasts: step.lasts / 1000 - wait * look.wait, seed, width: width * look.width, jag: step.breaksAt ? 1 : 0, dark: 0, glow: look.glow, cutAt: (step.breaksAt ?? 0) / 1000,
+        lasts: step.lasts / 1000 - wait * look.wait, seed, width: width * look.width, jag: step.breaksAt ? 1 : 0, dark: 0, glow: look.glow * (step.form === "sigil" ? 0.8 : 1), isHeadless: step.form === "sigil", cutAt: (step.breaksAt ?? 0) / 1000,
       }, line, halo);
     });
   }
