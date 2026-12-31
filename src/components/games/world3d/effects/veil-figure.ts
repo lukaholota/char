@@ -6,7 +6,7 @@ import { SKIN_FRAGMENT } from "./skin-paint";
 const HAIR_HIDES_AT = 0.9;
 const METALS = ["brass", "steel", "mail"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number]));
 /// Порядок збігається з номерами у skin-paint.ts.
-const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores", "blindfold"] as const;
+const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores", "blindfold", "scales"] as const;
 const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down", "hand"];
 export type SkinChange = { step: Pick<SkinStep, "pattern" | "matter" | "course" | "on" | "cover" | "glow">; seed: number; isCalm: boolean; uniforms: Record<string, IUniform> };
 const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
@@ -125,7 +125,7 @@ export class VeilFigure {
   }
 }
 
-const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" || pattern === "blindfold" ? pattern : on === "body" ? "sores" : "rust";
+const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" || pattern === "blindfold" || pattern === "scales" ? pattern : on === "body" ? "sores" : "rust";
 const hasMetal = ({ geometry }: Mesh) => {
   const kinds = geometry.getAttribute("kind");
   return Boolean(kinds) && Array.prototype.some.call(kinds.array, (kind: number) => METALS.includes(kind));
