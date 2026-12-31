@@ -24,37 +24,40 @@ const CAPACITY = 6;
 const MAX_FRAME_SECONDS = 0.05;
 /// Модель, що приїхала пізніше, ще встигає зібратися й розпастися; коли часу вже замало, постаті не буде.
 const LEAST_SECONDS = 1.6;
+/// Зона стоїть уже давно: її постаті застають цілими.
+const LONG_AGO = 5;
+const LONG_LEFT = 99;
 
 /// Модель завантажується один раз; поки її немає, показ іде далі без постаті.
 export function raiseBody(stage: EffectStage, show: EffectShow, step: BodyStep) {
   for (const { at, when } of listSpots(show, step)) {
     let mold: BodyMold | null = null;
-    stage.bodies.load(step.form).then((loaded) => { mold = loaded; }, () => undefined);
+    stage.bodies.load(step.form).then((loaded) => { mold = loaded; stage.base.wake(); }, () => undefined);
     followBody(stage, show, step, at, when, () => mold);
   }
 }
 
 function followBody(stage: EffectStage, show: EffectShow, step: BodyStep, at: Vector3, when: number, readMold: () => BodyMold | null) {
-  const [until, seed, opens] = [when + step.lasts / 1000, show.roll(), show.isCalm ? 0.5 : step.opensMs / 1000];
+  const [ends, seed, opens] = [when + step.lasts / 1000, show.roll(), show.isCalm ? 0.5 : step.opensMs / 1000];
   const [stand, wearer] = [findStand(stage, step, at), step.form === "wings" ? stage.findActor(at) : null];
-  let [figure, bornAt, last]: [BodyFigure | null, number, number] = [null, when, when];
+  let [figure, bornAt, last, counted]: [BodyFigure | null, number, number, "shown" | "standing" | null] = [null, when, when, null];
   stage.follow({
-    until,
-    step: (now) => {
-      const mold = readMold();
-      if (now < when || !mold || (!figure && (until - now < LEAST_SECONDS || stage.bodies.shown >= CAPACITY))) return;
+    until: ends,
+    step: (now, until) => {
+      const [mold, crowd] = [readMold(), until === Infinity ? "standing" : "shown"] as const;
+      if (now < when || !mold || (!figure && (until - now < LEAST_SECONDS || stage.bodyCounts[crowd] >= CAPACITY))) return;
       if (!figure) {
-        [figure, bornAt, last] = [buildFigure(stage, show, step, mold, seed), now, now];
-        stage.bodies.shown += 1;
+        [figure, bornAt, last, counted] = [buildFigure(stage, show, step, mold, seed), now - when > LONG_AGO ? when : now, now, crowd];
+        stage.bodyCounts[crowd] += 1;
         stage.base.stage.scene.add(figure.root);
       }
-      figure.show({ age: now - bornAt, opens, left: until - now, seconds: Math.min(MAX_FRAME_SECONDS, now - last), stand: wearer ? findBackStand(step, wearer) : stand });
+      figure.show({ age: now - bornAt, opens, left: Math.min(LONG_LEFT, until - now), seconds: Math.min(MAX_FRAME_SECONDS, now - last), stand: wearer ? findBackStand(step, wearer) : stand });
       last = now;
     },
     stop: () => {
-      if (!figure) return;
+      if (!figure || !counted) return;
       figure.dispose();
-      stage.bodies.shown -= 1;
+      stage.bodyCounts[counted] -= 1;
     },
   });
 }

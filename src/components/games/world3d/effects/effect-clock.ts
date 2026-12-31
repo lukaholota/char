@@ -8,6 +8,8 @@ float findFront(float time){ return 1.-pow(1.-clamp(time,0.,1.),${FRONT_EASE}); 
 export class EffectClock {
   readonly now = { value: 0 };
   private until = 0;
+  /// Поки стоїть зона, час іде далі й між показами: від нього лічиться її вік.
+  isKept = false;
 
   get isBusy() {
     return this.now.value < this.until;
@@ -20,7 +22,7 @@ export class EffectClock {
   step(seconds: number) {
     this.now.value += seconds;
     /// Поки тихо, час вертається на початок: довга сесія не втрачає точності в шейдері.
-    if (!this.isBusy) this.reset();
+    if (!this.isBusy && !this.isKept) this.reset();
   }
 
   reset() {

@@ -59,7 +59,7 @@ export function drawCircles(stage: EffectStage, show: EffectShow, step: CirclesS
 }
 
 type Strand = { points: readonly [Vector3, Vector3, Vector3, Vector3]; thick?: number; jag?: number };
-const LOOKS = { web: { dark: 0, glow: 0.55 }, vines: { dark: 1, glow: 0.4 }, thorns: { dark: 1, glow: 0.45 } } as const;
+const LOOKS = { web: { dark: 0.3, glow: 0.6 }, vines: { dark: 1, glow: 0.4 }, thorns: { dark: 1, glow: 0.45 } } as const;
 
 export type StrandField = Pick<EffectShow, "volume" | "reach" | "center" | "colors">;
 export type StrandLook = Pick<StrandsStep, "form" | "amount" | "width">;

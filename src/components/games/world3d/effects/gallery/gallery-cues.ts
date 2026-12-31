@@ -39,7 +39,7 @@ export function buildGalleryCue({ spell, damageType, isShot }: GalleryEntry, { r
   const center = profile?.center === "caster" ? (profile.isAttached ? caster.spot : from) : to;
   const way = to.clone().sub(from);
   const volume = profile?.shape
-    ? { ...profile.shape, origin: toVec3Mm(center), yaw: (Math.atan2(way.x, way.z) * 180) / Math.PI, pitch: 0 }
+    ? { ...profile.shape, origin: toVec3Mm(center), yaw: (Math.atan2(way.x, way.z) * 180) / Math.PI, pitch: profile.shape.shape === "cube" && profile.center !== "caster" ? 90 : 0 }
     : null;
   const aimed = volume || isSelf || profile?.aims === "point" ? (volume ? targets : []) : profile && profile.picks > 1 ? [first, first, targets[1]] : [first];
   return { ruleset, spell, damageType: damageType ?? (spell ? SPELL_DAMAGE[spell] ?? null : null), isShot, isCritical: outcome === "crit", from: isHidden ? null : from, to, volume, seed, targets: aimed.map(({ key, spot, figure }) => ({ key, feet: spot.clone(), height: figure.height, outcome: toCueOutcome(outcome) })) };

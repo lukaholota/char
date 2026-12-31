@@ -19,7 +19,7 @@ float findBank(vec3 o){
   float far=length(o.xz); vec2 dir=o.xz/max(far,.01); vec2 lobe=readNoise(vec3(dir.x*.42,uTimes.w+flow*.012,dir.y*.42)); float low=exp(-max(o.y,0.)*3.2); float front=uPlace.w*mix(.25,1.,open)*(.72+.75*(lobe.x-.42)+.5*(lobe.y-.4)*low);
   float girth=uShape.x*(.2+.62*lobe.y)*mix(.75,1.,open)*(1.-gone*.5); if(far>front+girth*.6+.2||o.y>uShape.x*1.1||o.y<-.4) return -max(max(far-front-girth*.6-.2,o.y-uShape.x*1.1),.08);
   vec2 part=vec2(far-front+girth*.9,o.y-girth*.8); float roll=length(part*vec2(.8,1.))/girth; vec2 hill=readNoise(vec3(o.x*.2+flow*.01,uTimes.w*2.,o.z*.2)); float bed=uShape.x*(.16+.5*hill.x)*step(part.x,0.); float over=max(o.y,0.)/max(bed,.05);
-  float crest=1.-smoothstep(.5,1.12,roll), cloth=(1.-smoothstep(.4,1.15,over))*step(part.x,girth*.3); vec2 turned=turnBy(part,flow*1.15); vec3 q=crest>cloth?vec3(o.xz+dir*(turned.x-part.x),turned.y*1.7).xzy:vec3(o.x,o.y*2.6-flow*.2,o.z);
+  float crest=1.-smoothstep(.5,1.12,roll), cloth=(1.-smoothstep(.4,1.15,over))*step(part.x,girth*.3); vec2 core=vec2(far-uPlace.w*mix(.25,1.,open)*.7,o.y-uShape.x*.4), turned=turnBy(core,flow*1.15); vec3 q=crest>cloth?vec3(o.xz+dir*(turned.x-core.x),turned.y*1.7).xzy:vec3(o.x,o.y*2.6-flow*.2,o.z);
   high=crest>cloth?clamp(part.y/girth*.5+.5,0.,1.):clamp(over*.8,0.,1.); return knead(q*1.15,max(crest,cloth)*(1.-gone*.8))*(1.-gone);
 }
 /// Хвора маса: важкі куполи поволі здіймаються й осідають, а гуща лежить при землі.

@@ -3,7 +3,7 @@ import type { SignStep } from "@/rules/world3d/spells/effect-steps";
 import { listSignStrokes, type SignForm } from "@/rules/world3d/spells/sign-forms";
 import { GroundLayer, type GroundPlace, type GroundTools } from "./ground-layer";
 
-const CAPACITY = 8;
+const CAPACITY = 12;
 const SIDE = 384;
 /// Знак займає трохи менше за всю картинку: краям голок і пилу треба місце.
 const MARGIN = 1.08;

@@ -1,62 +1,43 @@
-import { Color, type Vector3 } from "three";
+import { Vector3 } from "three";
+import { chooseSteps } from "@/rules/world3d/spells/find-presentation";
 import { chooseShownZones, isZoneOpaque, type StandingZone, type ZoneLook } from "@/rules/world3d/spells/zone-looks";
-import { ReachMap, toMeters } from "../spell-field";
-import { SEE_THROUGH } from "./cloud-edge";
-import { EffectClock } from "./effect-clock";
-import { EffectClouds } from "./effect-clouds";
-import type { EffectCue, EffectTiming } from "./effect-cue";
-import { EffectRibbons } from "./effect-ribbons";
-import type { EffectStage } from "./effect-stage";
-import { EffectWashes } from "./effect-washes";
-import { layStrands } from "./stage-circles";
+import { findDirection } from "@/rules/world3d/volumes";
+import { createDice } from "../mesh-writer";
+import { toMeters, type ReachMap } from "../spell-field";
+import type { EffectCue, EffectRun } from "./effect-cue";
+import { findVolumeCenter, readColors, type EffectShow, type EffectStage } from "./effect-stage";
+import { stageStep } from "./stage-steps";
 
 const LIMITS = { high: { zones: 8, clouds: 4 }, light: { zones: 4, clouds: 2 } };
-const STRANDS_EACH = 240;
-const RISE_SECONDS = 0.7;
-const LEAVE_SECONDS = 1.2;
-const OPENS_SECONDS = 0.9;
 const MEASURE_STEP = 0.35;
 /// Молодша за це зона щойно зʼявилася; старшу гравець застає вже чинною.
 const FRESH_MS = 6000;
 /// Стільки нова зона чекає на показ свого накладання: рядок приходить раніше, ніж заклинач махне рукою.
 const CAST_WAIT_SECONDS = 1.5;
-const HANDOVER_SECONDS = 1;
+/// Стільки після удару речі накладання ще цілі; пізніше зона постає своїми.
+const ADOPT_SECONDS = 2.2;
 const SAME_PLACE_METERS = 1.5;
-/// Шов тане на останніх 45 % свого віку: так само мусить танути й той, що досі не мав кінця.
-const STRAND_FADE_FROM = 0.55;
-/// Довше за будь-яку сесію, а шейдер ще має чим лічити.
-const ALWAYS = 1e6;
+/// Чинна при вході зона вже все розкрила.
+const SETTLED_SECONDS = 10;
+const RISE_SECONDS = 4;
+/// Вал іде впоперек своєї стіни; звідки його кликали, пізній гість не знає.
+const WALL_AWAY = 3;
 
 type Zone = StandingZone & { look: ZoneLook };
-type Shown = { zone: Zone; key: string; slot: number; reach: ReachMap; at: Vector3; measuredAt: Vector3; space: object; strands: number[]; hold: number; startsAt: number; isLeaving: boolean };
 type Cast = Pick<EffectCue, "spell" | "volume">;
+/// lasting — господар тих кроків накладання, що лишаються стояти.
+export type StagedCast = EffectRun & { lasting: number | null; reach: ReachMap | null };
+type Shown = { zone: Zone; key: string; owner: number | null; waited: number; startAt: number; at: Vector3; measuredAt: Vector3; space: object; reach: ReachMap | null };
 
-/// Зони, що стоять, доки їх тримає сервер. Власні годинник і запаси: разовий показ їх не зрушить і не зітре.
+/// Зони, що стоять, доки їх тримає сервер: ті самі речі, що лишило накладання, лише без кінця.
 export class StandingZones {
-  private readonly clock = new EffectClock();
-  private readonly clouds: EffectClouds;
-  private readonly washes: EffectWashes;
-  private readonly ribbons: EffectRibbons;
   private readonly limits: typeof LIMITS.high;
-  private readonly isStill: boolean;
   private shown: Shown[] = [];
   private asked: readonly StandingZone[] | null = null;
-  private isCrowded = false;
-  private lastCast: { cast: Cast; endsAt: number } | null = null;
+  private lastCast: { cast: Cast; run: StagedCast; age: number } | null = null;
 
   constructor(private readonly stage: EffectStage) {
-    const { base, depth, noise } = stage;
-    const isLight = base.quality === "light";
-    this.limits = LIMITS[isLight ? "light" : "high"];
-    this.isStill = isLight || base.isCalm;
-    /// Поки одна зона тане, інша вже стає на її місце.
-    this.clouds = new EffectClouds(base.stage.shared, this.clock, depth, noise, { isLight, isCalm: base.isCalm }, this.limits.clouds + 1);
-    this.washes = new EffectWashes(base.stage.shared, this.clock, depth, noise, base.isCalm, this.limits.zones + 1);
-    this.ribbons = new EffectRibbons(base.stage.shared, this.clock, depth, noise, base.isCalm, (this.limits.zones + 1) * STRANDS_EACH);
-  }
-
-  get meshes() {
-    return [...this.clouds.meshes, ...this.washes.meshes, ...this.ribbons.meshes];
+    this.limits = LIMITS[stage.base.quality === "light" ? "light" : "high"];
   }
 
   get isShown() {
@@ -69,127 +50,121 @@ export class StandingZones {
     const isFirst = this.asked === null;
     this.asked = zones;
     const wanted = new Map(chooseShownZones(zones, this.limits).map((zone) => [buildKey(zone), zone]));
+    const known = new Set(this.shown.map(({ zone }) => zone.id));
     let isChanged = false;
-    this.isCrowded = false;
-    for (const shown of this.shown) {
+    this.shown = this.shown.filter((shown) => {
       const zone = wanted.get(shown.key);
-      if (shown.isLeaving) continue;
-      if (!zone) this.dismiss(shown);
-      else if (this.moveTo(shown, zone)) wanted.delete(shown.key);
-      else { wanted.delete(shown.key); continue; }
-      isChanged = true;
-    }
-    for (const [key, zone] of wanted) isChanged = this.raise(key, zone, isFirst || zone.ageMs > FRESH_MS || this.shown.some((shown) => shown.zone.id === zone.id)) || isChanged;
-    if (isChanged) this.stage.base.wake();
+      wanted.delete(shown.key);
+      if (zone) isChanged = this.moveTo(shown, zone) || isChanged;
+      else if (shown.owner !== null) this.stage.leave(shown.owner);
+      isChanged ||= !zone;
+      return zone;
+    });
+    wanted.forEach((zone, key) => this.raise(key, zone, isFirst || zone.ageMs > FRESH_MS || known.has(zone.id)));
+    if (isChanged || wanted.size) this.stage.base.wake();
   }
 
-  has = (cast: Cast) => this.findCastZones(cast).length > 0;
+  /// Зона вже показує себе сама: друге накладання того самого не малює її вдруге.
+  has = (cast: Cast) => this.shown.some((shown) => shown.owner !== null && isCastOf(shown, cast));
 
-  /// Накладання дійшло до діла: нова зона постає в мить удару, а без неї самої — на зміну показові.
-  meetCast(cast: Cast, { impact, end }: EffectTiming) {
-    const now = this.clock.now.value;
-    if (cast.volume) this.lastCast = { cast, endsAt: now + end };
-    this.findCastZones(cast).filter(({ hold }) => hold === 0).forEach((shown) => this.open(shown, now + impact, true));
+  /// Нова зона забирає речі свого накладання й лишається ними стояти.
+  meetCast(cast: Cast, run: StagedCast) {
+    if (!cast.volume) return;
+    this.lastCast = { cast, run, age: 0 };
+    this.shown.filter((shown) => shown.owner === null && isCastOf(shown, cast)).forEach((shown) => this.adopt(shown));
   }
 
-  /// Скасований каст зони не поставить: чекати його кінця нічого.
-  forgetCast(cast: Cast) {
-    if (this.lastCast?.cast === cast) this.lastCast = null;
+  /// Накладання скасували до удару, а зона є: вона постає сама.
+  forgetCast(run: StagedCast) {
+    if (this.lastCast?.run !== run) return;
+    const { age } = this.lastCast;
+    this.lastCast = null;
+    this.shown.filter(({ owner }) => owner !== null && owner === run.lasting && age < run.impact).forEach((shown) => {
+      this.stage.cancel(run.lasting!);
+      this.place(shown, false);
+    });
   }
 
+  /// true — зона ще чекає або світ довкола неї змінився.
   update(seconds: number): boolean {
-    if (!this.shown.length && !this.lastCast) return false;
-    this.clock.now.value += seconds;
-    if (this.lastCast && this.lastCast.endsAt < this.clock.now.value) this.lastCast = null;
-    const isChanging = this.shown.map((shown) => this.step(shown, seconds)).some(Boolean);
-    [this.washes, this.clouds].forEach((layer) => layer.coat(this.stage.base.crew.list()));
-    this.shown = this.shown.filter((shown) => !(shown.isLeaving && shown.hold <= 0) || this.drop(shown));
-    if (this.isCrowded && this.asked && this.shown.length <= this.limits.zones) this.stand([...this.asked]);
-    if (!this.shown.length && !this.lastCast) this.rest();
-    return isChanging || (!this.isStill && this.shown.some(({ zone }) => zone.look.cloud));
+    if (this.lastCast && (this.lastCast.age += seconds) > this.lastCast.run.impact + ADOPT_SECONDS) this.lastCast = null;
+    return this.shown.map((shown) => (shown.owner === null ? this.wait(shown, seconds) : this.measure(shown, 0))).some(Boolean);
   }
 
   clear() {
-    this.shown.forEach((shown) => this.drop(shown));
+    this.shown.forEach(({ owner }) => { if (owner !== null) this.stage.cancel(owner); });
     [this.shown, this.asked, this.lastCast] = [[], null, null];
-    this.rest();
   }
 
-  dispose() {
-    this.clear();
-    [this.clouds, this.washes, this.ribbons].forEach((layer) => layer.dispose());
-  }
-
-  private findCastZones({ spell, volume }: Cast): Shown[] {
-    return volume ? this.shown.filter(({ zone, at, isLeaving }) => !isLeaving && zone.spell === spell && at.distanceTo(toMeters(volume.origin)) < SAME_PLACE_METERS) : [];
-  }
-
-  private raise(key: string, zone: Zone, isStanding: boolean): boolean {
-    const slot = Array.from({ length: this.limits.zones + 1 }, (_, index) => index).find((index) => !this.shown.some((shown) => shown.slot === index));
-    /// Місце звільниться, коли дотане попередня.
-    if (slot === undefined) {
-      this.isCrowded = true;
-      return false;
-    }
-    const { space } = this.stage.base.stage;
+  private raise(key: string, zone: Zone, isSettled: boolean) {
     const at = toMeters(zone.volume.origin);
-    const reach = new ReachMap(64, 32);
-    reach.measure(space, zone.volume);
-    const shown: Shown = { zone, key, slot, reach, at, measuredAt: at.clone(), space, strands: [], hold: isStanding ? 1 : 0, startsAt: 0, isLeaving: false };
+    const shown: Shown = { zone, key, owner: null, waited: 0, startAt: 0, at, measuredAt: at.clone(), space: this.stage.base.stage.space, reach: null };
     this.shown.push(shown);
-    const now = this.clock.now.value;
-    const cast = this.lastCast?.cast;
-    const isAfterCast = cast?.volume && cast.spell === zone.spell && at.distanceTo(toMeters(cast.volume.origin)) < SAME_PLACE_METERS;
-    if (isStanding) this.open(shown, now, false);
-    else if (isAfterCast) this.open(shown, Math.max(now, this.lastCast!.endsAt - HANDOVER_SECONDS), false);
-    else this.open(shown, now + CAST_WAIT_SECONDS, true);
+    if (isSettled) this.place(shown, true);
+    else if (this.lastCast && isCastOf(shown, this.lastCast.cast)) this.adopt(shown);
+  }
+
+  private wait(shown: Shown, seconds: number): boolean {
+    shown.waited += seconds;
+    if (shown.waited > CAST_WAIT_SECONDS) this.place(shown, false);
     return true;
   }
 
-  /// isGrowing — розходиться від середини; інакше вже розійшлася й лише проступає.
-  private open(shown: Shown, startsAt: number, isGrowing: boolean) {
-    const { zone, reach, at, slot } = shown;
-    const { volume, look: { palette, cloud, wash, strands } } = zone;
-    shown.startsAt = startsAt;
-    this.washes.hide(reach.texture);
-    this.clouds.hide(reach.texture);
-    const bornAt = startsAt - (isGrowing ? 0 : 10);
-    const common = { at, volume, meters: 0, hold: shown.hold, reach: reach.texture, palette, bornAt, lasts: ALWAYS, opens: OPENS_SECONDS, seed: slot + 0.37 };
-    if (wash) this.washes.show({ ...common, look: wash });
-    if (cloud) this.clouds.show({ ...common, look: cloud.look, strength: cloud.strength, hold: null, swirl: 0, drift: cloud.drift, most: isZoneOpaque(zone) ? 1 : SEE_THROUGH });
-    this.clouds.hold(reach.texture, shown.hold);
-    if (!strands) return;
-    const colors = { core: new Color(palette.core), body: new Color(palette.body), edge: new Color(palette.edge), dark: new Color(palette.dark) };
-    const { base } = this.stage;
-    shown.strands = layStrands({ base, ribbons: this.ribbons, findFloor: (point) => this.stage.findFloor(point) }, { volume, reach, center: at, colors }, strands, { bornAt, lasts: ALWAYS, firstSlot: slot * STRANDS_EACH });
-    this.ribbons.flush();
+  private adopt(shown: Shown) {
+    const { run, age } = this.lastCast!;
+    const delay = Math.max(0, run.impact - age);
+    /// Зайва понад міру показує саму межу, а друга така сама не має чого забирати.
+    if (run.lasting === null || shown.zone.look.isReduced || this.stage.isHeld(run.lasting)) return this.place(shown, false, delay);
+    [shown.owner, shown.reach, shown.startAt] = [run.lasting, run.reach, this.stage.clock.now.value + delay];
+    this.stage.stageFor(run.lasting, () => this.putSteps(shown, shown.zone.look.added));
+    this.hold(shown, false);
+    this.stage.flush();
   }
 
-  private dismiss(shown: Shown) {
-    shown.isLeaving = true;
-    const lasts = LEAVE_SECONDS / (1 - STRAND_FADE_FROM);
-    shown.strands.forEach((index) => this.ribbons.move(index, "iTime", this.clock.now.value - lasts * STRAND_FADE_FROM, 0.1, lasts));
+  private place(shown: Shown, isSettled: boolean, delay = 0) {
+    const { stage } = this;
+    const now = stage.clock.now.value;
+    shown.startAt = isSettled ? now - SETTLED_SECONDS : now + delay;
+    this.putWhole(shown, isSettled);
+    if (!isSettled) stage.clock.keepUntil(shown.startAt + RISE_SECONDS);
   }
 
-  /// true — зона ще зʼявляється, тане або світ довкола неї змінився.
-  private step(shown: Shown, seconds: number): boolean {
-    const now = this.clock.now.value;
-    const before = shown.hold;
-    if (shown.isLeaving) shown.hold = Math.max(0, shown.hold - seconds / LEAVE_SECONDS);
-    else if (now >= shown.startsAt) shown.hold = Math.min(1, shown.hold + seconds / RISE_SECONDS);
-    this.washes.hold(shown.reach.texture, shown.hold);
-    this.clouds.hold(shown.reach.texture, shown.hold);
-    return this.measure(shown, 0) || shown.isLeaving || shown.hold !== before || now < shown.startsAt + OPENS_SECONDS;
+  private putWhole(shown: Shown, isSettled: boolean) {
+    const { zone: { volume, look }, at } = shown;
+    shown.reach = this.stage.measureReach(volume, Infinity);
+    shown.measuredAt.copy(at);
+    shown.owner = this.stage.stageShow(() => this.putSteps(shown, [...look.steps, ...look.added]));
+    this.hold(shown, isSettled);
+    this.stage.flush();
   }
 
+  private hold({ owner, reach, zone }: Shown, isSettled: boolean) {
+    this.stage.hold(owner!, { isSettled, isSeeThrough: !isZoneOpaque(zone), reach });
+  }
+
+  private putSteps(shown: Shown, steps: ZoneLook["steps"]) {
+    const { stage } = this;
+    const { quality, isCalm } = stage.base;
+    const show = buildShow(shown, isCalm);
+    chooseSteps({ ...shown.zone.look, steps }, quality === "light", isCalm).forEach((step) => stageStep(stage, show, step));
+  }
+
+  /// Хмара й слід ідуть слідом, а те, що вросло в землю, постає на новому місці.
   private moveTo(shown: Shown, zone: Zone): boolean {
     const at = toMeters(zone.volume.origin);
+    const way = at.clone().sub(shown.at);
     shown.zone = zone;
-    if (at.distanceToSquared(shown.at) < 1e-6) return false;
-    shown.at.copy(at);
-    this.washes.move(shown.reach.texture, at, shown.reach.texture);
-    this.clouds.move(shown.reach.texture, at);
-    this.measure(shown, MEASURE_STEP);
+    if (way.lengthSq() < 1e-6) return false;
+    if (shown.owner === null) shown.at.copy(at);
+    else if (canSlide(zone)) {
+      shown.at.copy(at);
+      this.stage.shift(shown.owner, way);
+      this.measure(shown, MEASURE_STEP);
+    } else if (way.length() > MEASURE_STEP) {
+      shown.at.copy(at);
+      this.stage.cancel(shown.owner);
+      this.putWhole(shown, true);
+    }
     return true;
   }
 
@@ -197,29 +172,40 @@ export class StandingZones {
   private measure(shown: Shown, slack: number): boolean {
     const { space } = this.stage.base.stage;
     if (shown.space === space && shown.measuredAt.distanceTo(shown.at) <= slack) return false;
-    shown.reach.measure(space, shown.zone.volume);
+    shown.reach?.measure(space, shown.zone.volume);
     shown.measuredAt.copy(shown.at);
     shown.space = space;
     return true;
   }
-
-  private drop(shown: Shown): false {
-    this.washes.hide(shown.reach.texture);
-    this.clouds.hide(shown.reach.texture);
-    shown.strands.forEach((index) => this.ribbons.move(index, "iTime", 0, 0, 0));
-    shown.reach.dispose();
-    return false;
-  }
-
-  private rest() {
-    [this.clouds, this.washes, this.ribbons].forEach((layer) => layer.clear());
-    this.clock.reset();
-  }
 }
 
-/// Нитки вросли в землю, тож пересунуті ростуть наново; решта йде слідом. Інша форма чи показ — уже інша зона.
+const isCastOf = ({ zone, at }: Shown, { spell, volume }: Cast) => volume !== null && zone.spell === spell && at.distanceTo(toMeters(volume.origin)) < SAME_PLACE_METERS;
+
+const canSlide = ({ volume, look }: Zone) => volume.shape !== "wall" && [...look.steps, ...look.added].every((step) => step.kind === "wash" || (step.kind === "cloud" && step.look !== "funnel"));
+
+/// Показ без заклинача: зона стоїть там, де стоїть, і щоразу складається однаково.
+function buildShow({ zone, startAt, reach }: Shown, isCalm: boolean): EffectShow {
+  const { volume, spell, ruleset, choice, look: { palette } } = zone;
+  const center = findVolumeCenter(volume);
+  const towards = findFacing(volume);
+  const origin = volume.points ? center.clone().addScaledVector(towards, -WALL_AWAY) : center.clone();
+  const seed = (zone.id * 7919) % 100_003 || 1;
+  return {
+    cue: { ruleset, spell, choice: choice ?? undefined, damageType: null, from: null, to: center, volume, targets: [], seed },
+    schedule: { flightAt: 0, impacts: [0], impact: 0, end: RISE_SECONDS * 1000 }, startAt, from: center, findPalm: () => center, origin, towards, center, volume, reach, marks: [],
+    palette, colors: readColors(palette), roll: createDice(seed).roll, isCalm,
+  };
+}
+
+function findFacing({ points, yaw }: Zone["volume"]): Vector3 {
+  if (!points || points.length < 2) return new Vector3(...findDirection(yaw, 0));
+  const way = toMeters(points[points.length - 1]).sub(toMeters(points[0]));
+  return way.lengthSq() < 1e-6 ? new Vector3(0, 0, 1) : new Vector3(-way.z, 0, way.x).normalize();
+}
+
+/// Інша форма, вибір чи міра показу — уже інша зона; саме місце зони її не міняє.
 function buildKey({ id, spell, choice, ruleset, volume, look }: Zone): string {
   const [x, y, z] = volume.origin;
   const points = volume.points?.map(([px, py, pz]) => [px - x, py - y, pz - z]);
-  return JSON.stringify([id, spell, choice, ruleset, look.cloud !== null, { ...volume, points, origin: look.strands ? volume.origin : null }]);
+  return JSON.stringify([id, spell, choice, ruleset, look.isReduced, { ...volume, points, origin: null }]);
 }

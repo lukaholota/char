@@ -2,7 +2,7 @@ import { Color, type IUniform } from "three";
 import type { LiquidStep } from "@/rules/world3d/spells/effect-steps";
 import { GroundLayer, type GroundPlace, type GroundTools } from "./ground-layer";
 
-const CAPACITY = 6;
+const CAPACITY = 10;
 type Pool = Omit<GroundPlace, "reach"> & Pick<LiquidStep, "clear" | "foam" | "glow"> & { colors: Record<"core" | "body", Color> };
 
 /// Калюжа: розтікається нижчими місцями, має круглий край і заломлює бруківку під собою.

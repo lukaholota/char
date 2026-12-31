@@ -26,6 +26,7 @@ import { drawSlash } from "./stage-strikes";
 import { raiseStructure } from "./stage-structures";
 import { raiseBody } from "./stage-summons";
 import { spinThreads } from "./stage-threads";
+import { spreadOverWall } from "./stage-walls";
 
 type StepOf<Kind extends EffectStepKind> = Extract<EffectStep, { kind: Kind }>;
 type Builders = { [Kind in EffectStepKind]: (stage: EffectStage, show: EffectShow, step: StepOf<Kind>) => void };
@@ -40,7 +41,7 @@ const BUILDERS: Builders = {
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
-  (BUILDERS[step.kind] as ((stage: EffectStage, show: EffectShow, step: StepOf<Kind>) => void))(stage, show, step);
+  spreadOverWall(show, step, () => stage.base.stage.rig.now.yaw).forEach(([shown, part]) => (BUILDERS[part.kind] as (stage: EffectStage, show: EffectShow, step: EffectStep) => void)(stage, shown, part));
 }
 
 const CURVE_POINTS = ["iA", "iB", "iC", "iD"] as const;
@@ -157,7 +158,9 @@ function gripPalm(stage: EffectStage, show: EffectShow, volume: SpellVolume) {
   const hold = findHold(show, volume);
   const reach = stage.findReach(show);
   let farthest = hold.w;
-  stage.follow({ until: show.startAt + show.schedule.end / 1000, step: () => {
+  const until = show.startAt + show.schedule.end / 1000;
+  stage.follow({ until, step: (now) => {
+    if (now >= until) return;
     const next = findHold({ ...show, from: show.findPalm() }, volume);
     farthest = Math.max(farthest, next.w);
     if (next.w >= farthest * STRETCHED) stage.clouds.grip(reach, hold.copy(next));

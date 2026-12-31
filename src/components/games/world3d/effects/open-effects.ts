@@ -1,4 +1,4 @@
-import { Color, Vector3 } from "three";
+import { Vector3 } from "three";
 import type { CastPart, EffectPalette, EffectStep } from "@/rules/world3d/spells/effect-steps";
 import { findFrontMs, repeatShots, scheduleEffect } from "@/rules/world3d/spells/effect-timing";
 import { findDirection } from "@/rules/world3d/volumes";
@@ -8,10 +8,10 @@ import { isVolumeFromCaster } from "@/rules/world3d/spells/spatial-profile";
 import { createDice } from "../mesh-writer";
 import { findFieldReach } from "../spell-field";
 import { listCueSounds } from "./cue-sounds";
-import type { EffectCue, EffectPlayer, EffectRun, EffectTarget, SustainedAura } from "./effect-cue";
-import { EffectStage, findVolumeCenter, type EffectBase, type EffectShow } from "./effect-stage";
+import type { EffectCue, EffectPlayer, EffectTarget, SustainedAura } from "./effect-cue";
+import { EffectStage, findVolumeCenter, readColors, type EffectBase, type EffectShow } from "./effect-stage";
 import { stageStep } from "./stage-steps";
-import { StandingZones } from "./standing-zones";
+import { StandingZones, type StagedCast } from "./standing-zones";
 import { SustainedAuras } from "./sustained-auras";
 
 /// Долоня попереду грудей у фігури без рук: портрета чи істоти.
@@ -39,10 +39,10 @@ export function openEffects(base: EffectBase): EffectPlayer {
   const auras = new SustainedAuras(base, stage.depth, stage.noise);
   const zones = new StandingZones(stage);
   const keepDepth = () => stage.keepDepth(auras.isShown || zones.isShown);
-  let raised: { key: string; spell: string | null; until: number; run: EffectRun } | null = null;
+  let raised: { key: string; spell: string | null; until: number; run: StagedCast } | null = null;
   /// Власний показ аури догорає сам, а чинна стає йому на зміну; за короткий останок вона встигає піднятися.
   const findDelay = ({ key, spell }: SustainedAura) => (raised && stage.clock.isBusy && raised.key === key && raised.spell === spell ? Math.max(0, raised.until - stage.clock.now.value - HANDOVER_SECONDS) : 0);
-  base.stage.scene.add(...auras.meshes, ...zones.meshes);
+  base.stage.scene.add(...auras.meshes);
   return {
     isReady: () => stage.isWarm,
     prepare: (cue) => {
@@ -53,7 +53,7 @@ export function openEffects(base: EffectBase): EffectPlayer {
       const caster = cue.from ? stage.findActor(cue.from) : null;
       const isStanding = caster !== null && auras.has(caster.key, cue.spell);
       const isZoned = zones.has(cue);
-      const run = playEffect(stage, cue, (step) => (isStanding && isAuraStep(step)) || (isZoned && isZoneStep(step)));
+      const run = playEffect(stage, cue, (step) => (isStanding && isAuraStep(step)) || (isZoned && isZoneStep(cue, step)));
       zones.meetCast(cue, run);
       if (caster && !isStanding) raised = { key: caster.key, spell: cue.spell, until: stage.clock.now.value + run.end, run };
       return {
@@ -61,7 +61,7 @@ export function openEffects(base: EffectBase): EffectPlayer {
         impact: run.impact + findWaveSeconds(concealCaster(cue) ?? cue),
         cancel: () => {
           run.cancel();
-          zones.forgetCast(cue);
+          zones.forgetCast(run);
           if (raised?.run === run) raised = null;
           base.wake();
         },
@@ -87,10 +87,9 @@ export function openEffects(base: EffectBase): EffectPlayer {
       stage.keepDepth(false);
     },
     dispose: () => {
-      [auras, zones].forEach((layer) => {
-        layer.meshes.forEach((mesh) => mesh.removeFromParent());
-        layer.dispose();
-      });
+      zones.clear();
+      auras.meshes.forEach((mesh) => mesh.removeFromParent());
+      auras.dispose();
       stage.dispose();
     },
   };
@@ -117,9 +116,9 @@ const isLaterInHand = (step: EffectStep) => step.from === "impact" && step.at > 
 /// Аура, що вже стоїть, не потребує другої такої самої поверх себе.
 const isAuraStep = (step: EffectStep) => step.kind === "spirits" || (step.kind === "wash" && step.look === "light" && step.meters === null);
 
-function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step: EffectStep) => boolean): EffectRun {
+function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step: EffectStep) => boolean): StagedCast {
   const known = concealCaster(event);
-  if (!known) return { impact: 0, end: 0, targetImpacts: {}, cancel: () => undefined };
+  if (!known) return { impact: 0, end: 0, targetImpacts: {}, cancel: () => undefined, lasting: null, reach: null };
   const presentation = findCuePresentation(known);
   const cue = { ...known, targets: repeatShots(presentation, known.dice, known.targets) };
   const origin = cue.from ?? cue.to;
@@ -144,20 +143,26 @@ function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step:
   const steps = chosen.filter((step) => !isAtArrival(step));
   /// Поки триває замах, рука ще йде вгору: закляття зривається з того місця, де долоня буде в мить дотику.
   const isHandRising = cue.from !== null && Boolean(stage.findActor(origin)?.figure.findForwardHand?.());
+  /// Те, що надалі стоятиме зоною, має власного господаря: зона забирає його до себе цілим.
+  const lasting = cue.volume ? stage.openOwner() : null;
+  const putStep = (shown: EffectShow, step: EffectStep) => (lasting !== null && isZoneStep(cue, step) ? stage.stageFor(lasting, () => stageStep(stage, shown, step)) : stageStep(stage, shown, step));
   const owner = stage.stageShow(() => {
     if (isArrivalOpen) awaitArrival(stage, show, chosen.filter(isAtArrival));
-    steps.filter(({ from: moment }) => !isHandRising || moment === "start").forEach((step) => stageStep(stage, show, step));
+    steps.filter(({ from: moment }) => !isHandRising || moment === "start").forEach((step) => putStep(show, step));
     if (isHandRising) stage.wait(startAt + schedule.flightAt / 1000, () => {
       const released = { ...show, from: findPalm() };
       steps.filter(({ from: moment }) => moment !== "start").forEach((step) => {
-        if (presentation.castFrom !== "palm" || !isLaterInHand(step)) return stageStep(stage, released, step);
-        stage.wait(startAt + (schedule.impact + step.at) / 1000, () => stageStep(stage, { ...show, from: findPalm() }, step));
+        if (presentation.castFrom !== "palm" || !isLaterInHand(step)) return putStep(released, step);
+        stage.wait(startAt + (schedule.impact + step.at) / 1000, () => putStep({ ...show, from: findPalm() }, step));
       });
     });
   });
   stage.flush();
   stage.base.wake();
-  return { impact: schedule.impact / 1000, end: schedule.end / 1000, targetImpacts: listTargetImpacts(show), cancel: () => stage.cancel(owner) };
+  return {
+    impact: schedule.impact / 1000, end: schedule.end / 1000, targetImpacts: listTargetImpacts(show), lasting, reach: show.reach,
+    cancel: () => [owner, ...(lasting === null || stage.isHeld(lasting) ? [] : [lasting])].forEach((one) => stage.cancel(one)),
+  };
 }
 
 /// Кілька снарядів у ту саму ціль: рахуємо перший дотик.
@@ -236,4 +241,3 @@ export function findImpactSeconds(event: EffectCue): number {
 const findWaveSeconds = (cue: EffectCue) => Math.max(0, ...cue.targets.map((target) => findWaveDelay(cue, target)));
 const findWaveDelay = (cue: EffectCue, { feet }: EffectTarget) => (cue.volume ? findFrontMs(findCuePresentation(cue).steps, feet.distanceTo(new Vector3(...cue.volume.origin).divideScalar(1000)) / findFieldReach(cue.volume)) / 1000 : 0);
 const listVolumeMarks = (cue: EffectCue, impactAt: number) => cue.targets.map((target) => ({ target, point: target.feet.clone().setY(target.feet.y + target.height * 0.55), impactAt: impactAt + findWaveDelay(cue, target) }));
-const readColors = ({ core, body, edge, dark }: EffectPalette) => ({ core: new Color(core), body: new Color(body), edge: new Color(edge), dark: new Color(dark) });

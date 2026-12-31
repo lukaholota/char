@@ -5,10 +5,11 @@ import { findFieldReach, findZoneBound, READ_REACH, READ_ZONE, createWallUniform
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import { READ_EDGE } from "./cloud-edge";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
+import { findPlace, NOTHING_KEPT, paceMeshes, shiftMeshes, type Kept, type Pace } from "./held-life";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
 
-const CAPACITY = 8;
+const CAPACITY = 16;
 const LOOKS: Record<WashStep["look"], number> = { scorch: 0, frost: 1, light: 2, ring: 3, roots: 4, slick: 5, blown: 6, pool: 7, maze: 8, cracks: 9, dust: 10 };
 const FOOT = 0.3048;
 /// Розломи поза лінією не тягнуться далі: коробка й шейдер рахують лише цю пляму.
@@ -23,6 +24,7 @@ export class EffectWashes {
   readonly meshes: Mesh<BoxGeometry, ShaderMaterial>[];
   private readonly geometry = new BoxGeometry(2, 2, 2);
   owner = 0;
+  kept: Kept = NOTHING_KEPT;
   private next = 0;
 
   constructor(shared: SharedUniforms, private readonly clock: EffectClock, depth: SceneDepth, noise: Data3DTexture, isCalm: boolean, capacity = CAPACITY) {
@@ -41,8 +43,7 @@ export class EffectWashes {
   }
 
   show(shot: WashShot) {
-    const free = this.meshes.findIndex(({ visible }) => !visible);
-    const index = free < 0 ? this.next : free;
+    const index = findPlace(this.meshes, this.next, this.kept);
     const mesh = this.meshes[index];
     this.next = (index + 1) % this.meshes.length;
     const { uniforms } = mesh.material;
@@ -85,12 +86,20 @@ export class EffectWashes {
     }
   }
 
+  shift(owner: number, way: Vector3) {
+    shiftMeshes(this.meshes, owner, way);
+  }
+
   hold(reach: DataTexture, amount: number) {
     this.meshes.forEach((mesh) => { if (mesh.userData.reach === reach) mesh.material.uniforms.uHold.value = amount; });
   }
 
   hide(reach: DataTexture) {
     this.meshes.forEach((mesh) => { if (mesh.userData.reach === reach) mesh.visible = false; });
+  }
+
+  pace(owner: number, pace: Pace) {
+    paceMeshes(this.meshes, owner, pace);
   }
 
   erase(owner: number) {

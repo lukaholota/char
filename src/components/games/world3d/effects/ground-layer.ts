@@ -1,6 +1,7 @@
 import { BackSide, BoxGeometry, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector4, type Data3DTexture, type IUniform, type Vector3 } from "three";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import type { EffectClock } from "./effect-clock";
+import { findPlace, NOTHING_KEPT, paceMeshes, type Kept, type Pace } from "./held-life";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { COLOR_PARS, DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
@@ -13,6 +14,7 @@ export class GroundLayer {
   readonly meshes: Mesh<BoxGeometry, ShaderMaterial>[];
   private readonly geometry = new BoxGeometry(2, 2, 2);
   owner = 0;
+  kept: Kept = NOTHING_KEPT;
   private next = 0;
 
   constructor(capacity: number, { shared, clock, depth, noise }: GroundTools, fragment: string, createUniforms: () => Uniforms) {
@@ -31,8 +33,7 @@ export class GroundLayer {
   private readonly clock: EffectClock;
 
   protected lay({ at, meters, reach, bornAt, lasts, opens, seed }: GroundPlace): Uniforms {
-    const free = this.meshes.findIndex(({ visible }) => !visible);
-    const index = free < 0 ? this.next : free;
+    const index = findPlace(this.meshes, this.next, this.kept);
     const mesh = this.meshes[index];
     this.next = (index + 1) % this.meshes.length;
     mesh.position.copy(at);
@@ -51,6 +52,10 @@ export class GroundLayer {
 
   update() {
     for (const mesh of this.meshes) if (mesh.visible && mesh.userData.until < this.clock.now.value) mesh.visible = false;
+  }
+
+  pace(owner: number, pace: Pace) {
+    paceMeshes(this.meshes, owner, pace);
   }
 
   erase(owner: number) {

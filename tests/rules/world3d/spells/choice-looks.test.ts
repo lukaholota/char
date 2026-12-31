@@ -77,7 +77,7 @@ describe("вигляд за вибором гравця", () => {
   });
 
   it("зона мовчазних символів і туман беруть вибране", () => {
-    expect(findZoneLook("RULES_2014", "hallow", "darkness").cloud).toEqual({ look: "murk", strength: 3.4 });
-    expect(findZoneLook("RULES_2014", "druid-grove", "undergrowth")).toMatchObject({ wash: "roots", strands: { form: "vines" } });
+    expect(findZoneLook("RULES_2014", "hallow", "darkness").added).toContainEqual(expect.objectContaining({ kind: "cloud", look: "murk", strength: 3.4 }));
+    expect(findZoneLook("RULES_2014", "druid-grove", "undergrowth").added).toEqual([expect.objectContaining({ kind: "wash", look: "roots" }), expect.objectContaining({ kind: "strands", form: "vines" })]);
   });
 });

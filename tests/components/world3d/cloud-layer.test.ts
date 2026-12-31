@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Mesh, PerspectiveCamera, ShaderMaterial, Vector3, WebGLRenderTarget, type Scene, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
-import { findCover } from "@/components/games/world3d/effects/cloud-layer";
+import { CALM_SECONDS, findCover } from "@/components/games/world3d/effects/cloud-layer";
 import { SceneDepth } from "@/components/games/world3d/effects/scene-depth";
 
 function buildCloud(at: [number, number, number], radius = 2) {
@@ -32,7 +32,7 @@ function openLayerOf(isHigh: boolean, clouds: Cloud[]) {
     renderBufferDirect: (_camera: unknown, _scene: unknown, geometry: BufferGeometry, _material: unknown, cloud: Cloud) => { drawn.push({ cloud, corners: geometry.drawRange.count, into: target }); },
   } as unknown as WebGLRenderer;
   layer.add(clouds);
-  const paint = (into = frame) => layer.paint(renderer, {} as Scene, buildCamera(), into);
+  const paint = (into = frame, camera = buildCamera()) => layer.paint(renderer, {} as Scene, camera, into);
   return { layer, frame, drawn, paint, readTarget: () => target, countMoves: () => moves, countCorners: () => layer.cover.geometry.drawRange.count };
 }
 
@@ -100,6 +100,44 @@ describe("спільний малий буфер хмар", () => {
     paint(new WebGLRenderTarget(400, 240));
     expect(freed).toBe(1);
     expect(drawn[2].into!.width).toBeGreaterThan(drawn[0].into!.width);
+  });
+});
+
+describe("зона, що стоїть", () => {
+  function openHeld() {
+    const now = { value: 1 }, clouds = [buildCloud([0, 1, 0]), buildCloud([0, 1, 5])];
+    for (const cloud of clouds) {
+      cloud.material.uniforms.uNow = now;
+      cloud.userData.isHeld = true;
+    }
+    const opened = openLayer(...clouds);
+    opened.paint();
+    opened.drawn.length = 0;
+    return { ...opened, now, clouds };
+  }
+
+  it("малюється рідше за кадр, а прямокутник лишається в кожному", () => {
+    const { now, drawn, paint, countCorners } = openHeld();
+    now.value += CALM_SECONDS / 2;
+    paint();
+    expect(drawn).toHaveLength(0);
+    expect(countCorners()).toBe(6);
+    now.value += CALM_SECONDS;
+    paint();
+    expect(drawn).toHaveLength(2);
+  });
+
+  it.each<[string, (held: ReturnType<typeof openHeld>) => void]>([
+    ["камера рушила", ({ paint, frame }) => { const camera = buildCamera(); camera.position.x += 0.1; camera.updateMatrixWorld(); paint(frame, camera); }],
+    ["поруч накладають хмару", ({ paint, clouds }) => { clouds[1].userData.isHeld = false; paint(); }],
+    ["одна зона пішла", ({ paint, clouds }) => { clouds[1].visible = false; paint(); }],
+    ["кадр іншого розміру", ({ paint }) => paint(new WebGLRenderTarget(400, 240))],
+    ["час стоїть, а кадр попросив рух на столі", ({ paint, now }) => { now.value = 1; paint(); }],
+  ])("малюється одразу, коли %s", (_, change) => {
+    const held = openHeld();
+    held.now.value += CALM_SECONDS / 4;
+    change(held);
+    expect(held.drawn.length).toBeGreaterThan(0);
   });
 });
 

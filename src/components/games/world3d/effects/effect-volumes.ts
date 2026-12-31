@@ -7,11 +7,14 @@ import { READ_FRONT, type EffectClock } from "./effect-clock";
 import { READ_FUNNEL } from "./funnel-path";
 import { GAS } from "./gas-forms";
 import { LIGHT } from "./light-forms";
+import { NOTHING_KEPT, paceMeshes, shiftMeshes, type Kept, type Pace } from "./held-life";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const LOOKS: readonly VolumeLook[] = ["funnel", "gas", "shaft"];
-const CAPACITY: Readonly<Record<VolumeLook, number>> = { funnel: 3, gas: 3, shaft: 4 };
+const CAPACITY: Readonly<Record<VolumeLook, number>> = { funnel: 5, gas: 6, shaft: 6 };
+/// За стільки тіло тане наприкінці; те саме число в шейдері.
+const FADE_SECONDS = 1.3;
 /// Порядок збігається з номерами норовів у шейдерах gas-forms.ts і light-forms.ts.
 const GAS_FORMS: readonly GasForm[] = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge", "creep", "window"];
 const LIGHT_FORMS: readonly LightForm[] = ["beam", "storm", "triad", "well", "ray"];
@@ -29,6 +32,7 @@ export class EffectVolumes {
   readonly groups: Mesh[][];
   private readonly geometry = new SphereGeometry(1, 20, 14);
   owner = 0;
+  kept: Kept = NOTHING_KEPT;
 
   constructor(shared: SharedUniforms, private readonly clock: EffectClock, private readonly depth: SceneDepth, noise: Data3DTexture, { isLight, isCalm }: { isLight: boolean; isCalm: boolean }) {
     const sample = { ...shared, ...depth.uniforms, uLayerLens: depth.layer.uniforms.uLayerLens, uNow: clock.now, uNoise: { value: noise } };
@@ -55,7 +59,7 @@ export class EffectVolumes {
   /// Повертає, чим пересунути тіло слідом за рукою; коли місце вже зайняв інший показ, рух його не чіпає.
   show(shot: VolumeShot): (at: Vector3) => void {
     const places = this.meshes.filter(({ name }) => name === shot.look);
-    const mesh = places.find(({ visible }) => !visible) ?? places.reduce((oldest, other) => (other.userData.until < oldest.userData.until ? other : oldest));
+    const mesh = places.find(({ visible }) => !visible) ?? places.filter(({ userData }) => !this.kept.has(userData.owner)).sort((left, right) => left.userData.until - right.userData.until)[0] ?? places[0];
     const { uniforms } = mesh.material;
     const wide = shot.radius * SPILL[shot.look] + shot.lean * 1.4;
     const bound = Math.hypot(shot.tall / 2, wide);
@@ -71,7 +75,7 @@ export class EffectVolumes {
     uniforms.uForm.value = Math.max(0, FORMS[shot.look].indexOf(shot.form ?? ""));
     uniforms.uWay.value.copy(shot.way);
     ([["uCore", "core"], ["uBody", "body"], ["uEdge", "edge"], ["uDark", "dark"]] as const).forEach(([name, tone]) => uniforms[name].value.set(shot.palette[tone]));
-    Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, owner: this.owner });
+    Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, owner: this.owner, isHeld: false });
     mesh.visible = true;
     const shown = (mesh.userData.shown ?? 0) + 1;
     mesh.userData.shown = shown;
@@ -85,6 +89,14 @@ export class EffectVolumes {
 
   coat(figures: Parameters<typeof writeBodies>[2]) {
     for (const mesh of this.meshes) if (mesh.visible) writeBodies(mesh.material.uniforms.uBodies.value, mesh.position, figures);
+  }
+
+  shift(owner: number, way: Vector3) {
+    shiftMeshes(this.meshes, owner, way);
+  }
+
+  pace(owner: number, pace: Pace) {
+    paceMeshes(this.meshes, owner, pace, FADE_SECONDS);
   }
 
   erase(owner: number) {

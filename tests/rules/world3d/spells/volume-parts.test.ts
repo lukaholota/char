@@ -22,8 +22,8 @@ describe("volumes in one line", () => {
     expect(shine("center", 2, 8, 3000, { at: 200 }).map(({ kind, at }) => [kind, at])).toEqual([["cloud", 200], ["wash", 200], ["flash", 200]]);
   });
 
-  it("gas fills the whole zone when asked, and the standing zone keeps a cloud it can draw", () => {
+  it("gas fills the whole zone when asked, and the standing zone keeps the same gas", () => {
     expect(fume("center", null, 2, 5000)).toMatchObject({ look: "gas", meters: null, tall: 2 });
-    expect(findZoneLook("RULES_2014", "nerve-gas").cloud?.look).toBe("mist");
+    expect(findZoneLook("RULES_2014", "nerve-gas").steps).toContainEqual(expect.objectContaining({ kind: "cloud", look: "gas" }));
   });
 });

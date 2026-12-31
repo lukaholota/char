@@ -38,9 +38,11 @@ import { EffectVolumes } from "./effect-volumes";
 import { EffectWard } from "./effect-ward";
 import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
+import { LEAVE_SECONDS, type Life } from "./held-life";
 import { DoubleFigure } from "./double-figure";
 import { createGhostSample } from "./ghost-figure";
 import { VanishFigure } from "./vanish-figure";
+import { findWallMiddle } from "./stage-walls";
 import { VeilFigure, type SkinChange } from "./veil-figure";
 import { SceneDepth } from "./scene-depth";
 
@@ -57,7 +59,12 @@ export type EffectShow = {
 };
 
 /// Те, що рухає сцена, а не відеокарта: аура за героєм, пелена на тілі.
-export type EffectTask = { until: number; step: (now: number) => void; stop?: () => void };
+/// until у step — коли річ справді зникне: поки стоїть зона, кінця немає.
+export type EffectTask = { until: number; step: (now: number, until: number) => void; stop?: () => void };
+
+/// Зона, що стоїть: її речі тримаються на сталій частці віку, доки leftAt не скаже танути.
+type Held = { leftAt: number | null; isSeeThrough: boolean; reach: ReachMap | null };
+export type HoldLook = { isSettled: boolean; isSeeThrough: boolean; reach: ReachMap | null };
 
 /// Усі запаси частинок, стрічок і обʼємів. Створюються раз на світ, показ лише займає вільні місця.
 export class EffectStage {
@@ -92,6 +99,8 @@ export class EffectStage {
   readonly blocks: EffectBlocks;
   readonly rifts: EffectRifts;
   readonly bodies: BodyShapes;
+  /// Постаті зон, що стоять, місця показам не займають.
+  readonly bodyCounts = { shown: 0, standing: 0 };
   readonly bodyUniforms: Record<string, IUniform>;
   private readonly bodySamples: ReturnType<typeof buildBodySamples>;
   readonly noise = paintEffectNoise();
@@ -104,9 +113,13 @@ export class EffectStage {
   private readonly doubleSample: ReturnType<typeof buildDoubleSample>;
   private readonly ghostSample: ReturnType<typeof createGhostSample>;
   private owner = 0;
+  private readonly held = new Map<number, Held>();
+  private readonly kept = new Set<number>();
+  /// На слабкому пристрої й без руху зона стоїть нерухомо, тож кадрів не просить.
+  private readonly isStill: boolean;
   private lastOwner = 0;
   private tasks: (EffectTask & { owner: number })[] = [];
-  private waiting: { at: number; release: () => void; owner: number }[] = [];
+  private waiting: { at: number; release: (at: number) => void; owner: number; isEnding: boolean }[] = [];
   /// Програми, яких відеокарта ще не малювала, найважчі останні. Меші одного гурту ділять програму.
   private cold: Mesh[][];
   private warming: Mesh | null = null;
@@ -116,6 +129,7 @@ export class EffectStage {
   constructor(readonly base: EffectBase) {
     const { shared, scene } = base.stage;
     const isLight = base.quality === "light";
+    this.isStill = isLight || base.isCalm;
     this.skinUniforms = { ...shared, uNoise: { value: this.noise } };
     this.veilSample = buildVeilSample(this.skinUniforms);
     this.flash = new EffectFlash(shared, this.clock);
@@ -155,6 +169,7 @@ export class EffectStage {
     this.bodyUniforms = { ...shared, ...this.doubleUniforms };
     this.bodySamples = buildBodySamples(this.bodyUniforms);
     this.depth.mesh.visible = false;
+    this.listOwned().forEach((layer) => { if ("kept" in layer) layer.kept = this.kept; });
     this.cold = [...this.listPools().flatMap((pool) => ("groups" in pool ? pool.groups : pool.meshes.map((mesh): Mesh[] => [mesh]))), [...this.pools.meshes], [...this.signs.meshes], [...this.washes.meshes], [this.ghostSample], ...this.volumes.groups, [...this.clouds.meshes]];
     scene.add(...this.listMeshes(), this.veilSample.root, this.doubleSample.root, this.bodySamples.root);
   }
@@ -209,26 +224,73 @@ export class EffectStage {
   }
 
   update(seconds: number): boolean {
-    if (!this.clock.isBusy) return !this.isWarm && this.warmNext();
-    this.clock.step(seconds);
-    if (!this.clock.isBusy) { this.clear(); return false; }
+    const isBusy = this.clock.isBusy;
+    if (!isBusy && !this.held.size) return !this.isWarm && this.warmNext();
+    const isMoving = isBusy || !this.isStill;
+    if (isMoving) this.clock.step(seconds);
+    this.dropLeft();
+    if (!this.clock.isBusy && !this.held.size) { this.clear(); return false; }
+    if (isBusy && !this.clock.isBusy) this.rest();
+    if (isMoving) this.held.forEach((_, owner) => this.pace(owner, seconds));
     this.releaseWaiting();
-    this.drawOwnCold();
+    if (isBusy) this.drawOwnCold();
     [this.flash, this.clouds, this.volumes, this.washes, this.pools, this.signs].forEach((layer) => layer.update());
     this.runTasks();
     [this.washes, this.pools, this.signs, this.clouds, this.volumes].forEach((layer) => layer.coat(this.base.crew.list()));
-    return true;
+    return (!isBusy && this.warmBesideHeld()) || isMoving;
+  }
+
+  /// Поставлене лишається стояти, доки зону не приберуть; isSettled — ніби стоїть уже давно.
+  hold(owner: number, { isSettled, ...look }: HoldLook) {
+    if (this.held.has(owner)) return;
+    this.held.set(owner, { ...look, leftAt: null });
+    this.kept.add(owner);
+    this.clock.isKept = true;
+    this.keepReach(look.reach, Infinity);
+    this.listPools().forEach((pool) => pool.makeRoom());
+    if (isSettled) this.pace(owner, Infinity);
+  }
+
+  /// Зона тане сама; місце й мірка звільняться, коли дотане.
+  leave(owner: number) {
+    const held = this.held.get(owner);
+    if (!held || held.leftAt !== null) return;
+    held.leftAt = this.clock.now.value;
+    this.keepReach(held.reach, held.leftAt + LEAVE_SECONDS);
+    this.clock.keepUntil(held.leftAt + LEAVE_SECONDS);
+  }
+
+  shift(owner: number, way: Vector3) {
+    [this.clouds, this.volumes, this.washes].forEach((layer) => layer.shift(owner, way));
+  }
+
+  isHeld(owner: number): boolean {
+    return this.held.has(owner);
+  }
+
+  openOwner(): number {
+    this.lastOwner += 1;
+    return this.lastOwner;
+  }
+
+  /// Ще одна частина того самого показу чи зони.
+  stageFor(owner: number, part: () => void) {
+    this.pauseWarming();
+    this.stageAs(owner, part);
   }
 
   /// Усе, що `part` поставить на сцену, належить одному показу.
   stageShow(part: () => void): number {
-    this.pauseWarming();
-    this.lastOwner += 1;
-    this.stageAs(this.lastOwner, part);
-    return this.lastOwner;
+    const owner = this.openOwner();
+    this.stageFor(owner, part);
+    return owner;
   }
 
   cancel(owner: number) {
+    this.keepReach(this.held.get(owner)?.reach ?? null, -1);
+    this.held.delete(owner);
+    this.kept.delete(owner);
+    this.clock.isKept = this.held.size > 0;
     this.tasks.filter((task) => task.owner === owner).forEach((task) => task.stop?.());
     this.tasks = this.tasks.filter((task) => task.owner !== owner);
     this.waiting = this.waiting.filter((held) => held.owner !== owner);
@@ -236,6 +298,9 @@ export class EffectStage {
   }
 
   clear() {
+    this.held.clear();
+    this.kept.clear();
+    this.clock.isKept = false;
     this.tasks.forEach((task) => task.stop?.());
     this.tasks = [];
     this.waiting = [];
@@ -259,7 +324,12 @@ export class EffectStage {
   }
 
   wait(at: number, release: () => void) {
-    this.waiting.push({ at, release, owner: this.owner });
+    this.waiting.push({ at, release, owner: this.owner, isEnding: false });
+  }
+
+  /// Останнє, що робить річ, коли тане: у зони, що стоїть, це мить, коли її прибрали.
+  waitForEnd(at: number, release: (at: number) => void) {
+    this.waiting.push({ at, release, owner: this.owner, isEnding: true });
   }
 
   follow(task: EffectTask) {
@@ -279,6 +349,38 @@ export class EffectStage {
   findFloor(point: Vector3): Vector3 {
     const floors = this.base.stage.space.listSurfaces(point.x * 1000, point.z * 1000).map(({ y }) => y / 1000).filter((y) => y < point.y + 0.4);
     return point.clone().setY(floors.length ? Math.max(...floors) : point.y);
+  }
+
+  private pace(owner: number, seconds: number) {
+    const { leftAt, isSeeThrough } = this.held.get(owner)!;
+    const pace = { now: this.clock.now.value, seconds, leftAt, isSeeThrough };
+    [this.clouds, this.volumes, this.washes, this.pools, this.signs].forEach((layer) => layer.pace(owner, pace));
+    HELD_POOLS.forEach(([name, life]) => (this[name] as { pace(owner: number, life: Life, pace: object): void }).pace(owner, life, pace));
+  }
+
+  private dropLeft() {
+    [...this.held].filter(([, { leftAt }]) => leftAt !== null && leftAt + LEAVE_SECONDS <= this.clock.now.value).forEach(([owner]) => this.cancel(owner));
+  }
+
+  /// Покази скінчилися, а зони стоять.
+  private rest() {
+    this.flash.clear();
+    this.flashReaches.forEach((place) => { place.at = null; });
+    this.listPools().forEach((pool) => pool.rest());
+  }
+
+  private keepReach(reach: ReachMap | null, until: number) {
+    const known = this.reaches.find(({ map }) => map === reach);
+    if (known) known.until = until;
+  }
+
+  /// Поки стоять самі зони, їхні програми йдуть першими, а решта догрівається після них.
+  private warmBesideHeld(): boolean {
+    if (this.isWarm) return false;
+    if (!this.cold.some((group) => !group.includes(this.warming!) && group.some(({ visible }) => visible))) return this.warmNext();
+    this.pauseWarming();
+    this.drawOwnCold();
+    return true;
   }
 
   /// Лише справжній малюнок у ціль світу змушує відеокарту закінчити програму, тож до першого вибуху малюємо їх невидимими, по одній за кадр. Хмару малює знімок глибини.
@@ -329,28 +431,36 @@ export class EffectStage {
   }
 
   private releaseWaiting() {
-    const due = this.waiting.filter(({ at }) => at <= this.clock.now.value);
+    const findMoment = ({ at, owner, isEnding }: (typeof this.waiting)[number]) => (isEnding && this.held.has(owner) ? this.held.get(owner)!.leftAt ?? Infinity : at);
+    const due = this.waiting.filter((one) => findMoment(one) <= this.clock.now.value);
     if (!due.length) return;
+    this.pauseWarming();
     this.waiting = this.waiting.filter((held) => !due.includes(held));
-    due.forEach(({ release, owner }) => this.stageAs(owner, release));
+    due.forEach((one) => this.stageAs(one.owner, () => one.release(findMoment(one))));
     this.flush();
   }
 
   private runTasks() {
     const now = this.clock.now.value;
     this.tasks = this.tasks.filter((task) => {
-      if (now < task.until) { this.stageAs(task.owner, () => task.step(now)); return true; }
+      const held = this.held.get(task.owner);
+      const until = !held ? task.until : held.leftAt === null ? Infinity : held.leftAt + LEAVE_SECONDS;
+      if (now < until) { this.stageAs(task.owner, () => task.step(now, until)); return true; }
       task.stop?.();
       return false;
     });
   }
 
   private stageAs(owner: number, part: () => void) {
+    const before = this.owner;
+    this.setOwner(owner);
+    part();
+    this.setOwner(before);
+  }
+
+  private setOwner(owner: number) {
     this.owner = owner;
     this.listOwned().forEach((layer) => { layer.owner = owner; });
-    part();
-    this.owner = 0;
-    this.listOwned().forEach((layer) => { layer.owner = 0; });
   }
 
   private listOwned() {
@@ -366,7 +476,19 @@ export class EffectStage {
   }
 }
 
-export const findVolumeCenter = (volume: SpellVolume) => toMeters(volume.origin);
+/// Де кожен запас тримає час народження й тривалість: від них зона стоїть і тане.
+const HELD_POOLS: readonly [name: "bands" | "blocks" | "breakers" | "crystals" | "flames" | "globes" | "gusts" | "liquids" | "mires" | "plants" | "props" | "rifts" | "surfaces" | "swarms" | "threads" | "whirlpools" | "spirits" | "ghosts" | "ribbons" | "ward", life: Life][] = [
+  ["bands", { born: ["iFrom", 3], lasts: ["iLook", 2] }], ["blocks", { born: ["iPlace", 3], lasts: ["iLook", 0], tail: 1.3 }], ["breakers", { born: ["iPlace", 3], lasts: ["iLook", 0], tail: 1.7 }],
+  ["crystals", { born: ["iFrom", 3], lasts: ["iWay", 3] }], ["flames", { born: ["iFrom", 3], lasts: ["iLook", 1], waits: ["iTo", 3], tail: 2.1 }], ["globes", { born: ["iFrom", 3], lasts: ["iLook", 1] }],
+  ["gusts", { born: ["iFrom", 3], lasts: ["iLook", 2], tail: 1.3 }], ["liquids", { born: ["iFrom", 3], lasts: ["iTo", 3] }], ["mires", { born: ["iFrom", 3], lasts: ["iLook", 1] }], ["plants", { born: ["iFrom", 3], lasts: ["iLook", 1] }],
+  ["props", { born: ["iFrom", 3], lasts: ["iLook", 1] }], ["rifts", { born: ["iPlace", 3], lasts: ["iSize", 2], tail: 1.2 }], ["surfaces", { born: ["iFrom", 3], lasts: ["iSpan", 3] }], ["swarms", { born: ["iFrom", 3], lasts: ["iLook", 1] }],
+  ["threads", { born: ["iA", 3], lasts: ["iB", 3] }], ["whirlpools", { born: ["iFrom", 3], lasts: ["iLook", 1] }], ["spirits", { born: ["iPlace", 3], lasts: ["iLook", 0], tail: 1.2 }], ["ghosts", { born: ["iPlace", 3], lasts: ["iLook", 0] }],
+  ["ribbons", { born: ["iTime", 0], lasts: ["iTime", 2] }], ["ward", { born: ["iFrom", 3], lasts: ["iWay", 3] }],
+];
+
+export const readColors = ({ core, body, edge, dark }: EffectPalette) => ({ core: new Color(core), body: new Color(body), edge: new Color(edge), dark: new Color(dark) });
+
+export const findVolumeCenter = (volume: SpellVolume) => (volume.shape === "wall" ? findWallMiddle(volume) : toMeters(volume.origin));
 
 /// Пелена й зникнення одягають і фігурку, і тіло зі скелетом, а це різні програми. Схований зразок збирають разом зі сценою, а не посеред кадру.
 function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {

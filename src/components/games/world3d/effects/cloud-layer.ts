@@ -1,4 +1,4 @@
-import { AddEquation, BufferGeometry, Color, CustomBlending, Float32BufferAttribute, HalfFloatType, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, Vector4, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from "three";
+import { AddEquation, BufferGeometry, Color, CustomBlending, Float32BufferAttribute, HalfFloatType, Matrix4, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, Vector4, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer } from "three";
 
 type CloudMesh = Mesh<BufferGeometry, ShaderMaterial>;
 type Shader = { uniforms: Record<string, IUniform>; defines: Record<string, number>; pars: string };
@@ -7,6 +7,8 @@ type Shader = { uniforms: Record<string, IUniform>; defines: Record<string, numb
 const SHRINK = { high: 6, light: 4 };
 const CLEAR = new Color(0);
 const MOST_BALLS = 8;
+/// Зона, що стоїть, тече поволі: доки камера нерухома, буфер оновлюється рідше за кадр. Коли ж час стоїть, кадр просять лише рухи на столі, тож малюється кожен.
+export const CALM_SECONDS = 0.045;
 
 /// Усі хмари рахуються в одному малому буфері, а в кадр їх кладе один прямокутник: ціна обходу йде за площею на екрані.
 export class CloudLayer {
@@ -14,6 +16,7 @@ export class CloudLayer {
   readonly cover: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly clouds = new Set<CloudMesh>();
   private target: WebGLRenderTarget | null = null;
+  private painted: { at: number; view: Matrix4; shown: CloudMesh[]; target: WebGLRenderTarget } | null = null;
   private readonly shrink: number;
 
   constructor({ uniforms, defines, pars }: Shader) {
@@ -42,6 +45,9 @@ export class CloudLayer {
     this.cover.geometry.setDrawRange(0, shown.length ? 6 : 0);
     if (!shown.length) return;
     const target = this.findTarget(frame);
+    const view = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), at = shown[0].material.uniforms.uNow?.value;
+    if (this.isStillFresh(shown, view, target, at)) return;
+    this.painted = { at, view, shown, target };
     const { edges, far } = findCover(shown, camera);
     this.cover.material.uniforms.uFrame.value.copy(edges);
     this.uniforms.uLayerFar.value = far;
@@ -55,9 +61,16 @@ export class CloudLayer {
     renderer.setRenderTarget(frame);
   }
 
+  private isStillFresh(shown: CloudMesh[], view: Matrix4, target: WebGLRenderTarget, now: number): boolean {
+    const last = this.painted;
+    return last !== null && last.target === target && now > last.at && now - last.at < CALM_SECONDS && last.view.equals(view)
+      && shown.length === last.shown.length && shown.every((mesh, index) => mesh === last.shown[index] && mesh.userData.isHeld);
+  }
+
   clear() {
     this.target?.dispose();
     this.target = null;
+    this.painted = null;
     this.uniforms.uLayer.value = null;
     this.cover.geometry.setDrawRange(0, 0);
   }

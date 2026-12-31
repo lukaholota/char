@@ -1,30 +1,24 @@
 import { AddEquation, BackSide, Color, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Data3DTexture, type DataTexture } from "three";
 import type { CloudLook, EffectPalette } from "@/rules/world3d/spells/effect-steps";
-import type { ZoneDrift } from "@/rules/world3d/spells/zone-looks";
-import { findDirection, type SpellVolume } from "@/rules/world3d/volumes";
+import type { SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach, findZoneBound, READ_REACH, READ_ZONE, createWallUniform, findWallHeight, writeZone } from "../spell-field";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import { LAYER_PARS } from "./cloud-layer";
 import { CONE_FRONT, EDGE_SPILL, JET_FRONT, PALM_NARROW, PALM_PULL, PILLAR_EDGE, READ_EDGE, SOFT, VEIL_SHARE } from "./cloud-edge";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
+import { findPlace, NOTHING_KEPT, paceMeshes, shiftMeshes, type Kept, type Pace } from "./held-life";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const LOOKS: readonly CloudLook[] = ["fire", "frost", "mist", "glow", "murk", "jet", "pillar", "blaze"];
-const CAPACITY = 8;
+const CAPACITY = 14;
 const FOOT = 0.3048;
 
 /// hold — де долоня відносно вершини зони: xyz — збоку від осі, w — уздовж неї.
-export type CloudShot = { look: CloudLook; at: Vector3; volume: SpellVolume | null; meters: number; hold: Vector4 | null; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; swirl: number; strength: number; seed: number; drift?: ZoneDrift; most?: number };
+export type CloudShot = { look: CloudLook; at: Vector3; volume: SpellVolume | null; meters: number; hold: Vector4 | null; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; swirl: number; strength: number; seed: number };
 
-const STILL_WALL: ZoneDrift = { ahead: 0, up: 0.35 };
-/// У смуги «вперед» — від заклинача, у стіни — уздовж першого її відтинка.
-function findDrift({ volume, drift }: CloudShot): Vector3 {
-  const { ahead, up } = drift ?? (volume?.shape === "wall" ? STILL_WALL : { ahead: 0, up: 0 });
-  const points = volume?.points;
-  const [x, , z] = points && points.length > 1 ? [points[1][0] - points[0][0], 0, points[1][2] - points[0][2]] : findDirection(volume?.yaw, 0);
-  return new Vector3(x, 0, z).normalize().multiplyScalar(ahead).setY(up);
-}
+/// Вогонь і мряка стіни тягнуться вгору, решта клубочиться на місці.
+const WALL_RISES = 0.35;
 
 /// Рідкий рівний туман не має дрібних язиків: йому досить частини кроків.
 const SMOOTH_LOOKS: readonly string[] = ["mist", "glow"];
@@ -35,6 +29,7 @@ export class EffectClouds {
   readonly meshes: Mesh<SphereGeometry, ShaderMaterial>[];
   private readonly geometry = new SphereGeometry(1, 20, 14);
   owner = 0;
+  kept: Kept = NOTHING_KEPT;
   private next = 0;
   private readonly most: number;
 
@@ -59,8 +54,7 @@ export class EffectClouds {
   }
 
   show(shot: CloudShot) {
-    const free = this.meshes.findIndex(({ visible }) => !visible);
-    const index = free < 0 ? this.next : free;
+    const index = findPlace(this.meshes, this.next, this.kept);
     const mesh = this.meshes[index];
     this.next = (index + 1) % this.meshes.length;
     const { uniforms } = mesh.material;
@@ -77,9 +71,9 @@ export class EffectClouds {
     else uniforms.uHold.value.set(0, 0, 0, 0);
     uniforms.uBound.value.set(...center.toArray(), radius * EDGE_SPILL);
     uniforms.uLook.value = LOOKS.indexOf(shot.look);
-    uniforms.uMost.value = shot.most ?? 1;
+    uniforms.uMost.value = 1;
     uniforms.uMix.value.set(shot.swirl, shot.strength, 0.17 * Math.min(7, Math.max(1, 6 / grain)), Math.min(9, Math.max(1, 6 / depth)));
-    uniforms.uDrift.value.copy(findDrift(shot));
+    uniforms.uDrift.value.set(0, shot.volume?.shape === "wall" ? WALL_RISES : 0, 0);
     uniforms.uReach.value = shot.reach;
     uniforms.uSteps.value = this.most * ((shot.look === "pillar" || (SMOOTH_LOOKS.includes(shot.look) && shot.strength <= THIN)) ? THIN_SHARE : 1);
     uniforms.uCore.value.set(shot.palette.core);
@@ -88,7 +82,7 @@ export class EffectClouds {
     uniforms.uDark.value.set(shot.palette.dark);
     mesh.position.copy(center);
     mesh.scale.setScalar(radius * EDGE_SPILL * 1.03);
-    Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, reach: shot.reach, strength: shot.strength, owner: this.owner });
+    Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, reach: shot.reach, owner: this.owner, steps: uniforms.uSteps.value, isHeld: false });
     mesh.visible = true;
   }
 
@@ -97,29 +91,16 @@ export class EffectClouds {
     for (const mesh of this.meshes) if (mesh.visible) writeBodies(mesh.material.uniforms.uBodies.value, mesh.position, figures);
   }
 
-  /// Силою тривалої хмари керує сцена: вона густішає, стоїть і тане, доки її не сховають.
-  hold(reach: DataTexture, amount: number) {
-    this.meshes.forEach((mesh) => { if (mesh.userData.reach === reach) mesh.material.uniforms.uMix.value.y = mesh.userData.strength * amount; });
-  }
-
   grip(reach: DataTexture, hold: Vector4) {
     this.meshes.forEach((mesh) => { if (mesh.userData.reach === reach) mesh.material.uniforms.uHold.value.copy(hold); });
   }
 
-  move(reach: DataTexture, at: Vector3) {
-    for (const mesh of this.meshes) {
-      if (mesh.userData.reach !== reach) continue;
-      const { uPlace, uBound } = mesh.material.uniforms;
-      mesh.position.x += at.x - uPlace.value.x;
-      mesh.position.y += at.y - uPlace.value.y;
-      mesh.position.z += at.z - uPlace.value.z;
-      uPlace.value.setX(at.x).setY(at.y).setZ(at.z);
-      uBound.value.setX(mesh.position.x).setY(mesh.position.y).setZ(mesh.position.z);
-    }
+  shift(owner: number, way: Vector3) {
+    shiftMeshes(this.meshes, owner, way);
   }
 
-  hide(reach: DataTexture) {
-    this.meshes.forEach((mesh) => { if (mesh.userData.reach === reach) mesh.visible = false; });
+  pace(owner: number, pace: Pace) {
+    paceMeshes(this.meshes, owner, pace);
   }
 
   erase(owner: number) {
@@ -152,6 +133,8 @@ float age, flow, life, open, billow, stride, zone, wide; vec3 spot;
 float cutNoise(float from,float to,float value){ float blur=min(stride*.45,.16); return smoothstep(from-blur*.5,to+blur,value); }
 vec2 readNoise(vec3 p){ return texture(uNoise,p).rg; }
 vec3 turnAround(vec3 o, float turn){ float c=cos(turn), s=sin(turn); return vec3(o.x*c-o.z*s,o.y,o.x*s+o.z*c); }
+/// Середина крутиться швидше за край. У зоні, що стоїть хвилинами, ця різниця намотала б смуги, тож після показу вона спадає, а далі хмара обертається цілою.
+float findTwist(float lag){ float wound=flow<5.?flow:mix(5.,min(5.,2./max(abs(uMix.x),.01)),1.-exp((5.-flow)/6.)); return uMix.x*((wound+.25)*(1.-lag)+(flow-wound)*.45); }
 /// Край кулі заданого заклинанням розміру. Клуб без зони шкоди (іскра на цілі) лишається меншим за свою мірку.
 float findBallReach(vec3 spin){ return findBallEdge(readNoise(spin*.36-vec3(0.,flow*.07,0.)).x,readNoise(spin*.95).y,readNoise(spin*2.7-vec3(0.,flow*.4,0.)).x,age)*(uAim.w<.5?.84:1.); }
 /// x — густина, y — жар, z — відстань до межі: порожнє місце проходимо великим кроком.
@@ -175,7 +158,7 @@ vec3 sampleFrost(vec3 o, float far, vec3 way){
 }
 vec3 sampleMist(vec3 o, float far, vec3 way){
   float size=uPlace.w*(.45+.55*open); vec3 flat3=vec3(o.x,o.y*.72,o.z); float reach=length(flat3); bool isBall=uAim.w>.5&&uAim.w<1.5; float inside=(isBall?size*findBallReach(way+uTimes.w):size)-reach; if(inside<0.) return vec3(0.,0.,inside);
-  vec3 q=turnAround(o,uMix.x*(flow+.25)*(1.-.75*reach/size))*uMix.z*1.2+uTimes.w-uDrift*flow*uMix.z; q.y-=flow*.12; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.7+bulge.y*.2);
+  vec3 q=turnAround(o,findTwist(.75*reach/size))*uMix.z*1.2+uTimes.w-uDrift*flow*uMix.z; q.y-=flow*.12; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.7+bulge.y*.2);
   float body=bulge.x*.62+lick.y*.45; float gone=smoothstep(uTimes.y>4.?.72:.25,1.,life);
   if(uLook==2&&abs(uMix.x)>2.){ float high=clamp(o.y/size*.6+.5,0.,1.); float around=length(o.xz); float hem=size*mix(1.,.3,smoothstep(0.,.75,high)); inside=min(inside,hem-around); if(inside<0.) return vec3(0.,0.,min(inside,-.03)); float arms=.5+.5*cos(atan(o.z,o.x)*3.-uMix.x*(flow+.3)*1.6-high*5.+around/size*3.); body*=mix(.62,1.22,arms); }
   if(uLook==3&&size<2.) return vec3(pow(inside/size,2.2)*(.75+.35*lick.x)*(1.-gone),.5+.5*inside/size,inside);

@@ -69,7 +69,8 @@ function breakOnGround(stage: EffectStage, { roll }: EffectShow, look: Look, { a
     if (travel) splash(when, side * (0.88 + roll() * 0.1), travel * (0.5 - (1 - (when - bornAt) / lasts) ** 1.6), tall * 0.5);
     else splash(when, spread(), tall * 0.12, 0);
   }
-  for (let index = 0; index < SPLASHES.last; index += 1) splash(falls + 0.4 + roll() * 0.25, spread(), travel ? travel / 2 + tall * 0.5 : tall * (roll() - 0.5) * 0.6, 0);
+  const lastSplashes = Array.from({ length: SPLASHES.last }, () => [0.4 + roll() * 0.25, spread(), travel ? travel / 2 + tall * 0.5 : tall * (roll() - 0.5) * 0.6] as const);
+  stage.waitForEnd(falls, (endsAt) => lastSplashes.forEach(([after, across, along]) => splash(endsAt + after, across, along, 0)));
 }
 
 function findViewYaw({ base }: EffectStage, floor: Vector3): number {

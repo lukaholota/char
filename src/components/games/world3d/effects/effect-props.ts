@@ -2,6 +2,7 @@ import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, type Color, type Dat
 import { PROP_MATTERS, type PlateShape, type PropForm, type PropMatter } from "@/rules/world3d/spells/prop-forms";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import type { EffectClock } from "./effect-clock";
+import { NOTHING_KEPT, type Kept, type Life, type Pace } from "./held-life";
 import { InstancedLayer } from "./instanced-layer";
 import { shapeProp } from "./prop-shapes";
 import { COLOR_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
@@ -22,6 +23,7 @@ export class EffectProps {
   readonly groups = [this.solids, this.clears];
   private readonly layers = new Map<string, InstancedLayer<Name>>();
   private shownBy = 0;
+  private keptOwners = NOTHING_KEPT;
 
   constructor(private readonly clock: EffectClock, private readonly shared: SharedUniforms, private readonly depth: SceneDepth, private readonly noise: Data3DTexture) {
     this.findLayer("orb", false);
@@ -35,6 +37,12 @@ export class EffectProps {
     this.layers.forEach((layer) => { layer.owner = owner; });
   }
 
+  get kept() { return this.keptOwners; }
+  set kept(kept: Kept) {
+    this.keptOwners = kept;
+    this.layers.forEach((layer) => { layer.kept = kept; });
+  }
+
   place({ form, matter, at, turn, bornAt, lasts, opens, seed, size, tint, trim, glow, isBreaking }: Prop): PlacedProp {
     const layer = this.findLayer(form, isClear(matter));
     const index = layer.add({
@@ -44,7 +52,7 @@ export class EffectProps {
     return { move: (spot, way, scale) => {
       layer.move(index, "iFrom", spot.x, spot.y, spot.z);
       layer.move(index, "iTurn", way.x, way.y, way.z, way.w);
-      layer.move(index, "iLook", scale, lasts, opens);
+      layer.adjust(index, "iLook", 0, scale);
     } };
   }
 
@@ -59,6 +67,9 @@ export class EffectProps {
   flush() { this.layers.forEach((layer) => layer.flush()); }
   erase(owner: number) { this.layers.forEach((layer) => layer.erase(owner)); }
   clear() { this.layers.forEach((layer) => layer.clear()); }
+  makeRoom() { this.layers.forEach((layer) => layer.makeRoom()); }
+  rest() { this.layers.forEach((layer) => layer.rest()); }
+  pace(owner: number, life: Life<Name>, pace: Pace) { this.layers.forEach((layer) => layer.pace(owner, life, pace)); }
   dispose() { this.layers.forEach((layer) => layer.dispose()); }
 
   private findLayer(form: Shape, isSeeThrough: boolean): InstancedLayer<Name> {
@@ -72,7 +83,7 @@ export class EffectProps {
       ...(isSeeThrough && { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }),
       vertexShader: VERTEX, fragmentShader: `${defines}${FRAGMENT}`,
     }]);
-    layer.owner = shownBy;
+    [layer.owner, layer.kept] = [shownBy, this.keptOwners];
     this.layers.set(key, layer);
     const siblings = isSeeThrough ? this.clears : this.solids;
     siblings[0]?.parent?.add(...layer.meshes);

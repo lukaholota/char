@@ -3,13 +3,13 @@ import type { EffectPalette, EffectPresentation, EffectStep, FigureStep, FlightS
 import type { SchoolLook } from "./school-casting";
 import { isSpellChoice } from "./spell-choices";
 import { DAMAGE_LOOKS } from "./strike-presentations";
-import type { ZoneLook } from "./zone-looks";
+import type { ZoneDressing } from "./zone-looks";
 
 /// Що саме вибір змінює у вигляді; усе не назване лишається від самого закляття.
 export type ChoiceLook = Partial<SchoolLook> & {
   damageType?: string;
   flight?: Partial<Omit<FlightStep, "kind" | "from" | "at" | "when">>;
-  zone?: Partial<Pick<ZoneLook, "cloud" | "wash" | "strands">>;
+  zone?: ZoneDressing;
   /// Духи темного бога: рогаті біси й женці.
   isFell?: boolean;
   figure?: FigureStep["form"];
