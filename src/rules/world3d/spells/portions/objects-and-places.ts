@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, SlashStep } from "../effect-steps";
-import { burst, circle, figure, fly, gather, leave, lightUp, paint, present, puff, rune, say, toss, FLAME, ACID } from "../presentation-parts";
+import { burst, circle, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, toss, FLAME, ACID } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
@@ -81,12 +81,12 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     figure("glint", "center", 0.45, 600, { at: 2100 }),
   ], [hear("shield-glass", 0.3, 1000), hear("acid-hit", 0.25, 250)]),
 
-  "druidcraft": stage("zone", paint("#f4ffd0", "#8fd05a", "#ff8fc0", "#3a4a1c"), [
-    toss("grain", "source", "swirl", 5, 3, 0.11, { lasts: 1200, pull: 0, tint: "dark" }),
-    figure("sprout", "source", 0.5, 1100),
-    figure("flower", "source", 0.65, 2800, { at: 900 }),
-    toss("petal", "source", "swirl", 16, 1.2, 0.14, { at: 1100, lasts: 2400, pull: -0.1, tint: "edge" }),
-  ], [say("step-grass", "source", 0.7), say("heal-breath", "source", 0.35, { at: 900 })]),
+  "druidcraft": { ...present("summon", paint("#fff2b8", "#6d9450", "#efc3d6", "#3a2a18"), [
+    grow("flower", "hand", 1, 0.16, 0, 4600, { opensMs: 2300, glow: 0.12 }),
+    lightUp("hand", 1.6, 3, 2400),
+    { ...lightUp("hand", 2.6, 3, 3000), at: 1700 },
+    burst("hand", "ball", 14, 0.12, { at: 1700, lasts: 2400, pull: -0.04, size: 0.011, tint: "core" }),
+  ], [say("step-grass", "source", 0.5), say("heal-breath", "source", 0.35, { at: 1500 })]), castFrom: "palm" },
   "elemental-weapon": stage("touch", paint("#fff4d0", "#ff8a3a", "#3ab8e8", "#1a2030"), [
     figure("sword", "center", 0.8, 3600, { stands: "floor" }),
     toss("shard", "center", "swirl", 16, 1.4, 0.2, { at: 450, lasts: 3200, pull: -0.2, tint: "edge" }),
