@@ -62,15 +62,15 @@ void paintSores(vec3 at, float up){
 /// Суцільна речовина: 2 — воскова шкіра, крізь яку вгадується одяг, 3 — камінь широкими площинами, 4 — кора, 5 — метал.
 void paintWhole(vec3 at, float up, float pixel){
   vec2 broad=texture(uNoise,at*1.1+uSkin.z).rg; float grown=smoothstep(0.,.4,uRise-findWait(up,broad.r)), inside=grown*1.3-.3-(broad.g-.5)*.5*(1.-grown), cover=smoothstep(0.,.12,inside), brink=smoothstep(-.09,0.,inside)*(1.-smoothstep(0.,.14,inside)); if(max(cover,brink)<.01) discard;
-  vec3 n=faceEye(), eye=normalize(cameraPosition-vWorld), dice; float chance, deep=.42+(broad.r-.5)*.5, dense=.74, gloss=.16, tight=14., groove=0.;
+  vec3 n=faceEye(), eye=normalize(cameraPosition-vWorld), dice; float chance, deep=.42+(broad.r-.5)*.5, dense=mix(.2,.66,uShape.z), gloss=.16, tight=14., groove=0.;
   if(uShape.x>2.5&&uShape.x<4.5){
-    bool isStone=uShape.x<3.5; vec3 size=isStone?vec3(.17,.21,.17):vec3(.055,.3,.055); float seam=findSeam(swayLines(at,isStone?.012:.005),1./size,findRestFace(),chance,dice);
-    n=normalize(n+(dice-.5)*(isStone?.75:.5)); deep=(isStone?.3:.42)+(dice.y-.5)*(isStone?.34:.5)+(broad.r-.5)*.25; dense=.96; gloss=isStone?.07:.02;
-    groove=isStone?drawLine(seam,.0075*grown*smoothstep(.25,.65,broad.g),pixel)*step(chance,.34):drawLine(seam,.0075*(.3+chance)*(.4+broad.g),pixel)*.85;
+    bool isStone=uShape.x<3.5; float calm=mix(1.,.35,smoothstep(.83,.88,up)); vec3 size=isStone?vec3(.17,.21,.17):vec3(.055,.3,.055); float seam=findSeam(swayLines(at,isStone?.012:.005),1./size,findRestFace(),chance,dice);
+    n=normalize(n+(dice-.5)*(isStone?.75:.5)); deep=(isStone?.78:.42)+(dice.y-.5)*(isStone?.75:.5)+(broad.r-.5)*.25; dense=.96; gloss=isStone?.07:.02;
+    groove=isStone?max(drawLine(seam,.0045*grown*smoothstep(.2,.6,broad.g),pixel)*step(chance,.5)*.8*calm,(1.-smoothstep(0.,.018,seam))*.2*calm):drawLine(seam,.0075*(.3+chance)*(.4+broad.g),pixel)*.85;
   } else if(uShape.x>4.5){ deep=.3+(broad.r-.5)*.2; dense=.95; gloss=.95; tight=38.; }
   vec3 tone=mix(mix(uBase,uDark,clamp(deep,0.,1.)),uDark*.3,groove), shade=readShade(n); float rim=1.-max(dot(n,eye),0.); vec4 lit=readLight(vWorld+n*.2);
   vec3 lamp=uFogSun*pow(max(dot(n,normalize(uSunWay+eye)),0.),tight)*lit.a+(lit.rgb+uFogNear*.5)*pow(max(dot(n,normalize(vec3(.35,.85,.3)+eye)),0.),tight);
-  if(uShape.x>4.5) tone*=mix(.35,1.35,smoothstep(-.35,.75,reflect(-eye,n).y)); else if(uShape.x<2.5) tone*=1.+.35*rim*rim;
+  if(uShape.x>2.5) shade*=.5+.85*smoothstep(-.35,.9,dot(n,normalize(vec3(.45,.75,.35)))); if(uShape.x>4.5) tone*=mix(.35,1.35,smoothstep(-.35,.75,reflect(-eye,n).y)); else if(uShape.x<2.5) tone*=1.+.35*rim*rim;
   lay(tone*(shade+.015)+lamp*gloss*mix(uEdge,vec3(1.),.4)*(1.-groove),cover*dense,brink*brink,.45);
 }
 void main(){
