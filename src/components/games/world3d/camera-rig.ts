@@ -1,11 +1,13 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { findRiseSpeed, OPEN_VIEW, PAN_LIMIT, type ClearView } from "@/rules/world3d/camera-height";
+import { findRiseSpeed, OPEN_VIEW, PAN_LIMIT, type Arm, type ClearView } from "@/rules/world3d/camera-height";
+import { CAMERA_DISTANCE, findZoomedTarget, ORBIT_PITCH } from "@/rules/world3d/camera-moves";
 import { SHAKE_SECONDS } from "@/rules/world3d/combat/impacts";
 
-/// 15–85°: нижче камера лягає на землю, вище губиться, де верх кадру.
-const PITCH = { min: 0.262, max: 1.484 };
-const DISTANCE = { min: 3.2, max: 78 };
+/// Дивитися вгору камера не опускається під ціль: нижче за штангу повертається лише погляд.
+const HIGHEST_LOOK = -1.2;
 const EASE_RATE = 14;
+/// Кроки коліщати зливаються в один рух.
+const ZOOM_EASE_RATE = 10;
 /// Рельєф відсуває камеру спокійніше, ніж рука.
 const CLEAR_RATE = 6;
 /// Скелю камера обходить швидше, ніж іде за пагорбом: інакше герой губиться довше за чверть секунди.
@@ -36,12 +38,16 @@ export class CameraRig {
   onEdge: ((reach: number) => void) | null = null;
   private isAtEdge = false;
   private eased: ClearView = OPEN_VIEW;
+  private easeRate = EASE_RATE;
   private isPlacedAnew = true;
   /// «Очима героя»: камера стоїть у точці очей і лише повертається.
   private eyes: { at: Vector3; pitch: number } | null = null;
   private shaking: { strength: number; at: number } | null = null;
 
   get isInEyes() { return this.eyes !== null; }
+
+  /// Де стоїть камера: за погляду вгору штанга лишається на найнижчому нахилі.
+  get arm(): Arm { return { ...this.want, pitch: Math.max(this.want.pitch, ORBIT_PITCH.min) }; }
 
   watchFrom(at: Vector3 | null) {
     this.eyes = at ? { at: at.clone(), pitch: this.eyes?.pitch ?? -0.08 } : null;
@@ -51,30 +57,24 @@ export class CameraRig {
   look(outlook: Partial<Outlook>, isInstant = false) {
     if (outlook.target) this.want.target.copy(outlook.target);
     if (outlook.target) this.riseSpeed = Infinity;
+    this.easeRate = EASE_RATE;
     this.want.yaw = outlook.yaw ?? this.want.yaw;
-    this.want.pitch = clamp(outlook.pitch ?? this.want.pitch, PITCH.min, PITCH.max);
-    this.want.distance = clamp(outlook.distance ?? this.want.distance, DISTANCE.min, DISTANCE.max);
+    this.want.pitch = clamp(outlook.pitch ?? this.want.pitch, HIGHEST_LOOK, ORBIT_PITCH.max);
+    this.want.distance = clamp(outlook.distance ?? this.want.distance, CAMERA_DISTANCE.min, CAMERA_DISTANCE.max);
     if (!isInstant) return;
     this.isPlacedAnew = true;
     this.now.target.copy(this.want.target);
     Object.assign(this.now, { yaw: this.want.yaw, pitch: this.want.pitch, distance: this.want.distance });
   }
 
-  /// Світ рухається рівно за пальцем: піксель на екрані — та сама точка землі.
-  pan(deltaX: number, deltaY: number, viewHeight: number) {
-    const metersPerPixel = (2 * this.now.distance * Math.tan((this.camera.fov * Math.PI) / 360)) / viewHeight;
-    this.slide(-deltaX * metersPerPixel, (-deltaY * metersPerPixel) / Math.max(0.35, Math.sin(this.now.pitch)));
+  /// Світ рухається рівно за пальцем: піксель на екрані — та сама точка землі. outlook — погляд, якому належать ці пікселі.
+  pan(deltaX: number, deltaY: number, viewHeight: number, outlook = this.now) {
+    const metersPerPixel = (2 * outlook.distance * Math.tan((this.camera.fov * Math.PI) / 360)) / viewHeight;
+    this.slide(-deltaX * metersPerPixel, (-deltaY * metersPerPixel) / Math.max(0.35, Math.sin(outlook.pitch)), outlook.yaw);
   }
 
-  /// W веде туди, куди дивляться: камера летить уздовж погляду, а що не влізло в межі відстані, проходить понад землею.
-  fly(right: number, ahead: number) {
-    const before = this.want.distance;
-    this.look({ distance: before - ahead });
-    this.slide(right, before - this.want.distance - ahead);
-  }
-
-  slide(right: number, back: number) {
-    const [sin, cos] = [Math.sin(this.now.yaw), Math.cos(this.now.yaw)];
+  slide(right: number, back: number, yaw = this.now.yaw) {
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     this.moveTarget(right * cos + back * sin, back * cos - right * sin);
   }
 
@@ -96,12 +96,15 @@ export class CameraRig {
     this.look({ yaw: this.want.yaw + deltaYaw, pitch: this.want.pitch + deltaPitch });
   }
 
-  zoom(factor: number, towards?: Vector3 | null) {
-    const before = this.want.distance;
-    this.look({ distance: before * factor });
+  /// towards — точка під курсором: вона лишається під ним, хоч би як змінилися відстань і нахил.
+  zoom(factor: number, towards?: Vector3 | null, pitch = this.want.pitch) {
+    const { arm } = this;
+    const from = { ...arm, target: this.want.target.clone() };
+    this.look({ distance: from.distance * factor, pitch });
+    this.easeRate = ZOOM_EASE_RATE;
     if (!towards) return;
-    const share = 1 - this.want.distance / before;
-    this.moveTarget((towards.x - this.want.target.x) * share, (towards.z - this.want.target.z) * share);
+    const { x, z } = findZoomedTarget(from, this.arm, towards);
+    this.moveTarget(x - from.target.x, z - from.target.z);
   }
 
   resize(aspect: number) {
@@ -123,10 +126,10 @@ export class CameraRig {
   }
 
   update(seconds: number) {
-    const share = this.isCalm ? 1 : 1 - Math.exp(-seconds * EASE_RATE);
+    const share = this.isCalm ? 1 : 1 - Math.exp(-seconds * this.easeRate);
     const { now, want } = this;
     this.easeClear(seconds);
-    const [distance, pitch] = [want.distance * this.eased.share, Math.max(want.pitch, this.clear.pitch)];
+    const [distance, pitch] = [want.distance * this.eased.share, this.findWantedPitch()];
     const { y } = now.target;
     now.target.lerp(want.target, share);
     if (!this.isCalm && this.riseSpeed < Infinity) now.target.y = clamp(now.target.y, y - this.riseSpeed * seconds, y + this.riseSpeed * seconds);
@@ -159,14 +162,17 @@ export class CameraRig {
   /// Там, де камера спиниться, а не де вона зараз.
   placeAhead(camera: PerspectiveCamera) {
     const { want, clear } = this;
-    this.place(camera, { ...want, distance: want.distance * clear.share, pitch: Math.max(want.pitch, clear.pitch) }, clear.lift);
+    this.place(camera, { ...want, distance: want.distance * clear.share, pitch: this.findWantedPitch() }, clear.lift);
   }
 
+  private findWantedPitch = () => (this.clear.pitch > 0 ? Math.max(this.want.pitch, this.clear.pitch) : this.want.pitch);
+
   private place(camera: PerspectiveCamera, outlook: Outlook, lift: number) {
-    const { x, y, z } = this.findPosition(outlook, outlook.pitch);
+    const { yaw, pitch } = outlook;
+    const { x, y, z } = this.findPosition(outlook, Math.max(pitch, ORBIT_PITCH.min));
     const raised = Math.max(lift, (this.findGroundCover?.(x, z) ?? -Infinity) + ABOVE_GROUND - y);
     camera.position.set(x, y + raised, z);
-    camera.lookAt(outlook.target.x, outlook.target.y + raised, outlook.target.z);
+    camera.lookAt(x - Math.sin(yaw) * Math.cos(pitch), y + raised - Math.sin(pitch), z - Math.cos(yaw) * Math.cos(pitch));
     camera.updateMatrixWorld();
   }
 

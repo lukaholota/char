@@ -6,7 +6,10 @@ import type { WorldStage } from "../world-stage";
 import { findStepSound } from "./find-step-sound";
 import type { SoundMixer } from "./sound-mixer";
 
-const STRIDE_SHARE = 0.42;
+/// Крок того, чиїх стоп не видно: у зростах. На драбині ноги переступають удвічі частіше.
+const STRIDE_SHARE = { walk: 0.77, climb: 0.42 };
+/// Два однакові кроки поспіль вухо впізнає як запис.
+const GAIN_SPREAD = 0.15;
 const STEP_REACH_METERS = 24;
 const STEP_GAIN = 0.55;
 /// Тіло торкається землі не тоді, коли падає здоровʼя, а наприкінці нахилу.
@@ -44,13 +47,24 @@ export class FootSteps {
     const { mode } = actor.view;
     const isLanding = mode === "jump" && track.wasWalking && !isWalking;
     track.wasWalking = isWalking;
+    const footfalls = this.countFootfalls(actor);
     if (isLanding) return this.step(actor, ear, 1.6);
+    if (footfalls !== undefined && mode === "walk") {
+      track.meters = 0;
+      if (footfalls && !track.wasDown) this.step(actor, ear, 1);
+      return;
+    }
     if (!isWalking || gap > JUMP_METERS || (mode !== "walk" && mode !== "climb")) return void (track.meters = 0);
     track.meters += gap;
-    const stride = Math.max(0.3, actor.figure.height * STRIDE_SHARE);
+    const stride = Math.max(0.3, actor.figure.height * STRIDE_SHARE[mode]);
     if (track.meters < stride) return;
     track.meters %= stride;
     this.step(actor, ear, 1);
+  }
+
+  /// Схована фігура не рухає ногами: її кроки рахує пройдений шлях.
+  private countFootfalls({ figure }: CrewActor): number | undefined {
+    return figure.root.visible ? figure.takeFootfalls?.() : undefined;
   }
 
   private fall(actor: CrewActor, ear: Vector3) {
@@ -68,7 +82,7 @@ export class FootSteps {
     const { space } = this.stage;
     const ground = space.findSurfaceNear(at, 400);
     const name = findStepSound(ground ? (this.nodes.get(ground.supportId) ?? null) : null, { x: at[0], y: at[1], z: at[2] }, space.findWaterTop(at));
-    this.mixer.playClip(name, { bus: "steps", at: spot, gain: STEP_GAIN * weight * Math.min(1.6, figure.height / 1.8), delay: 0 });
+    this.mixer.playClip(name, { bus: "steps", at: spot, gain: STEP_GAIN * weight * (1 + (Math.random() * 2 - 1) * GAIN_SPREAD) * Math.min(1.6, figure.height / 1.8), delay: 0 });
   }
 }
 

@@ -1,16 +1,23 @@
+import { isDrag, NO_RUN, readWheel } from "@/rules/world3d/camera-moves";
 import type { ScreenSpot } from "./world-picker";
+
+/// Чим ще зайняті Пробіл і Shift: tap — короткий дотик має свою дію, а утримання лишається камері; alone — клавішу тримають заради іншого жесту.
+export type LiftClaim = "tap" | "alone" | null;
 
 export type InputHandlers = {
   tap(spot: ScreenSpot): void; menu(spot: ScreenSpot): void; hover(spot: ScreenSpot | null): void;
   pan(deltaX: number, deltaY: number): void; turn(deltaX: number, deltaY: number): void; zoom(factor: number, spot: ScreenSpot): void; cycle(step: number): void; press(code: string, event: KeyboardEvent): boolean;
+  findClaim(code: string): LiftClaim; wake(): void;
   toolKey(event: KeyboardEvent): boolean; dragStart(spot: ScreenSpot): boolean; dragMove(spot: ScreenSpot): void; dragEnd(spot: ScreenSpot | null): void;
 };
 
-const TAP_SLOP = { mouse: 5, touch: 12, pen: 9 };
 const HOLD_MS = 480;
 const RADIANS_PER_PIXEL = 0.0062;
 const HELD_CODES = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"];
-type Finger = { x: number; y: number; startX: number; startY: number; button: number; type: "mouse" | "touch" | "pen"; hasMoved: boolean; isDragging: boolean };
+const LIFT_CODES = ["Space", "ShiftLeft", "ShiftRight"];
+/// Коротше — дотик клавіші, довше — утримання. Shift ще й частина Shift+дотик, тож камера рушає не одразу.
+const LIFT_WAIT_MS = 180;
+type Finger = { x: number; y: number; startX: number; startY: number; startedAt: number; button: number; type: "mouse" | "touch" | "pen"; hasMoved: boolean; isDragging: boolean };
 
 /// Жести миші, пальців і клавіатури стають однаковими подіями; клавіші — фізичні, тож працюють і на українській розкладці.
 export class WorldInput {
@@ -19,8 +26,10 @@ export class WorldInput {
   private readonly off = new AbortController();
   private hold: ReturnType<typeof setTimeout> | null = null;
   private wasPinch = false;
-  /// Shift діє, лише коли його натиснули й відпустили самого: Shift+дотик і Shift+Tab лишаються собою.
-  private loneShift: string | null = null;
+  private wheelRun = NO_RUN;
+  /// Клавіша сама вмикає :focus-visible, тож він не скаже, чи до кнопки дійшли клавіатурою.
+  private hasTabbed = false;
+  private waiting: { code: string; claim: LiftClaim; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly handlers: InputHandlers) {
     const signal = this.off.signal;
@@ -29,22 +38,27 @@ export class WorldInput {
     host.addEventListener("pointerup", this.onUp, { signal });
     host.addEventListener("pointercancel", this.onCancel, { signal });
     host.addEventListener("pointerleave", () => this.handlers.hover(null), { signal });
+    /// Інакше середня кнопка вмикає прокручування сторінки.
+    host.addEventListener("mousedown", (event) => event.button === 1 && event.preventDefault(), { signal });
     host.addEventListener("wheel", this.onWheel, { signal, passive: false });
     host.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
+    window.addEventListener("pointerdown", () => { this.hasTabbed = false; }, { signal, capture: true });
+    window.addEventListener("keydown", (event) => { this.hasTabbed ||= event.code === "Tab"; }, { signal, capture: true });
     window.addEventListener("keydown", this.onKeyDown, { signal });
     window.addEventListener("keyup", this.onKeyUp, { signal });
-    window.addEventListener("blur", () => { this.held.clear(); this.loneShift = null; }, { signal });
+    window.addEventListener("blur", () => this.dropKeys(), { signal });
   }
 
-  /// Затиснуті WASD і Q/E як напрямок цього кадру.
-  readHeld(): { right: number; back: number; turn: number } {
+  /// Затиснуті клавіші як напрямок цього кадру.
+  readHeld(): { right: number; back: number; turn: number; rise: number } {
     const read = (plus: string, minus: string) => Number(this.held.has(plus)) - Number(this.held.has(minus));
-    return { right: read("KeyD", "KeyA"), back: read("KeyS", "KeyW"), turn: read("KeyE", "KeyQ") };
+    return { right: read("KeyD", "KeyA"), back: read("KeyS", "KeyW"), turn: read("KeyE", "KeyQ"), rise: Number(this.held.has("Space")) - Number(this.held.has("ShiftLeft") || this.held.has("ShiftRight")) };
   }
 
   dispose() {
     this.off.abort();
     this.stopHold();
+    this.dropKeys();
   }
 
   private spotOf(event: { clientX: number; clientY: number }): ScreenSpot {
@@ -53,12 +67,12 @@ export class WorldInput {
   }
 
   private readonly onDown = (event: PointerEvent) => {
-    this.loneShift = null;
+    if (event.button === 0) this.releaseShift();
+    else if (this.waiting?.claim) this.stopWaiting();
     const spot = this.spotOf(event);
     this.host.setPointerCapture(event.pointerId);
     this.host.focus({ preventScroll: true });
-    if (event.button === 1) event.preventDefault();
-    this.fingers.set(event.pointerId, { ...spot, startX: spot.x, startY: spot.y, button: event.button, type: event.pointerType as Finger["type"], hasMoved: false, isDragging: false });
+    this.fingers.set(event.pointerId, { ...spot, startX: spot.x, startY: spot.y, startedAt: event.timeStamp, button: event.button, type: event.pointerType as Finger["type"], hasMoved: false, isDragging: false });
     this.wasPinch = this.fingers.size > 1;
     if (this.wasPinch) this.dropDrag();
     this.stopHold();
@@ -71,7 +85,8 @@ export class WorldInput {
     if (!finger) return event.pointerType === "mouse" ? this.handlers.hover(spot) : undefined;
     const before = { ...finger };
     Object.assign(finger, spot);
-    if (!finger.hasMoved && Math.hypot(spot.x - finger.startX, spot.y - finger.startY) < TAP_SLOP[finger.type]) return;
+    const heldMs = this.wasPinch ? Infinity : event.timeStamp - finger.startedAt;
+    if (!finger.hasMoved && !isDrag(Math.hypot(spot.x - finger.startX, spot.y - finger.startY), heldMs, finger.type)) return;
     this.stopHold();
     if (!finger.hasMoved) {
       finger.hasMoved = true;
@@ -81,7 +96,7 @@ export class WorldInput {
     }
     if (this.fingers.size > 1) return this.pinch(event.pointerId, before, spot);
     if (finger.isDragging) this.handlers.dragMove(spot);
-    else if (finger.button === 2) this.handlers.turn(-(spot.x - before.x) * RADIANS_PER_PIXEL, (spot.y - before.y) * RADIANS_PER_PIXEL);
+    else if (finger.button !== 0) this.handlers.turn(-(spot.x - before.x) * RADIANS_PER_PIXEL, (spot.y - before.y) * RADIANS_PER_PIXEL);
     else this.handlers.pan(spot.x - before.x, spot.y - before.y);
   };
 
@@ -134,23 +149,31 @@ export class WorldInput {
 
   private readonly onWheel = (event: WheelEvent) => {
     event.preventDefault();
-    this.loneShift = null;
+    if (this.waiting?.claim) this.stopWaiting();
     if (event.altKey) return this.handlers.cycle(Math.sign(event.deltaY));
-    const pixels = event.deltaMode === 1 ? event.deltaY * 18 : event.deltaY;
-    this.handlers.zoom(Math.exp(Math.max(-140, Math.min(140, pixels)) * (event.ctrlKey ? 0.009 : 0.0016)), this.spotOf(event));
+    const { factor, run } = readWheel(event, this.wheelRun);
+    this.wheelRun = run;
+    this.handlers.zoom(factor, this.spotOf(event));
   };
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     // macOS не надсилає keyup для літери, відпущеної під затиснутим Cmd.
-    if (event.metaKey) this.held.clear();
-    this.loneShift = null;
+    if (event.metaKey) this.dropKeys();
+    if (!LIFT_CODES.includes(event.code) && !HELD_CODES.includes(event.code)) this.releaseShift();
     if (event.defaultPrevented || this.host.closest('[aria-hidden="true"]') || !this.host.offsetParent && getComputedStyle(this.host).position !== "fixed") return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]')) return;
-    if ((event.code === "Enter" || event.code === "Space" || event.code.startsWith("Arrow")) && target !== this.host && target !== document.body) return;
+    const isElsewhere = target !== this.host && target !== document.body;
+    if (isElsewhere && (event.code === "Enter" || event.code.startsWith("Arrow"))) return;
+    /// Після клацання кнопка лишається у фокусі, та Пробіл її вже не стосується: він її лише, коли до неї дійшли клавіатурою.
+    if (isElsewhere && event.code === "Space" && this.hasTabbed) return;
     if (this.handlers.toolKey(event)) return event.preventDefault();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code.startsWith("Shift")) return void (this.loneShift = event.code);
+    if (LIFT_CODES.includes(event.code)) {
+      if (event.code === "Space") event.preventDefault();
+      if (!event.repeat) this.startLift(event.code);
+      return;
+    }
     if (HELD_CODES.includes(event.code)) this.held.add(event.code);
     else if (!event.repeat || event.code.startsWith("Arrow")) {
       if (!this.handlers.press(event.code, event)) return;
@@ -159,9 +182,49 @@ export class WorldInput {
   };
 
   private readonly onKeyUp = (event: KeyboardEvent) => {
+    /// Кнопка у фокусі спрацьовує, коли Пробіл відпускають.
+    if (event.code === "Space" && (this.held.has("Space") || this.waiting?.code === "Space")) event.preventDefault();
     this.held.delete(event.code);
-    if (event.code !== this.loneShift) return;
-    this.loneShift = null;
-    this.handlers.press(event.code, event);
+    if (this.waiting?.code !== event.code) return;
+    const { claim } = this.waiting;
+    this.stopWaiting();
+    if (claim) this.handlers.press(event.code, event);
+    else this.nudge(event.code);
   };
+
+  private startLift(code: string) {
+    this.stopWaiting();
+    const claim = this.handlers.findClaim(code);
+    if (code === "Space" && !claim) return void this.held.add(code);
+    this.waiting = { code, claim, timer: setTimeout(() => {
+      if (claim === "alone") return;
+      this.waiting = null;
+      this.held.add(code);
+      this.handlers.wake();
+    }, LIFT_WAIT_MS) };
+  }
+
+  /// Короткий дотик Shift теж має бути видно.
+  private nudge(code: string) {
+    this.held.add(code);
+    this.handlers.wake();
+    setTimeout(() => this.held.delete(code), LIFT_WAIT_MS);
+  }
+
+  /// Shift+дотик і Shift+Tab — інші жести: камера спиняється.
+  private releaseShift() {
+    if (this.waiting?.code !== "Space") this.stopWaiting();
+    this.held.delete("ShiftLeft");
+    this.held.delete("ShiftRight");
+  }
+
+  private stopWaiting() {
+    if (this.waiting) clearTimeout(this.waiting.timer);
+    this.waiting = null;
+  }
+
+  private dropKeys() {
+    this.stopWaiting();
+    this.held.clear();
+  }
 }

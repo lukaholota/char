@@ -52,7 +52,8 @@ it("зблизька курсор повз стіни не виносить ка
 it("гравцеві будинок камеру не перехоплює: наближення йде під курсор", () => {
   const { navigator, rig } = openCamera(false);
   navigator.zoom(0.8, ROOF);
-  expect(rig.want.target.x).toBeCloseTo(22 * 0.2);
+  expect(rig.want.target.x).toBeGreaterThan(3);
+  expect(rig.want.target.x).toBeLessThan(7);
 });
 
 it("майстрів клік по даху заводить погляд у дім, а повз нього чи зблизька — ні", () => {

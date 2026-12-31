@@ -38,7 +38,7 @@ vi.mock("@/components/games/world3d/actors/actor-crew", () => ({
 vi.mock("@/components/games/world3d/session/world-picker", () => ({ WorldPicker: buildStub() }));
 vi.mock("@/components/games/world3d/session/world-aim", () => ({ WorldAim: buildStub() }));
 vi.mock("@/components/games/world3d/session/world-hands", () => ({ WorldHands: buildStub() }));
-vi.mock("@/components/games/world3d/session/world-input", () => ({ WorldInput: buildStub() }));
+vi.mock("@/components/games/world3d/session/world-input", () => ({ WorldInput: class { readHeld = () => ({ right: 0, back: 0, turn: 0, rise: 0 }); dispose() {} } }));
 vi.mock("@/components/games/world3d/session/world-loop", () => ({ WorldLoop: class { wake() {} stop() {} } }));
 vi.mock("@/components/games/world3d/session/extensions", () => ({ openExtensions: () => [] }));
 vi.mock("@/components/games/world3d/effects/open-effects", () => ({ openEffects: () => buildStub() }));

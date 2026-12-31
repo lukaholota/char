@@ -44,6 +44,7 @@ export class LegGait {
   private readonly teams: readonly boolean[];
   private duty = 0.64;
   private wasMoving = false;
+  private footfalls = 0;
   private isRunning = false;
   /// Розставлені ноги павука вже майже випростані, тож він дріботить.
   private readonly strideShare: number;
@@ -59,6 +60,13 @@ export class LegGait {
 
   forget() {
     this.before.isKnown = false;
+  }
+
+  /// Скільки лап стало на землю від минулого запиту.
+  takeFootfalls(): number {
+    const { footfalls } = this;
+    this.footfalls = 0;
+    return footfalls;
   }
 
   get isMoving() {
@@ -154,6 +162,7 @@ export class LegGait {
     foot.at.y += foot.lift;
     if (foot.swing < 1) return;
     foot.at.copy(foot.goal);
+    this.footfalls += 1;
     Object.assign(foot, { swing: -1, lift: 0, ground: foot.goal.y });
   }
 

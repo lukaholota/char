@@ -21,6 +21,7 @@ import type { WorldAim } from "./world-aim";
 import { WorldGroup } from "./world-group";
 import { TABLE_BUSY, type ThingReach, type WorldHudStore } from "./world-hud-store";
 import { findSpotMm, type WorldNavigator } from "./world-navigator";
+import type { LiftClaim } from "./world-input";
 import type { Picked, ScreenSpot, WorldPicker } from "./world-picker";
 import type { PlannedMove } from "./world-planner";
 import { isTargeting, WorldRollAim } from "./world-roll-aim";
@@ -39,6 +40,12 @@ const HOVER_GAP_SECONDS = 0.05;
 const APPROACH_MM = 1100;
 const SAME_LEVEL_MM = 300;
 const CURSOR_REACH_MM = 2600;
+/// Стіл приймає 30 команд за 10 секунд: частіші дотики зливаються в останній.
+const ORDER_GAP_MS = 340;
+/// Між двома дотиками поспіль, доки людина веде героя, а не вибирає когось.
+const LEADING_MS = 1000;
+/// Посеред стрибка чи драбини не звернути: так часто питаємо, чи герой уже на ногах.
+const FOOTING_CHECK_MS = 100;
 const SIDE_KEYS: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
 
 /// Перетворює дотики, курсор і клавіші на наміри: кого вибрано, куди йти, що відчинити, куди чаклувати.
@@ -54,7 +61,14 @@ export class WorldHands {
   private hoverIn = 0;
   /// Куди стрілки довели ціль, хоч би й шляху туди не було: так вони переступають перешкоду.
   private cursor: Vec3Mm | null = null;
+  /// Наказ, що чекає відповіді на попередній. Новий завжди заступає старий.
   private nextTap: Picked | null = null;
+  private nextTimer: ReturnType<typeof setTimeout> | undefined;
+  private orderedAt = -Infinity;
+  private pointedAt = -Infinity;
+  /// Наказ відхилено, бо світ устиг змінитися: повторити раз, щойно прийде свіжий світ.
+  private renewal: "none" | "waiting" | "used" = "none";
+  private takeBack: (() => void) | undefined;
 
   constructor(private readonly kit: Kit) {
     this.route = new WorldRoute(kit);
@@ -70,9 +84,17 @@ export class WorldHands {
     if (this.isPlacing()) return void this.held.drop(spot);
     const under = this.listUnder(spot);
     if (isTargeting()) return under[0] && this.act(under[0]);
-    const picked = this.isLeading() ? under.find(({ kind }) => kind === "ground" || (kind === "actor" && this.group.isActive())) : under[0];
+    const picked = this.isLeading() ? under.find(({ kind }) => kind === "ground" || (kind === "actor" && this.group.isActive())) : this.lookPastWalker(under);
+    if (picked?.kind === "ground") this.pointedAt = Date.now();
     if (picked) this.act(picked, spot.isAdditive);
     else if (!this.isLeading()) this.dropPlan();
+  }
+
+  /// Герой, якого ведуть, сам забігає під курсор: дотик крізь нього — це нове місце, а не вибір.
+  private lookPastWalker(under: Picked[]): Picked | undefined {
+    const [first] = under;
+    const isWalker = first?.kind === "actor" && first.key === this.findMover()?.key && (this.kit.crew.findStride(first.key) !== null || Date.now() < this.pointedAt + LEADING_MS);
+    return (isWalker && under.find(({ kind }) => kind === "ground")) || first;
   }
 
   /// Права кнопка чи довгий дотик: усе, що лежить під пальцем одне за одним.
@@ -117,6 +139,14 @@ export class WorldHands {
     return true;
   }
 
+  /// Прицілу й точкам шляху Shift потрібен затиснутим, а показаному шляху й обраній цілі вистачає дотику.
+  findClaim(code: string): LiftClaim {
+    const { aim, hud } = this.kit;
+    if (aim.cast || this.route.hasPins()) return code === "Space" ? "tap" : "alone";
+    const hasTarget = hud.getState().focusKey !== null && useMapTargetingStore.getState().targeting !== null;
+    return this.route.hasPlan() || (code === "Space" && hasTarget) ? "tap" : null;
+  }
+
   press(code: string, event?: KeyboardEvent): boolean {
     const { aim, navigator, stage } = this.kit;
     if (SIDE_KEYS[code]) return this.nudge(SIDE_KEYS[code]);
@@ -137,7 +167,7 @@ export class WorldHands {
     else if (code === "KeyH" && key) navigator.goToActor(key);
     else if (code === "KeyF" && key) navigator.setMode(navigator.mode === "follow" ? "free" : "follow", key);
     else if (code === "KeyT") navigator.setMode(navigator.mode === "top" ? "free" : "top", key);
-    else if (code === "Equal" || code === "Minus") stage.rig.zoom(code === "Equal" ? 0.8 : 1.25);
+    else if (code === "Equal" || code === "Minus") navigator.zoom(code === "Equal" ? 0.8 : 1.25, null);
     else return false;
     return true;
   }
@@ -218,21 +248,63 @@ export class WorldHands {
     const actor = this.kit.crew.find(plan.key);
     if (!actor) return this.dropPlan();
     const { hud } = this.kit;
-    if (hud.getState().isBusy) return;
-    const stride = this.kit.crew.findStride(plan.key);
+    if (hud.getState().isBusy) return this.waitFree(() => this.route.plan === plan && void this.confirmMove());
     /// Шлях не з-під ніг (бій, підтвердження, посеред стрибка) — спершу докрокувати.
-    if (stride && !plan.from) return void setTimeout(() => this.route.plan === plan && void this.confirmMove(), stride.leftMs + 30);
+    if (this.kit.crew.findStride(plan.key) && !plan.from) return this.waitFooting(plan);
     const via = plan.via.length ? { via: plan.via.map((point): [number, number, number] => [...point]) } : {};
     hud.setState({ isGoing: true });
+    this.orderedAt = Date.now();
     const takeBack = this.kit.crew.walkAhead(plan.key, plan.path, plan.mode);
-    const reply = await this.send({ kind: "move", actor: toRef(plan.key), expect: { actorRev: plan.actorRev, geometryKey: this.kit.sync.snapshot.geometryKey }, goal: [...plan.goal], ...(plan.from ? { from: [...plan.from] } : {}), ...via, mode: plan.mode }, () => void this.confirmMove());
+    const reply = await this.send({ kind: "move", actor: toRef(plan.key), expect: { actorRev: plan.actorRev, geometryKey: this.kit.sync.snapshot.geometryKey }, goal: [...plan.goal], ...(plan.from ? { from: [...plan.from] } : {}), ...via, mode: plan.mode }, () => void this.confirmMove(), undefined, () => this.renew(plan));
+    if (this.renewal === "waiting") return void (this.takeBack = takeBack);
+    this.renewal = "none";
     hud.setState({ isGoing: false });
     if (!reply || reply === true) takeBack();
     if (reply) this.walk(plan, reply);
-    const next = this.nextTap;
-    this.nextTap = null;
-    if (next) this.act(next);
+    this.goNext();
   }
+
+  private waitFree(act: () => void) {
+    const stop = this.kit.hud.subscribe(({ isBusy }) => {
+      if (isBusy) return;
+      stop();
+      setTimeout(act, 0);
+    });
+  }
+
+  private waitFooting(plan: PlannedMove) {
+    const { crew } = this.kit;
+    const check = () => {
+      if (this.route.plan !== plan) return;
+      const mover = crew.find(plan.key);
+      if (!mover || !crew.findStride(plan.key)) return void this.confirmMove();
+      if (!this.route.canTurn(mover)) return void setTimeout(check, FOOTING_CHECK_MS);
+      this.route.go(mover, plan.asked);
+      this.route.whenFound((isFound) => isFound && void this.confirmMove());
+    };
+    setTimeout(check, Math.min(FOOTING_CHECK_MS, (crew.findStride(plan.key)?.leftMs ?? 0) + 30));
+  }
+
+  /// false — відмову показати людині: повтор уже був або шлях обирали руками.
+  private renew(plan: PlannedMove): boolean {
+    if (this.renewal !== "none" || plan.via.length || isSceneFighting() || !readQuickMove()) return false;
+    this.renewal = "waiting";
+    this.nextTap ??= { kind: "ground", at: plan.asked, share: 0 };
+    return true;
+  }
+
+  private goNext(takeBack?: () => void) {
+    clearTimeout(this.nextTimer);
+    this.nextTimer = setTimeout(() => {
+      const next = this.nextTap;
+      this.nextTap = null;
+      if (next) this.act(next);
+      /// Повторити нема як — герой вертається туди, де його бачить сервер.
+      this.route.whenFound((isFound) => isFound || takeBack?.());
+    }, Math.max(0, this.orderedAt + ORDER_GAP_MS - Date.now()));
+  }
+
+  private isTooSoon = () => !isSceneFighting() && readQuickMove() && Date.now() < this.orderedAt + ORDER_GAP_MS;
 
   /// Загін лишається вибраним: далі його ведуть до наступної кімнати.
   async confirmGather() {
@@ -243,7 +315,7 @@ export class WorldHands {
     if (reply && group.isAt(goal)) group.dropGoal();
   }
 
-  async send(order: WorldOrder, retry: () => void = () => void this.send(order), ownId?: string): Promise<WorldMoveResult | true | null> {
+  async send(order: WorldOrder, retry: () => void = () => void this.send(order), ownId?: string, renew?: () => boolean): Promise<WorldMoveResult | true | null> {
     const { hud, sync } = this.kit;
     if (hud.getState().isBusy) return null;
     hud.setState({ isBusy: true, problem: null });
@@ -258,8 +330,9 @@ export class WorldHands {
       else if (reply.message) hud.setState({ problem: reply.message });
       return reply.move ?? true;
     }
-    this.dropPlan();
-    hud.setState({ problem: reply.message });
+    const isRenewed = reply.reason === "stale" && renew?.();
+    this.clearRoute();
+    if (!isRenewed) hud.setState({ problem: reply.message });
     return null;
   }
 
@@ -271,6 +344,11 @@ export class WorldHands {
     if (selectedKey && !crew.find(selectedKey)) this.select(null);
     this.held.refresh();
     this.route.refresh();
+    if (this.renewal === "waiting") {
+      this.renewal = "used";
+      hud.setState({ isGoing: false });
+      this.goNext(this.takeBack);
+    }
     if (hadGoal && !this.route.hasGoal()) this.cursor = null;
     this.group.refresh();
     /// «Повторити» має дочекатися людини, доки є що повторювати.
@@ -307,6 +385,7 @@ export class WorldHands {
 
   dispose() {
     this.held.dispose();
+    clearTimeout(this.nextTimer);
     this.route.dispose();
     this.group.dispose();
   }
@@ -339,6 +418,7 @@ export class WorldHands {
     if (isAdditive) this.route.pin();
     const mover = this.findMover();
     const at = (mover && picked.ladder && findLadderEnd(this.kit.stage.walkSpace, findActorBody(mover.view.size), picked.ladder, mover.view.at[1])) || picked.at;
+    if (hud.getState().isGoing && mover) return void (this.nextTap = this.route.isAt(at) && this.renewal === "none" ? null : picked);
     if (this.route.isAt(at)) return isAdditive ? undefined : void this.confirmMove();
     if (!mover) return this.kit.navigator.lookInto(picked.at) ? undefined : hud.setState({ problem: "Оберіть, хто йде" });
     if (hud.getState().selectedKey !== mover.key) {
@@ -347,8 +427,11 @@ export class WorldHands {
     }
     crew.mark({ selectedKey: mover.key });
     this.cursor = null;
-    /// Поки сервер не відповів про попередній хід, нову точку лише запамʼятати.
-    if (hud.getState().isGoing) return void (this.nextTap = picked);
+    this.nextTap = null;
+    if (!isAdditive && !this.route.hasPins() && this.isTooSoon()) {
+      this.nextTap = picked;
+      return this.goNext();
+    }
     this.route.go(mover, at);
     if (isAdditive || this.route.hasPins()) return;
     this.route.whenFound((isFound) => isFound && this.moveQuickly());
@@ -457,13 +540,18 @@ export class WorldHands {
   }
 
   dropPlan() {
+    this.nextTap = null;
+    this.clearRoute();
+  }
+
+  private clearRoute() {
     this.cursor = null;
     this.route.drop();
   }
 
   private walk({ key, mode }: PlannedMove, move: WorldMoveResult | true) {
     const { problem } = this.kit.hud.getState();
-    this.dropPlan();
+    this.clearRoute();
     this.kit.hud.setState({ problem });
     if (move === true) return;
     this.kit.crew.walkOwn(key, move, mode);

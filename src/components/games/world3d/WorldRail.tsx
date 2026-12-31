@@ -15,7 +15,6 @@ import { formatFeet } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { ToolPanel } from "../MapToolbar";
 import { showRoomTab } from "../room-tabs";
-import { centreInFreeArea } from "./actors/label-walls";
 import { useRovingFocus } from "./roving-focus";
 import { SettingsPanel, type GraphicsChoice } from "./SettingsPanel";
 import { canUseHands, HELPLESS } from "./session/can-lead";
@@ -84,7 +83,6 @@ export function WorldRail({ view, session, hud, choice, onChoice, onPerson, isFu
     const key = session.hands.findFocusKey();
     if (!key) return void toast.info("На цій сцені ще немає героїв");
     session.navigator.goToActor(key);
-    centreInFreeArea(session.context);
     session.wake();
   };
   const stepLevel = (direction: 1 | -1) => {

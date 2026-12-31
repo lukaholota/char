@@ -241,6 +241,12 @@ export class HeroMotion {
     if (this.act) Object.assign(this.act, { seconds: this.act.length, fade: 1 });
   }
 
+  /// У воді, на драбині, в стрибку й лежачи стопи по землі не ступають.
+  takeFootfalls(): number {
+    const footfalls = this.gait.takeFootfalls();
+    return this.travel.share || this.prone.share ? 0 : footfalls;
+  }
+
   update(wanted: Bearing, seconds: number) {
     const { rig, motion, pose } = this;
     const bearing = { ...wanted, ...this.footing.stand(wanted, wanted.way === "swim" ? 0 : 1 - this.travel.share, seconds) };
