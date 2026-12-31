@@ -66,6 +66,49 @@ export function growShade(): GrownBody {
   return finish(seeds, [...body, ...arms, ...rags, ...growEyes(find("head"), 0.042, 2.14, 0.222, 0.027)], SHADE_TALL);
 }
 
+const DRYAD_TALL = 2.3;
+/// Лісова діва: стан зі скручених стовбурів, корені замість стоп, гілля на голові й листяна грива.
+export function growDryad(): GrownBody {
+  const seeds: BoneSeed[] = [
+    ["root", null, [0, 0, 0]], ["waist", "root", [0, 0.9, 0]], ["chest", "waist", [0, 1.22, 0]], ["head", "chest", [0, 1.62, 0.02]],
+    ...SIDES.flatMap(([name, side]): BoneSeed[] => [[`arm${name}`, "chest", [side * 0.2, 1.48, 0]], [`fore${name}`, `arm${name}`, [side * 0.36, 1.14, -0.02]], [`hand${name}`, `fore${name}`, [side * 0.42, 0.78, 0.1]]]),
+  ];
+  const find = findIn(seeds);
+  const [bark, moss, leaf, heart]: Dye[] = [[0, 0.25, 0, 0.6], [0, 0.1, 0.7, 0.6], [0, 0, 1, 0.8], [0.45, 0, 0, 0.7]];
+  const trunk = loft(stretch(find, [
+    ["root", [0, 0.3, 0], 0.19, 0.17], ["root", [0.05, 0.62, 0], 0.14, 0.13], ["waist", [0.02, 0.92, 0], 0.18, 0.15], ["waist", [-0.02, 1.1, 0], 0.1, 0.085], ["chest", [0, 1.34, 0.02], 0.155, 0.11], ["chest", [0, 1.48, 0], 0.17, 0.09], ["chest", [0, 1.56, 0], 0.06, 0.055],
+    ["head", [0, 1.64, 0.02], 0.05, 0.055], ["head", [0, 1.71, 0.05], 0.075, 0.085], ["head", [0, 1.83, 0.03], 0.09, 0.1], ["head", [0, 1.94, -0.01], 0.05, 0.06], ["head", [0, 1.98, -0.02], 0.01],
+  ], 3), { dye: heart, sides: 14 });
+  /// Два стовбури обвивають стан, як плющ.
+  const vines = [0, Math.PI].flatMap((from) => loft(stretch(find, Array.from({ length: 9 }, (_, step): Key => {
+    const [turn, up] = [from + step * 0.75, 0.05 + step * 0.17];
+    const away = step < 2 ? 0.22 : 0.13 + 0.03 * Math.sin(step * 1.9);
+    return [step < 5 ? "root" : step < 7 ? "waist" : "chest", [Math.cos(turn) * away, up, Math.sin(turn) * away * 0.85], 0.075 - step * 0.006];
+  }), 3), { dye: bark, sides: 7 }));
+  const roots = [0.3, 1.5, 2.6, 3.9, 5.1].flatMap((turn, at) => {
+    const place = (away: number, up: number, lean = 0): Spot => [Math.cos(turn + lean) * away, up, Math.sin(turn + lean) * away];
+    return loft(stretch(find, [["root", place(0.06, 0.48), 0.08], ["root", place(0.15, 0.2), 0.085], ["root", place(0.27, 0.05, 0.2), 0.055], ["root", place(0.42 + at % 2 * 0.1, -0.02, 0.5), 0.006]], 3), { dye: bark, sides: 7 });
+  });
+  const arms = SIDES.flatMap(([name, side]) => [
+    ...loft(stretch(find, [[`arm${name}`, flip([0.12, 1.5, 0], side), 0.05], [`arm${name}`, flip([0.21, 1.46, 0], side), 0.058], [`fore${name}`, flip([0.36, 1.14, -0.02], side), 0.038], [`fore${name}`, flip([0.39, 0.98, 0.04], side), 0.046], [`hand${name}`, flip([0.42, 0.78, 0.1], side), 0.03], [`hand${name}`, flip([0.43, 0.7, 0.12], side), 0.012]], 3), { dye: bark, sides: 8 }),
+    ...[-1, 0, 1].flatMap((finger) => loft(stretch(find, [[`hand${name}`, flip([0.42, 0.77, 0.1 + finger * 0.02], side), 0.018], [`hand${name}`, flip([0.45, 0.65, 0.14 + finger * 0.05], side), 0.012], [`hand${name}`, flip([0.42 + finger * 0.03, 0.52 + Math.abs(finger) * 0.04, 0.2 + finger * 0.08], side), 0.002]], 2), { dye: bark, sides: 5 })),
+    ...loft(stretch(find, [["head", flip([0.05, 1.9, 0], side), 0.032], ["head", flip([0.17, 2.06, -0.03], side), 0.026], ["head", flip([0.19, 2.2, -0.06], side), 0.018], ["head", flip([0.29, 2.32, -0.04], side), 0.003]], 3), { dye: bark, sides: 6 }),
+    ...loft(stretch(find, [["head", flip([0.17, 2.05, -0.03], side), 0.02], ["head", flip([0.29, 2.09, 0.03], side), 0.013], ["head", flip([0.36, 2.19, 0.05], side), 0.002]], 2), { dye: bark, sides: 5 }),
+  ]);
+  const growLeaf = (bone: string, at: Spot, way: Spot, wide: number) => {
+    const place = (share: number, sag: number): Spot => [0, 1, 2].map((axis) => at[axis] + way[axis] * share - (axis === 1 ? sag : 0)) as unknown as Spot;
+    return loft(stretch(find, [[bone, place(0, 0), 0.008], [bone, place(0.45, 0), wide, 0.01], [bone, place(1, 0.03), 0.002]], 2), { dye: leaf, sides: 6 });
+  };
+  const leaves = [
+    ...Array.from({ length: 26 }, (_, at) => { const [turn, row] = [Math.PI * (0.98 + (at % 9) / 8 * 1.04), Math.floor(at / 9)]; return growLeaf("head", [Math.cos(turn) * 0.08, 1.93 - row * 0.09, Math.sin(turn) * 0.09], [Math.cos(turn) * 0.13, -0.16 - row * 0.05, Math.sin(turn) * 0.14], 0.045); }),
+    ...SIDES.flatMap(([, side]) => [[0.19, 2.19], [0.27, 2.3], [0.34, 2.17], [0.24, 2.08], [0.17, 2.1]].map(([x, y], at) => growLeaf("head", [side * x, y, -0.03], [side * (at % 2 ? 0.1 : -0.05), 0.1 - at * 0.02, at % 2 ? 0.05 : -0.06], 0.032))),
+    ...Array.from({ length: 22 }, (_, at) => { const [turn, row] = [at / 11 * Math.PI * 2 + (at > 10 ? 0.28 : 0), at > 10 ? 1 : 0]; return growLeaf("waist", [Math.cos(turn) * 0.15, 1.0 - row * 0.12, Math.sin(turn) * 0.13], [Math.cos(turn) * 0.1, -0.24, Math.sin(turn) * 0.1], 0.06); }),
+    ...SIDES.flatMap(([name, side]) => [0, 1, 2].map((at) => growLeaf(`arm${name}`, flip([0.18 + at * 0.03, 1.5 - at * 0.04, -0.03 + at * 0.03], side), flip([0.13, 0.03 - at * 0.05, -0.04 + at * 0.04], side), 0.042))),
+  ].flat();
+  const collar = loft(stretch(find, [["chest", [0, 1.36, 0.03], 0.162, 0.118], ["chest", [0, 1.49, 0], 0.178, 0.1], ["chest", [0, 1.52, 0], 0.14, 0.08]], 2), { dye: moss, sides: 12 });
+  return finish(seeds, [...trunk, ...vines, ...roots, ...arms, ...leaves, ...collar, ...growEyes(find("head"), 0.036, 1.81, 0.112, 0.018)], DRYAD_TALL);
+}
+
 const GOLEM_TALL = 2.2;
 /// Велет з окремих тесаних плит каменю й металу на темному остові: у стиках лишаються щілини.
 export function growGolem(): GrownBody {

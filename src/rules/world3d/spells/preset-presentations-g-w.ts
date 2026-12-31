@@ -10,9 +10,9 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   "greater-invisibility": present("body", paint("#f6f0ff", "#b9a8e6", "#6a56b0", "#1c1636"), [
     gather(0.14, 12), { kind: "veil", from: "impact", at: 0, lasts: 3200 }, toss("shard", "targets", "ball", 22, 1.4, 0.055, { at: 200, lasts: 1700, pull: 2.4, tint: "core" }), leave("ring", "targets", 1.4, 900), puff("glow", "targets", 0.7, 900, 300, { strength: 0.3 }),
   ], [say("shield-glass", "targets", 0.5), say("mist-in", "targets", 0.35, { at: 180 })]),
-  "hold-monster": enchant(paint("#fff3d6", "#f2c878", "#b06a2c", "#2a1c10"), [say("weave-hold", "targets", 0.45), say("shield-block", "targets", 0.7, { at: 640 })], [
-    onHit(thread("net", "targets", 4, 0.035, 3400, { motion: "tighten", opensMs: 640, glow: 1.2 })),
-    onHit(thread("rings", "targets", 6, 0.035, 3300, { at: 40, motion: "tighten", radius: 0.31, opensMs: 620, glow: 1.3 })),
+  "hold-monster": enchant(paint("#ffe6b0", "#c08e44", "#8a5524", "#2a1c10"), [say("weave-hold", "targets", 0.45), say("shield-block", "targets", 0.7, { at: 640 })], [
+    onHit(thread("net", "targets", 4, 0.035, 3400, { motion: "tighten", opensMs: 640, glow: 0.6 })),
+    onHit(thread("rings", "targets", 6, 0.035, 3300, { at: 40, motion: "tighten", radius: 0.31, opensMs: 620, glow: 0.7 })),
     onHit(leave("roots", "targets", 1.1, 3400, 260)), onHit(toss("grain", "targets", "ball", 60, 0.5, 0.055, { lasts: 3000, pull: 0 })),
     { ...onHit(lightUp("targets", 2.4, 3.6, 420)), at: 640 }, onHit(burst("targets", "ball", 46, 3.4, { at: 640, lasts: 620, pull: 5, tint: "core" })),
     onHit(puff("glow", "targets", 0.9, 900, 160, { at: 620, strength: 0.4 })),

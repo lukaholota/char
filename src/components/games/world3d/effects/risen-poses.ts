@@ -6,7 +6,7 @@ const ease = (share: number) => MathUtils.smoothstep(share, 0, 1);
 const settle = (share: number) => (share <= 0 ? 0 : 1 - Math.exp(-5 * share) * Math.cos(share * 7));
 const findArms = ({ find }: CreatureRig) => ["L", "R"].map((side, at) => ({ side: at ? -1 : 1, arm: find(`arm${side}`), fore: find(`fore${side}`), hand: find(`hand${side}`) }));
 
-export const RISEN_BENDS: Record<"golem" | "flame" | "shade", (rig: CreatureRig) => Bend> = {
+export const RISEN_BENDS: Record<"golem" | "flame" | "shade" | "dryad", (rig: CreatureRig) => Bend> = {
   /// Плити замикаються на зсутуленому тілі, воно випростується, гупає ногою й стискає кулаки.
   golem: (own) => {
     const [spine, chest, head] = ["spine", "chest", "head"].map(own.find);
@@ -52,6 +52,25 @@ export const RISEN_BENDS: Record<"golem" | "flame" | "shade", (rig: CreatureRig)
         rig.bend(arm, -10 - 22 * looms + sway, 0, side * (-10 + 62 * flares - 26 * looms));
         rig.bend(fore, -24 - 34 * looms + sway, 0, side * (30 * flares - 16 * looms));
         rig.bend(hand, -14 + sway);
+      });
+    };
+  },
+  /// Розгортається з пуп'янка, здіймає гілки-руки й гойдається, мов дерево на вітрі.
+  dryad: (own) => {
+    const [waist, chest, head] = ["waist", "chest", "head"].map(own.find);
+    const arms = findArms(own);
+    return (rig, { age, opens, left }) => {
+      const [wakes, sinks] = [settle((age - opens * 0.45) / 0.9), ease(1 - left / 0.9)];
+      const [curls, wind] = [1 - wakes, Math.sin(age * 1.4)];
+      rig.shifts[0].y = -0.5 * (1 - ease(age / opens)) - 0.25 * sinks;
+      rig.bend(waist, 26 * curls + wind * 2, 0, wind * 3.5);
+      rig.bend(chest, 30 * curls - 3, 14 * Math.sin(age * 0.8) * wakes, wind * 3);
+      rig.bend(head, 30 * curls - 6, 16 * Math.sin(age * 0.9 + 0.7) * wakes, wind * 5);
+      arms.forEach(({ side, arm, fore, hand }) => {
+        const sway = Math.sin(age * 1.6 + side) * 5;
+        rig.bend(arm, -40 * curls - 14 * wakes, 0, side * (52 * wakes + sway));
+        rig.bend(fore, -70 * curls - 26 * wakes + sway, 0, side * 26 * wakes);
+        rig.bend(hand, -20 * curls + 16 * wakes + sway);
       });
     };
   },
