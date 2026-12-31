@@ -281,8 +281,8 @@ export type SignStep = Moment & Condition & {
 export type RiftStep = Moment & Condition & Place & {
   /// slit — вузька рана в повітрі, round — кругла брама, arch — дверний отвір від підлоги.
   kind: "rift"; shape: "slit" | "round" | "arch";
-  /// passage — камʼяний хід до світла з того боку, void — темна порожнеча з туманом, light — ясне світло.
-  inside: "passage" | "void" | "light";
+  /// passage — темний камʼяний хід до світла з того боку, hollow — земляна нора з корінням до теплого світла, void — темна порожнеча з туманом, light — ясне світло.
+  inside: "passage" | "void" | "light" | "hollow";
   width: number; height: number;
   /// Низ розрізу над підлогою і зсув убік від місця, у метрах.
   rise: number; aside?: number;
@@ -306,14 +306,16 @@ export type StructureStep = Moment & Condition & Place & {
   glow: number;
 };
 
-/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг, worm — кільчастий хробак із круглою зубатою пащею встає із землі, кусає вперед і ховається (від 2600 мс).
+/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, claw — висохла кістлява рука, що густішає з туману й хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг, worm — кільчастий хробак із круглою зубатою пащею встає із землі, кусає вперед і ховається (від 2600 мс).
 export type BeastForm = "bear" | "wolf" | "rat" | "spider" | "snake" | "ooze" | "drake" | "imp" | "ogre" | "myconid" | "beholder";
-export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad" | "worm";
+export type LimbForm = "palm" | "fist" | "grasp" | "claw" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad" | "worm";
 /// Жива обʼємна постать, що збирається зі своєї речовини, а в кінці на неї ж розпадається.
 export type BodyStep = Moment & Condition & Place & {
-  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї.
-  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "plates" | "fire" | "smoke" | "spirit" | "veil";
+  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї, wisp — напівпрозорий дух, що світиться зсередини, без твердого обрису.
+  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "plates" | "fire" | "smoke" | "spirit" | "veil" | "wisp";
   tall: number;
+  /// Різні істоти на різних місцях: перша ціль стає першою з них, далі по колу. Заступає form і tall.
+  herd?: readonly { form: BeastForm; tall: number }[];
   /// Низ постаті над підлогою, зсув убік і вперед від місця, у метрах; turn — поворот, радіани.
   rise: number; aside?: number; ahead?: number; turn?: number;
   opensMs: number; glow: number;

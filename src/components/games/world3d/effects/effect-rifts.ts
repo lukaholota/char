@@ -7,7 +7,7 @@ import { COLOR_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 const CAPACITY = 12;
 /// Порядок збігається з номерами у FRAGMENT.
 const SHAPES = ["slit", "round", "arch"] as const;
-const INSIDES = ["passage", "void", "light"] as const;
+const INSIDES = ["passage", "void", "light", "hollow"] as const;
 /// at — середина розрізу. lean — нахил ходу вбік і вгору, щоб із камери було видно його глибину, а не лише стінку.
 export type Rift = {
   at: Vector3; yaw: number; lean: readonly [side: number, up: number]; width: number; height: number; bornAt: number; lasts: number; opens: number; closes: number; seed: number; glow: number;
@@ -47,17 +47,21 @@ float findGap(vec2 q){ vec2 r=vGap.xy; float rag=(texture(uNoise,vec3(q*.8,vLook
   if(vLook.x<.5){ float y=q.y/r.y, bend=(texture(uNoise,vec3(q.y*.55,vLook.w,.2)).r-.45)*.5*r.y*.35; float x=abs(q.x-bend); return abs(y)<1.?(x-r.x*pow(1.-y*y,.8))*.9+rag:length(vec2(x,(abs(y)-1.)*r.y)); }
   if(vLook.x<1.5) return (length(q/r)-1.)*min(r.x,r.y)+rag;
   float spring=r.y-r.x; vec2 p=vec2(abs(q.x),q.y-spring); return (p.y>0.?length(p)-r.x:max(p.x-r.x,-q.y-r.y))+rag*.5; }
-/// Хід, викладений тим самим грубим камінням, що й стіна: нерівні ряди, камені різної ширини, темні щілини.
-vec3 lookThrough(vec2 q,vec2 m,vec3 outside){
-  vec2 s=q/vGap.xy, k=m/vGap.xy; float a=dot(k,k)+1e-5, b=dot(s,k), c=dot(s,s)-1.12, z=(-b+sqrt(max(b*b-a*c,0.)))/a; const float DEEP=9.; vec3 far=mix(vEdge,vCore,.6);
-  if(z>DEEP){ vec2 p=q+m*DEEP; float hill=p.y+.12-(texture(uNoise,vec3(p.x*.5,vLook.w,.7)).r-.4)*.9; return (hill>0.?mix(vCore,vEdge,clamp(hill*.8,0.,1.))*.7:mix(vBody,vEdge,exp(hill*3.))*.5)*vLook.z; }
-  vec2 p=(s+k*z)*vGap.xy; vec3 spot=vec3(p*1.1,z*.75+vLook.w); vec2 big=texture(uNoise,spot*.7).rg, grain=texture(uNoise,spot*1.7).rg, fine=texture(uNoise,spot*5.3).rg;
-  /// Шов каменів — унизу, під ногами.
-  float bent=atan(p.x,p.y)*vGap.x+(big.x-.45)*.55, deep=z/.62+(big.y-.45)*1.1, row=floor(deep), chance=fract(sin(row*31.7+vLook.w)*437.5), across=bent/(.42+.4*chance)+chance*7., own=fract(sin(row*17.3+floor(across)*7.3)*437.5);
-  vec2 cell=vec2(fract(across),fract(deep)), near=min(cell,1.-cell)*vec2(.42+.4*chance,.62); float gap=min(near.x,near.y)-(grain.y-.4)*.1, joint=1.-smoothstep(.0,.05,gap), swell=smoothstep(0.,.2,gap);
-  /// Камінь опуклий: бік до світла ясніший, бік від нього тоне в тіні.
-  float faces=(cell.y-.5)*swell*.7+(texture(uNoise,spot*1.7+vec3(0.,0.,.09)).r-grain.x)*2.2; vec3 stoneTone=mix(vDark,vBody,.6+.4*smoothstep(.25,.7,grain.x*.5+fine.x*.5))*(.75+.4*own)*(.65+.35*swell)*(1.-.7*joint)*max(1.+faces*.5,.5);
-  float ahead=DEEP-z; vec3 light=far*(1.7*exp(-ahead*.3)+.1)*vLook.z+outside*1.5*exp(-z*.42); return stoneTone*light+far*exp(-ahead*1.5)*.5*vLook.z; }
+/// Темний хід крізь товщу: стіни з брил чи з землі й коріння, пласти туману на різній глибині, а світло йде лише з далекого кінця.
+vec3 lookThrough(vec2 q,vec2 m,vec3 outside,bool isHollow){
+  vec2 s=q/vGap.xy, k=m/vGap.xy; float a=dot(k,k)+1e-5, b=dot(s,k), c=dot(s,s)-1.12; const float DEEP=11.; float z=min((-b+sqrt(max(b*b-a*c,0.)))/a,DEEP); vec3 far=mix(vEdge,vCore,isHollow?.85:.6); float t=uNow*uFlow;
+  vec2 p=(s+k*z)*vGap.xy; vec3 spot=vec3(p*1.1,z*.5+vLook.w); vec2 big=texture(uNoise,spot*.7).rg, grain=texture(uNoise,spot*1.7).rg, fine=texture(uNoise,spot*5.3).rg; float turn=atan(p.x,p.y); vec3 wall;
+  if(isHollow){ float vein=abs(sin(turn*3.+big.x*7.+z*.55)), root=smoothstep(.42,.05,vein)*smoothstep(.25,.6,big.y+.2), moss=smoothstep(.45,.75,grain.y+.25*big.x); wall=mix(vDark*.55,mix(vDark,vBody,.5),grain.x*.6+fine.x*.4); wall=mix(wall,vEdge*.55,moss*.6); wall=mix(wall,mix(vDark,vBody,.8)*(.6+.7*fine.x),root); }
+  else {
+    float bent=turn*vGap.x+(big.x-.45)*.5, deep=z/1.05+(big.y-.45)*.8, row=floor(deep), chance=fract(sin(row*31.7+vLook.w)*437.5), wide=.62+.5*chance, across=bent/wide+chance*7., own=fract(sin(row*17.3+floor(across)*7.3)*437.5);
+    vec2 cell=vec2(fract(across),fract(deep)), near=min(cell,1.-cell)*vec2(wide,1.05); float gap=min(near.x,near.y)-(grain.y-.4)*.12, joint=1.-smoothstep(.0,.07,gap), swell=smoothstep(0.,.25,gap);
+    /// Камінь опуклий: бік до світла ясніший, бік від нього тоне в тіні.
+    float faces=(cell.y-.5)*swell*.6+(texture(uNoise,spot*1.7+vec3(0.,0.,.09)).r-grain.x)*1.6; wall=mix(vDark,vBody,.45+.35*smoothstep(.25,.7,grain.x*.5+fine.x*.5))*(.75+.35*own)*(.6+.4*swell)*(1.-.6*joint)*max(1.+faces*.5,.5); }
+  vec3 tone=wall*(far*(1.5*exp(-(DEEP-z)*.42)+.05)*vLook.z+outside*1.1*exp(-z*.7));
+  /// Далекий кінець — не картина, а саме світло, що густішає в тумані.
+  vec2 way=(q+m*DEEP)/vGap.xy; float heart=exp(-dot(way,way)*1.3), drift=texture(uNoise,vec3(way*.35,vLook.w+t*.03)).r; vec3 shine=far*vLook.z*(.45+.9*heart)*(.6+.8*drift); tone=mix(tone,shine,smoothstep(DEEP*.35,DEEP*.96,z));
+  for(int i=2;i>=0;i--){ float at=1.1+float(i)*float(i)*1.1+float(i)*.7; if(at>z) continue; vec2 r=q+m*at; float mist=texture(uNoise,vec3(r*(.5/(1.+.12*at))+vec2(float(i)*.43+t*.02*(float(i)-1.),-t*.035),vLook.w+float(i)*.31+t*.02)).r; mist=smoothstep(.4,.78,mist+.12*(-r.y/vGap.y))*smoothstep(0.,.8,z-at); vec3 lit=far*vLook.z*(.1+.16*float(i))*(.5+heart)+outside*.16*exp(-at*.6)*mix(vBody,vCore,.5); tone=mix(tone,lit,mist*(.42+.12*float(i))); }
+  return tone; }
 /// Порожнеча: шари туману на різній глибині й далекі жарини.
 vec3 lookIntoVoid(vec2 q,vec2 m){ vec3 tone=vDark*.35; for(int i=4;i>=0;i--){ float z=.35+float(i)*float(i)*.42; vec2 p=q+m*z; float t=uNow*uFlow*.12; float mist=texture(uNoise,vec3(p*(.42/(1.+.18*z))+vec2(float(i)*.37,-t*.6),vLook.w+float(i)*.21+t*.3)).r; mist=smoothstep(.42,.8,mist); tone=mix(tone,mix(vDark,mix(vBody,vEdge,mist),.25+.5*mist)*(.35+.1*float(i)),mist*.75); vec3 far=texture(uNoise,vec3(p*1.9,float(i)*.31+vLook.w)).rgr; tone+=vCore*smoothstep(.83,.93,far.x)*(.4+.25*float(i))*vLook.z; } return tone; }
 /// Ясний туман пластами: що глибше, то світліше, а біля країв він густий і темний.
@@ -67,7 +71,7 @@ void main(){
   if(gap<0.){
     /// Повітря має товщину: зріз видно по той бік краю.
     const float THICK=.16; float inner=findGap(vAt+m*THICK); if(inner>0.){ float f=clamp(-gap/(inner-gap),0.,1.); float scar=texture(uNoise,vec3((vAt+m*THICK*f)*2.2,f*.4+vLook.w)).g; vec3 cut=mix(vBody,vEdge,scar)*(air*.55+far*vLook.z*(.25+.9*f))*(.55+.8*scar); gl_FragColor=vec4(liftShade(liftGlow(cut)),1.); return; }
-    vec3 tone=vLook.y<.5?lookThrough(vAt,m,air):vLook.y<1.5?lookIntoVoid(vAt,m):lookIntoLight(vAt,m); gl_FragColor=vec4(liftShade(liftGlow(tone)),1.); return; }
+    vec3 tone=vLook.y<.5||vLook.y>2.5?lookThrough(vAt,m,air,vLook.y>2.5):vLook.y<1.5?lookIntoVoid(vAt,m):lookIntoLight(vAt,m); gl_FragColor=vec4(liftShade(liftGlow(tone)),1.); return; }
   /// Довкола повітря стягнуте до розрізу й підсвічене зсередини клаптями.
   vec2 way=normalize(vec2(findGap(vAt+vec2(.02,0.))-gap,findGap(vAt+vec2(0.,.02))-gap)+1e-5); float turn=atan(vAt.y,vAt.x); vec2 rag=texture(uNoise,vec3(cos(turn)*.8,sin(turn)*.8,gap*.7-uNow*uFlow*.12+vLook.w)).rg; float reach=.05+.42*smoothstep(.35,.75,rag.x); float flap=(1.-smoothstep(reach*.35,reach,gap))*step(gap,.4);
   float pull=exp(-gap*6.)*smoothstep(.5,.3,gap); float leak=exp(-gap*mix(16.,7.,rag.y))*vLook.z; vec3 torn=mix(vDark,vBody,.35+rag.y)*(air*.6+far*leak*.9); float cover=flap*.75;
