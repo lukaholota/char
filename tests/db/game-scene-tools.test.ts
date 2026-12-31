@@ -383,6 +383,32 @@ describe("малюнки на мапі", () => {
     expect((await readHidden(gm.id))[2]).toEqual([playerSaved.value.ids[0], false, 1.5]);
   });
 
+  it("ефект лишає й змінює лише майстер; прихований і цілком під туманом гравцеві не надсилається", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const sceneId = await createScene(sessionId, gm.id);
+    const fire: DrawingStroke = { ...line, effect: { kind: "fire", power: 4, speed: 2, heading: 45 } };
+    const arc: DrawingStroke = { ...line, points: [{ x: 0.8, y: 0.8 }, { x: 0.9, y: 0.9 }], effect: { kind: "lightning", power: 1, speed: 5, heading: null } };
+    const saved = await saveSceneDrawings(sessionId, gm.id, sceneId, [fire, arc, { ...fire, isHidden: true }]);
+    const tried = await saveSceneDrawings(sessionId, player.id, sceneId, [fire]);
+    if (!saved.ok || !tried.ok) throw new Error("not saved");
+    const readEffects = async (userId: number) => (await seeRoom(sessionId, userId)).drawings.map(({ id, effect }) => [id, effect ?? null]);
+    const [fireId, arcId, hiddenId] = saved.value.ids;
+    const playerId = tried.value.ids[0];
+
+    expect(await readEffects(gm.id)).toEqual([[fireId, fire.effect], [arcId, arc.effect], [hiddenId, fire.effect], [playerId, null]]);
+    expect(await readEffects(player.id)).toEqual([[fireId, fire.effect], [arcId, arc.effect], [playerId, null]]);
+
+    await changeSceneDrawings(sessionId, player.id, sceneId, [{ id: playerId, stroke: arc }]);
+    const calm = { ...fire.effect!, power: 1, heading: null };
+    await changeSceneDrawings(sessionId, gm.id, sceneId, [{ id: fireId, stroke: { ...fire, effect: calm } }]);
+    expect(await readEffects(gm.id)).toEqual([[fireId, calm], [arcId, arc.effect], [hiddenId, fire.effect], [playerId, null]]);
+
+    await changeSceneFog(sessionId, gm.id, sceneId, { kind: "cover" });
+    await changeSceneFog(sessionId, gm.id, sceneId, rectangle(true));
+    expect((await readEffects(player.id)).map(([id]) => id)).toEqual([fireId, playerId]);
+    expect(await readEffects(gm.id)).toHaveLength(4);
+  });
+
   it("малюнок у чорному полі поза мапою бачить лише майстер", async () => {
     const { gm, player, sessionId } = await createTable();
     const sceneId = await createScene(sessionId, gm.id);
