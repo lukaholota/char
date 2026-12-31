@@ -1,5 +1,5 @@
-import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, cast, circle, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, speak, limb } from "../presentation-parts";
+import type { EffectPresentation, EffectStep } from "../effect-steps";
+import { burst, cast, circle, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, limb } from "../presentation-parts";
 
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
 const CRUSADE = paint("#fffdf0", "#ffe9a8", "#d9a94a", "#5a4620");
@@ -41,20 +41,21 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("necrotic-hit", "center", 0.8), say("weave-cut", "source", 0.5)]),
   "aura-of-vitality": present("aura", VITALITY, [
     ...[150, 850, 1550].flatMap((at): EffectStep[] => [
-      overgrow("veins", "body", 0.5, 900, { at, place: "source", glow: 0.9, opensMs: 300 }),
+      lightUp("source", 1.4, 2.5, 380, { at }),
+      burst("source", "ball", 14, 0.9, { at, lasts: 450, pull: 0, size: 0.05, tint: "core" }),
       thread("hand", "targets", 1, 0.035, 750, { at: at + 150, sag: 0.16, opensMs: 450, pulse: 1, glow: 1.3 }),
-      onHit(overgrow("veins", "body", 0.6, 900, { at: at + 600, glow: 0.9, opensMs: 300 })),
+      onHit(lightUp("targets", 1.4, 2.5, 500, { at: at + 600 })),
     ]),
-    toss("leaf", "source", "swirl", 26, 0.7, 0.09, { lasts: 2600, pull: -0.5, tint: "body" }),
+    toss("leaf", "source", "swirl", 13, 0.7, 0.09, { lasts: 2600, pull: -0.5, tint: "body" }),
     leave("light", "center", null, 2600, 700),
   ], [say("heal-breath", "source", 0.6), say("heal-breath", "targets", 0.45, { at: 700 })]),
   "crusaders-mantle": present("aura", CRUSADE, [
     gather(0.16, 14),
     leave("light", "center", null, 3200, 1200),
-    lightUp("source", 1.6, 6, 1800, { at: 200 }),
     ...(["source", "targets"] as const).flatMap((place, index): EffectStep[] => [
-      overgrow("whole", "weapon", 1, 3000, { at: 250 + index * 550, place, glow: 1, opensMs: 500, matter: "metal" }),
-      overgrow("veins", "body", 0.35, 2800, { at: 450 + index * 550, place, course: "up", glow: 0.9, opensMs: 900 }),
+      drape("cloth", "upright", place, 1.3, 1.5, 3000, { at: 200 + index * 450, motion: "rise", bend: 2.7, turn: Math.PI, opacity: 0.65, trim: "core" }),
+      overgrow("whole", "weapon", 1, 3000, { at: 250 + index * 450, place, glow: 1, opensMs: 500, matter: "metal" }),
+      lightUp(place, 1.5, 3, 3000, { at: 250 + index * 450 }),
     ]),
     burst("center", "rise", 60, 1.1, { opensMs: 700, lasts: 1900, pull: -0.3, tint: "core" }),
   ], [say("radiant-hit", "source", 0.55), say("veil-fall", "center", 0.6, { at: 250 })]),
@@ -74,13 +75,13 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("light", "center", 2.7, 4200, 900),
   ], [say("weave-hold", "center", 0.6), say("shield-glass", "center", 0.5, { at: 700 })], 240),
   "pass-without-trace": present("aura", TRACKS, [
-    overgrow("whole", "body", 0.35, 2800, { place: "source", at: 200, glow: 0, opensMs: 900, matter: "skin" }),
+    overgrow("whole", "body", 0.35, 2800, { place: "source", glow: 0, opensMs: 900, matter: "skin" }),
     onHit(overgrow("whole", "body", 0.35, 2600, { at: 600, glow: 0, opensMs: 900, matter: "skin" })),
-    puff("murk", "source", 1.3, 2600, 900, { strength: 0.35, swirl: 0.6 }),
-    onHit(puff("murk", "targets", 1.1, 2400, 900, { strength: 0.3, swirl: -0.6 })),
+    ...([[-0.08, -0.6, 3400], [0.1, -1.2, 2700], [-0.08, -1.8, 2000]] as const).flatMap(([side, ahead, lasts]): EffectStep[] => [
+      figure("footprints", "source", 0.24, lasts, { at: 200, stands: "ground", shift: [side, ahead], tint: "core" }),
+      onHit(figure("footprints", "targets", 0.24, lasts, { at: 500, stands: "ground", shift: [side, -ahead], tint: "core" })),
+    ]),
     wind("front", "source", 2, 3.2, 0.4, 2600, { at: 700, to: 1, tint: "body", opensMs: 900 }),
-    toss("grain", "center", "swirl", 90, 0.4, 0.08, { at: 700, lasts: 2600, pull: 0.5, tint: "body" }),
-    leave("blown", "center", 2.6, 3200, 900),
   ], [say("step-gravel", "source", 0.55), say("mist-in", "center", 0.5, { at: 600 })]),
   "speak-with-plants": present("voice", LEAVES, [
     toss("leaf", "source", "inward", 34, 2.2, 0.15, { lasts: 1800, pull: 0, tint: "body" }),

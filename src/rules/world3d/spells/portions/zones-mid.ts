@@ -1,5 +1,5 @@
-import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm, double, pour, wind, grow, overgrow, rift, fume, shine, limb } from "../presentation-parts";
+import type { EffectPresentation, EffectStep } from "../effect-steps";
+import { buildZone, burst, circle, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm, double, pour, wind, grow, drape, overgrow, rift, fume, shine, limb } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#8a5a24", "#241a10");
@@ -18,22 +18,18 @@ const BEDROCK = paint("#d9cbb4", "#6e5238", "#4a3421", "#21180f");
 const GLOBE = paint("#e2f6f6", "#66b4c8", "#236078", "#0a2432");
 const WILDS = paint("#e6f0b0", "#6f9a3a", "#6e4a28", "#1c1a0c");
 
-type Shift = readonly [number, number];
-const drawFigures = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>, gapMs = 0): EffectStep[] =>
-  shifts.map((shift, index) => figure(form, "center", size, lasts, { ...more, at: (more.at ?? 0) + index * gapMs, shift }));
 /// Скоби шва: коли, на якій висоті й якої ширини.
 const GATE_ASIDE = 1.2;
 const ROOTS = [[200, 1.1, 0.9, 1.7], [350, 2.3, -1.4, 2], [500, 1.8, 2.6, 1.3], [800, 2.4, 1.9, 1.8], [1100, 1.3, -2.5, 1.5], [1400, 2.1, -0.2, 1.1], [1900, 1.5, -1.7, 2]] as const;
 const CHAINS = [[700, 1], [1300, -1]] as const;
 const LINKS = 8;
-const FUNGI = [[0, 7, 0.75, 2.4], [500, 9, 0.45, 2], [900, 6, 1, 1.6], [1300, 12, 0.25, 2.5]] as const;
+const MUSHROOMS = [[0.9, 0.8, 0.5, 0.55, 0], [3.4, 1, 0.8, 0.8, 800], [5.1, 0.65, 0.35, 0.4, 1300]] as const;
 const MUD_RIM = [
   [0.2, 2.35, 0.42, "out"], [0.9, 2.2, 0.22, "up"], [1.35, 2.5, 0.3, "along"], [2.4, 2.3, 0.55, "along"], [3.1, 2.45, 0.2, "up"],
   [3.6, 2.25, 0.36, "out"], [4.5, 2.4, 0.48, "along"], [5, 2.3, 0.18, "out"], [5.8, 2.5, 0.32, "up"],
 ] as const;
 /// Заряди світляних списів: коли, скільки, як далеко від середини й завдовжки.
 const SPEARFALL = [[0, 3, 1.1, 2], [450, 3, 2.4, 1.8], [900, 1, 0, 2], [1500, 4, 2.1, 1.9], [2200, 2, 1.6, 2], [2900, 3, 2.5, 1.8]] as const;
-const PULSES = [500, 950, 1900, 2250, 3200, 3600] as const;
 const FALL_MS = 420;
 /// Момент, кількість, радіус і довжина крапель кожного заряду дощу.
 const DROP_MS = 900;
@@ -84,12 +80,14 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     react("shake", 0.5, 1600, { at: 900 }),
   ]),
   "corrupting-spores": buildZone(SPORES, "mist-out", [
-    ...FUNGI.map(([at, amount, size, radius]) => grow("flower", "center", amount, size, radius, 5200 - at, { at, sown: "patch", opensMs: 700, glow: 0 })),
-    onHit(grow("flower", "targets", 9, 0.35, 0.5, 3400, { at: 1200, sown: "patch", opensMs: 900, glow: 0 })),
-    ...[1400, 2000, 2600].map((at) => toss("grain", "center", "inward", 45, 1.2, 0.1, { at, lasts: 1500, pull: 0, tint: "core" })),
-    puff("murk", "center", 2.8, 3600, 800, { at: 900, strength: 0.4, swirl: 0.5 }),
-    puff("mist", "center", 3.2, 3000, 1000, { at: 2000, strength: 0.3, swirl: -0.6 }),
-    burst("center", "swirl", 90, 0.8, { at: 1300, lasts: 3200, pull: 0, size: 0.04, tint: "core" }),
+    ...MUSHROOMS.flatMap(([turn, radius, height, cap, at]): EffectStep[] => [
+      drape("rock", "upright", "center", cap * 0.9, height, 5400 - at, { at, motion: "rise", bend: 6.28, radius, turn, opacity: 1, tint: "core", trim: "body" }),
+      drape("rock", "dome", "center", cap, cap * 0.55, 5400 - at, { at, motion: "rise", radius, turn, rise: height * 0.9, opacity: 1, trim: "core" }),
+      ...[900, 2200].map((later) => drape("murk", "dome", "center", cap * 1.2, cap * 0.7, 1500, { at: at + later, motion: "rise", radius, turn, rise: height + cap * 0.6, opacity: 0.8, tint: "edge", trim: "core" })),
+    ]),
+    ...([[0.7, 1.35, 0.26], [-0.9, 0.95, 0.22], [0.2, 0.45, 0.18]] as const).map(([turn, rise, cap], index) => onHit(drape("rock", "dome", "targets", cap, cap * 0.6, 3400, { at: 1200 + index * 300, motion: "rise", radius: 0.2, turn, rise, opacity: 1, trim: "core" }))),
+    fume("center", 1.8, 1.5, 4200, { at: 900 }),
+    burst("center", "rise", 90, 1.1, { at: 1300, lasts: 3200, pull: -0.3, size: 0.04, tint: "core" }),
     onHit(overgrow("islands", "body", 0.5, 3000, { at: 1500, glow: 0.3 })),
     react("shake", 0.35, 900, { at: 1900 }),
   ]),
