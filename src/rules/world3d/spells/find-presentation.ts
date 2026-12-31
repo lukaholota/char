@@ -45,7 +45,7 @@ const SELF_MARKED: readonly EffectRecipe[] = ["ward", "step", "aura", "summon"];
 /// Чари, що й так живуть на тілі, лишають свій вигляд, крім польоту до цілі й відповіді на влучання. null — без цілі показувати нічого.
 function keepOwnCast(shown: EffectPresentation, look: SchoolLook): EffectPresentation | null {
   if (!BODY_RECIPES.includes(shown.recipe)) return null;
-  const isKept = (item: object) => !("when" in item);
+  const isKept = (item: object) => !("when" in item) || item.when === undefined;
   const steps = shown.steps.filter((step) => step.kind !== "beam" && step.kind !== "flight" && isKept(step));
   return { ...shown, steps: SELF_MARKED.includes(shown.recipe) ? steps : [markCaster(look), ...steps], sounds: shown.sounds.filter(isKept) };
 }
