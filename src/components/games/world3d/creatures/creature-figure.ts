@@ -37,8 +37,7 @@ export class CreatureFigure implements ActorFigure {
   constructor(private readonly herd: Herd, private readonly look: CreatureLook, findGround: FindGround, private readonly seed: number, quality: "high" | "light", private readonly onLeave: () => void) {
     const { facts } = herd.mold;
     this.rig = new CreatureRig(facts);
-    const Motion = facts.family === "serpent" ? SerpentMotion : facts.family === "ooze" ? (facts.arms ? LemureMotion : OozeMotion) : CreatureMotion;
-    this.motion = facts.family === "floater" ? new FloaterMotion(this.rig, look.scale, seed) : new Motion(this.rig, look.scale, findGround, seed);
+    this.motion = createMotion(this.rig, look.scale, findGround, seed);
     this.height = facts.height * look.scale;
     this.steps = SWITCH[quality];
     this.member = herd.join(() => this.isShown && this.root.visible);
@@ -128,4 +127,11 @@ export class CreatureFigure implements ActorFigure {
     const { detail } = this.member;
     return detail === near || detail === far ? detail : near;
   }
+}
+
+export function createMotion(rig: CreatureRig, scale: number, findGround: FindGround, seed: number): BodyMotion {
+  const { family, arms } = rig.facts;
+  if (family === "floater") return new FloaterMotion(rig, scale, seed);
+  const Motion = family === "serpent" ? SerpentMotion : family === "ooze" ? (arms ? LemureMotion : OozeMotion) : CreatureMotion;
+  return new Motion(rig, scale, findGround, seed);
 }

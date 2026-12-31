@@ -12,10 +12,13 @@ import { blowStream, burnTongues } from "./stage-flames";
 import { pourLiquid, throwDrops } from "./stage-liquids";
 import { growPlants } from "./stage-plants";
 import { inscribeSigns } from "./stage-signs";
+import { tearRift } from "./stage-rifts";
 import { changeSkin } from "./stage-skins";
 import { listSpots } from "./stage-spots";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
 import { drawSlash } from "./stage-strikes";
+import { raiseStructure } from "./stage-structures";
+import { raiseBody } from "./stage-summons";
 import { spinThreads } from "./stage-threads";
 
 type StepOf<Kind extends EffectStepKind> = Extract<EffectStep, { kind: Kind }>;
@@ -26,6 +29,7 @@ const BUILDERS: Builders = {
   beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands, figure: drawFigure,
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
   thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
+  rift: tearRift, structure: raiseStructure, body: raiseBody,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {

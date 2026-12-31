@@ -1,6 +1,7 @@
 import type { GlyphMotion, GlyphName } from "./glyphs";
 import type { PlantForm } from "./plant-forms";
 import type { SignForm } from "./sign-forms";
+import type { StructureForm } from "./structure-plans";
 
 /// Складники показу: з них збирається кожне заклинання, тож нове описують даними, а не кодом.
 /// Час у мс. start — замах, flight — зліт снаряда, impact — дотик; за кілька цілей дотик у кожної свій.
@@ -120,6 +121,8 @@ export type ThreadStep = Moment & Condition & Place & {
   count: number; width: number;
   /// Провисання посередині, частка довжини: 0 — натягнута.
   sag: number;
+  /// Для rise і coil у порожньому місці: на якій висоті над землею верхній кінець. Тонкий coil з трьох ниток — звита мотузка.
+  tall?: number;
   /// До якої частини тіла кріпиться; типово body.
   on?: BodyPart;
   /// Розкид кілків на землі, радіус звою чи вузла, у метрах.
@@ -186,7 +189,45 @@ export type SignStep = Moment & Condition & {
   glow: number;
 };
 
-export type EffectStep = ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+/// Розріз у повітрі, за яким видно глибину; стоїть лицем до камери.
+export type RiftStep = Moment & Condition & Place & {
+  /// slit — вузька рана в повітрі, round — кругла брама, arch — дверний отвір від підлоги.
+  kind: "rift"; shape: "slit" | "round" | "arch";
+  /// passage — камʼяний хід до світла з того боку, void — темна порожнеча з туманом, light — ясне світло.
+  inside: "passage" | "void" | "light";
+  width: number; height: number;
+  /// Низ розрізу над підлогою і зсув убік від місця, у метрах.
+  rise: number; aside?: number;
+  /// Наскільки повернутий від камери, радіани; типово 0.3.
+  turn?: number;
+  opensMs: number;
+  glow: number;
+};
+
+/// Споруда з важких брил, що виходять із землі одна за одною, а в кінці розсипаються.
+export type StructureStep = Moment & Condition & Place & {
+  kind: "structure"; form: StructureForm; matter: "stone" | "ice";
+  /// Довжина стіни, ширина башти, сторона фортеці, діаметр купола чи отвір дверей, у метрах; tall — висота.
+  meters: number; tall: number;
+  opensMs: number;
+  /// Світло в тріщинах, поки брила рухається.
+  glow: number;
+};
+
+/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується.
+export type BeastForm = "bear" | "wolf" | "rat" | "spider" | "snake" | "ooze" | "drake" | "imp" | "ogre" | "myconid" | "beholder";
+export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye";
+/// Жива обʼємна постать, що збирається зі своєї речовини, а в кінці на неї ж розпадається.
+export type BodyStep = Moment & Condition & Place & {
+  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія.
+  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "smoke" | "spirit";
+  tall: number;
+  /// Низ постаті над підлогою, зсув убік і вперед від місця, у метрах; turn — поворот, радіани.
+  rise: number; aside?: number; ahead?: number; turn?: number;
+  opensMs: number; glow: number;
+};
+
+export type EffectStep = BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };

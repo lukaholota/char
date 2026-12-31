@@ -1,4 +1,4 @@
-import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlightStep, GatherStep, GrowthStep, SparksStep, SkinStep, TonguesStep, WashStep, SurfaceStep, ThreadStep, DoubleStep, LiquidStep, SignStep } from "./effect-steps";
+import type { BeastForm, BodyStep, Chip, CirclesStep, CloudLook, CloudStep, DoubleStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlightStep, GatherStep, GrowthStep, LimbForm, LiquidStep, RiftStep, SignStep, SkinStep, SparksStep, StructureStep, SurfaceStep, ThreadStep, TonguesStep, WashStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
@@ -180,6 +180,17 @@ export const double = (look: DoubleStep["look"], place: DoubleStep["place"], mot
 
 /// size: корона 0.15..0.7, струмінь 0.02..0.12, патьок 0.008..0.03, бульбашка 0.3..2, калюжа 0.3..3; amount до 12, clear, foam і glow 0..1.
 export const pour = (form: LiquidStep["form"], place: LiquidStep["place"], amount: number, size: number, lasts: number, more: Partial<LiquidStep> = {}): LiquidStep => ({ kind: "liquid", from: "impact", at: 0, lasts, place, form, amount, size, radius: 0, opensMs: 300, clear: 0.5, foam: 0, glow: 0, ...more });
+
+/// width 0.3..3, height 0.6..3.5, rise 0..3, opensMs 300..1200, glow 0.5..1.6; разом до 12.
+export const rift = (shape: RiftStep["shape"], inside: RiftStep["inside"], place: RiftStep["place"], width: number, height: number, lasts: number, more: Partial<RiftStep> = {}): RiftStep => ({ kind: "rift", from: "impact", at: 0, lasts, place, shape, inside, width, height, rise: shape === "arch" ? 0 : 0.15, opensMs: 700, glow: 1, ...more });
+
+/// wall: meters 1.5..8, tall 0.8..3; tower: 0.6..1.5 на 1.5..4; fort: 3..6 на 1.2..3; dome: 2..6 на 1..3; door: 0.8..1.8 на 1.6..2.6. opensMs 600..2200, lasts від opensMs + 2000.
+export const build = (form: StructureStep["form"], place: StructureStep["place"], meters: number, tall: number, lasts: number, more: Partial<StructureStep> = {}): StructureStep => ({ kind: "structure", from: "impact", at: 0, lasts, place, form, matter: "stone", meters, tall, opensMs: 1200, glow: 0.4, ...more });
+
+/// Істота на місці: tall 0.4..3, opensMs 700..1800, lasts від opensMs + 1800, rise 0..1.5, glow 0..1; разом до 6.
+export const summon = (form: BeastForm, matter: BodyStep["matter"], place: BodyStep["place"], tall: number, lasts: number, more: Partial<BodyStep> = {}): BodyStep => ({ kind: "body", from: "impact", at: 0, lasts, place, form, matter, tall, rise: 0, opensMs: 1100, glow: 0.3, ...more });
+/// Частина тіла: рука 0.3..3, крила 1..5 на розмах, паща й око 0.4..2; opensMs 400..1400, lasts від opensMs + 1300.
+export const limb = (form: LimbForm, matter: BodyStep["matter"], place: BodyStep["place"], tall: number, lasts: number, more: Partial<BodyStep> = {}): BodyStep => ({ kind: "body", from: "impact", at: 0, lasts, place, form, matter, tall, rise: 0, opensMs: 800, glow: 0.3, ...more });
 
 /// meters 0.3..5, drawMs 300..2500, count до 6, glow 0..1.
 export const inscribe = (form: SignStep["form"], matter: SignStep["matter"], place: SignStep["place"], meters: number, lasts: number, more: Partial<SignStep> = {}): SignStep => ({ kind: "sign", from: "impact", at: 0, lasts, place, form, matter, meters, drawMs: 900, glow: 0.3, ...more });

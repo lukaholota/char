@@ -5,6 +5,9 @@ import type { SpellVolume } from "@/rules/world3d/volumes";
 import type { WorldBase } from "../session/world-extension";
 import type { CrewActor } from "../actors/actor-crew";
 import { ReachMap, toMeters } from "../spell-field";
+import { buildBodySamples } from "./body-figure";
+import { BodyShapes } from "./body-shapes";
+import { EffectBlocks } from "./effect-blocks";
 import { EffectClock } from "./effect-clock";
 import { EffectClouds } from "./effect-clouds";
 import { EffectCrystals } from "./effect-crystals";
@@ -17,6 +20,7 @@ import { EffectLiquids } from "./effect-liquids";
 import { EffectPlants } from "./effect-plants";
 import { EffectPools } from "./effect-pools";
 import { EffectRibbons } from "./effect-ribbons";
+import { EffectRifts } from "./effect-rifts";
 import { EffectSigns } from "./effect-signs";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
@@ -65,6 +69,11 @@ export class EffectStage {
   readonly liquids: EffectLiquids;
   readonly pools: EffectPools;
   readonly signs: EffectSigns;
+  readonly blocks: EffectBlocks;
+  readonly rifts: EffectRifts;
+  readonly bodies: BodyShapes;
+  readonly bodyUniforms: Record<string, IUniform>;
+  private readonly bodySamples: ReturnType<typeof buildBodySamples>;
   readonly noise = paintEffectNoise();
   private readonly reaches: { map: ReachMap; until: number }[] = [];
   private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(48, 24), at: null as Vector3 | null, meters: 0 }));
@@ -107,11 +116,16 @@ export class EffectStage {
     this.liquids = new EffectLiquids(this.clock, shared, this.depth, this.noise);
     this.pools = new EffectPools(tools);
     this.signs = new EffectSigns(tools);
+    this.blocks = new EffectBlocks(this.clock, shared, this.noise, base.isCalm);
+    this.rifts = new EffectRifts(this.clock, shared, this.depth, this.noise, base.isCalm);
     this.doubleUniforms = { uNoise: { value: this.noise }, uNow: this.clock.now, uFlow: { value: base.isCalm ? 0 : 1 }, uDaylight: shared.uDaylight };
     this.doubleSample = buildDoubleSample(this.doubleUniforms);
+    this.bodies = new BodyShapes(base.quality);
+    this.bodyUniforms = { ...shared, ...this.doubleUniforms };
+    this.bodySamples = buildBodySamples(this.bodyUniforms);
     this.depth.mesh.visible = false;
     this.cold = [...this.listPools().flatMap((pool) => pool.meshes.map((mesh) => [mesh])), [...this.pools.meshes], [...this.signs.meshes], [...this.washes.meshes], [...this.clouds.meshes]];
-    scene.add(...this.listMeshes(), this.veilSample.root, this.doubleSample.root);
+    scene.add(...this.listMeshes(), this.veilSample.root, this.doubleSample.root, this.bodySamples.root);
   }
 
   /// Та сама міра, що й у правил: промені від початку зони до першої суцільної перешкоди.
@@ -205,6 +219,8 @@ export class EffectStage {
     this.clear();
     this.veilSample.dispose();
     this.doubleSample.dispose();
+    this.bodySamples.dispose();
+    this.bodies.dispose();
     this.flashReaches.forEach(({ map }) => map.dispose());
     this.listMeshes().forEach((mesh) => mesh.removeFromParent());
     [this.depth, this.noise, ...this.listOwned(), ...this.reaches.map(({ map }) => map)].forEach((layer) => layer.dispose());
@@ -310,7 +326,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.threads, this.liquids];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.threads, this.liquids, this.blocks, this.rifts];
   }
 
   private listMeshes() {
