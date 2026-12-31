@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, rift, say, thread, toss } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
@@ -7,11 +7,11 @@ const LIPS = paint("#ffe7ea", "#ff5c7f", "#b02a55", "#2a0d18");
 const PEBBLE = paint("#fff3d6", "#ffa13a", "#a8642a", "#6a5a46");
 const TEMPERED = paint("#ffffff", "#aee0ff", "#4f9bff", "#1c2a44");
 const PAINTED = paint("#ffd94a", "#ff6fae", "#2fc2a8", "#23233a");
-const SOIL = paint("#f0d9a8", "#a5743c", "#6e4a22", "#3a2812");
+const SOIL = paint("#eef0ee", "#bcbdb8", "#6b6258", "#26211c");
 const SLATE = paint("#eceae4", "#a3a099", "#6d6a63", "#34322e");
 const MIRAGE = paint("#f6eaff", "#b48cff", "#43c8d8", "#22183a");
 const FURROW = paint("#ffe9b0", "#d08a2e", "#8a5a1e", "#3c2606");
-const ROPE = paint("#fff0cf", "#d9a860", "#7fb6ff", "#4a3418");
+const ROPE = paint("#fff4dc", "#ffe0b4", "#7d7f92", "#1c1712");
 const BARK = paint("#e6ffb8", "#7fb83a", "#8a5a2c", "#3a2a14");
 const SKETCH = paint("#ffffff", "#f08a3c", "#3c7ff0", "#1d2333");
 const SKY = paint("#ffffff", "#cfe6ff", "#86b6ee", "#41597c");
@@ -104,11 +104,12 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   ], [say("step-gravel", "center", 0.8), say("step-gravel", "center", 0.6, { at: 500 })]),
   "rope-trick": present("touch", ROPE, [
     gather(0.12, 10),
-    circle("crown", "center", 0.7, 2, 1, 3800),
-    { ...circle("crown", "center", 0.5, 2, 1, 3500), at: 300 },
-    raise("ladder", 1, 3800, "rise", { at: 350 }),
-    burst("center", "rise", 24, 2.6, { at: 500, lasts: 1600, pull: -0.8, size: 0.018, tint: "edge" }),
-  ], [say("weave-cut", "center", 0.5), say("step-wood", "center", 0.5, { at: 600 })]),
+    thread("coil", "center", 3, 0.036, 4200, { radius: 0.036, tall: 2.25, opensMs: 700, glow: 0.6 }),
+    rift("slit", "void", "center", 0.5, 1.5, 3700, { at: 550, rise: 1.75, opensMs: 600 }),
+    toss("grain", "center", "swirl", 26, 0.7, 0.04, { at: 100, lasts: 1300, pull: -1.4, tint: "body" }),
+    burst("center", "inward", 34, 1.4, { at: 600, lasts: 900, pull: 0, size: 0.018, tint: "core" }),
+    leave("dust", "center", 0.9, 3800, 400),
+  ], [say("weave-cut", "center", 0.5, { at: 550 }), say("step-wood", "center", 0.5)]),
   "shillelagh": present("touch", BARK, [
     gather(0.12, 10),
     raise("needle", 0.9, 3600),

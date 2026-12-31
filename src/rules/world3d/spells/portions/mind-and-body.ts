@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep } from "../effect-steps";
-import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, plate, prop, react } from "../presentation-parts";
+import { burst, circle, double, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, plate, prop, react } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -39,11 +39,9 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     ...[0.72, 0.52, 0.32].map((radius, index) => ({ ...circle("crown", "targets", radius, 0, 1, 2400 - index * 300), at: index * 380 })),
     puff("murk", "targets", 0.55, 1900, 600, { at: 800, strength: 0.6, swirl: 0.2 }),
   ]),
-  "cause-fear": afflict(paint("#5c4478", "#140a26", "#0c0618", "#040106"), [say("necrotic-hit", "targets", 0.45), say("mock-voice", "targets", 0.35, { at: 450 })], [
-    puff("murk", "targets", 1.3, 2600, 1100, { strength: 0.8, swirl: 0.25 }),
-    figure("wings", "targets", 1.5, 2800, { at: 150 }),
-    puff("murk", "targets", 0.8, 2400, 900, { at: 300, strength: 0.8, swirl: -0.2 }),
-    leave("scorch", "targets", 1.5, 2600, 1000),
+  "cause-fear": afflict(paint("#5c4478", "#2a2036", "#0c0618", "#040106"), [say("necrotic-hit", "targets", 0.45), say("mock-voice", "targets", 0.35, { at: 450 })], [
+    double("shadow", "targets", "loom", [0, -0.55, 0], 3000, { size: 1.8, opensMs: 1000, glow: 0.35 }),
+    puff("murk", "targets", 0.6, 2400, 900, { at: 200, strength: 0.35, swirl: 0.2 }),
   ]),
   "command": afflict(paint("#fff6da", "#f0a82c", "#9c560c", "#2a1704"), [say("mock-sting", "targets", 0.35), say("heavy-thump", "targets", 0.55, { at: 340 })], [
     { kind: "syllables", from: "start", at: 40, lasts: 800, count: 1 },

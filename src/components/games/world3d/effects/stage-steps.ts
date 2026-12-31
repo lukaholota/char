@@ -7,17 +7,24 @@ import type { EffectShow, EffectStage } from "./effect-stage";
 import { breakSyllables, dropVeil, raiseFacet, raiseSpirits, sewSeam, strikeBeam, turnVortex, weaveRings, OPEN_AURA_METERS } from "./stage-bodies";
 import { drawCircles, growStrands } from "./stage-circles";
 import { growCrystals } from "./stage-crystals";
+import { raiseDoubles } from "./stage-doubles";
 import { drawFigure } from "./stage-figures";
 import { blowStream, burnTongues } from "./stage-flames";
+import { pourLiquid, throwDrops } from "./stage-liquids";
 import { growPlants } from "./stage-plants";
 import { fastenPlates } from "./stage-plates";
 import { placeProps } from "./stage-props";
 import { startleBody } from "./stage-reactions";
+import { inscribeSigns } from "./stage-signs";
+import { tearRift } from "./stage-rifts";
 import { changeSkin } from "./stage-skins";
 import { isWanted, listSpots } from "./stage-spots";
 import { releaseSwarm, windRibbons } from "./stage-swarms";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
 import { drawSlash } from "./stage-strikes";
+import { raiseStructure } from "./stage-structures";
+import { raiseBody } from "./stage-summons";
+import { spinThreads } from "./stage-threads";
 
 type StepOf<Kind extends EffectStepKind> = Extract<EffectStep, { kind: Kind }>;
 type Builders = { [Kind in EffectStepKind]: (stage: EffectStage, show: EffectShow, step: StepOf<Kind>) => void };
@@ -27,6 +34,8 @@ const BUILDERS: Builders = {
   beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands, figure: drawFigure,
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
   prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
+  thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
+  rift: tearRift, structure: raiseStructure, body: raiseBody,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
@@ -78,6 +87,7 @@ function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
   ends.forEach(({ point, impactAt }, index) => {
     const bornAt = startAt + (schedule.flightAt + step.at + index * step.gapMs) / 1000;
     if (step.head === "stream") return blowStream(stage, show, step, point, bornAt, impactAt);
+    if (step.head === "drops") return throwDrops(stage, show, step, point, bornAt, impactAt);
     const path = bendPath(from, point, step.path, roll);
     ribbons.draw({
       mode: "trail", points: path, bornAt, travel: impactAt - bornAt, lasts: step.tailMs / 1000, seed: roll(),

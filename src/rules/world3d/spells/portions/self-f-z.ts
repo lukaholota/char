@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, SparksStep } from "../effect-steps";
-import { burst, circle, enchant, figure, FLAME, gather, leave, lightUp, paint, present, puff, say, speak, toss, drape } from "../presentation-parts";
+import { burst, circle, double, enchant, figure, FLAME, gather, leave, lightUp, onHit, paint, present, puff, say, speak, thread, toss, drape } from "../presentation-parts";
 
 const after = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const pulse = (moments: readonly number[], step: SparksStep) => moments.map((at) => after(at, step));
@@ -55,15 +55,9 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...pulse([2000, 2100], burst("source", "rise", 3, 6, { lasts: 1100, pull: -1.5, size: 0.18, tint: "core" })),
     lightUp("source", 1.4, 3, 2200),
   ]),
-  "mirror-image": enchant(paint("#ffffff", "#cfe4f4", "#7f9ac0", "#202a3c"), [say("shield-glass", "source", 0.55), say("mist-in", "source", 0.45, { at: 800 })], [
-    { kind: "veil", from: "start", at: 0, lasts: 2800, coat: "rime" },
-    ...([[-1.05, 0], [1.05, 0], [0, 1.3]] as const).flatMap((shift) => [
-      figure("mirror", "source", 0.55, 900, { stands: "chest", motion: "shatter", shift }),
-      figure("mask", "source", 0.45, 2200, { at: 650, stands: "face", motion: "turn", shift }),
-    ]),
-    after(300, toss("shard", "source", "ball", 24, 2.6, 0.1, { pull: 2, lasts: 1500, tint: "core" })),
-    after(300, leave("ring", "source", 2.6, 1100)),
-  ]),
+  "mirror-image": present("summon", paint("#ffffff", "#cfe4f4", "#7f9ac0", "#202a3c"), [
+    gather(0.05, 6), double("solid", "source", "slice", [-1.15, 0.1, 0], 3400, { count: 3, opensMs: 1000 }),
+  ], [say("shield-glass", "source", 0.55), say("mist-in", "source", 0.45, { at: 800 })]),
   "primal-savagery": enchant(paint("#fffef4", "#e8dcb0", "#9a7a48", "#2e2412"), [say("necrotic-hit", "source", 0.3), say("blade-hit", "source", 0.45, { at: 500 })], [
     figure("fang", "source", 0.45, 2600, { stands: "overhead", motion: "close" }),
     after(250, figure("claw", "source", 0.55, 2400, { stands: "chest", motion: "drop", shift: [0.7, 0] })),
@@ -133,13 +127,11 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...pulse([500, 1100, 1700], toss("grain", "source", "ball", 26, 5.4, 0.15, { lasts: 800, pull: 9, tint: "body" })),
     after(600, leave("slick", "source", 1.3, 2400, 600)),
   ], [say("shield-glass", "source", 0.5), say("acid-hit", "source", 0.45, { at: 500 })]),
-  "vampiric-touch": present("touch", paint("#ffd0d8", "#e0103c", "#80041c", "#240208"), [
-    gather(0.16, 14),
-    figure("hand", "source", 0.85, 2600),
-    after(500, figure("heart", "source", 0.62, 2200, { stands: "chest" })),
-    after(250, figure("nerves", "source", 1.5, 2000)),
-    ...pulse([200, 700, 1200], burst("hand", "inward", 34, 2, { pull: 0, lasts: 900, size: 0.05 })),
-  ], [say("necrotic-hit", "source", 0.55), say("heal-breath", "source", 0.3, { at: 700 })]),
+  "vampiric-touch": { ...present("touch", paint("#ff5a48", "#8e0c16", "#5c060e", "#1c0204"), [
+    gather(0.12, 10),
+    onHit(thread("hand", "targets", 7, 0.014, 1900, { motion: "pull", sag: 0.2, opensMs: 260, pulse: -1, glow: 0.5 })),
+    onHit(burst("hand", "inward", 14, 0.5, { at: 900, lasts: 700, pull: 0, size: 0.03 })),
+  ], [say("necrotic-hit", "source", 0.55), say("heal-breath", "source", 0.3, { at: 700 })]), castFrom: "palm" },
   "vanish-to-the-space-between-worlds": present("aura", paint("#f4f0ff", "#7a5cf0", "#20b0b8", "#0a0620"), [
     gather(0.16, 14),
     figure("door", "source", 1.1, 2800, { stands: "floor", motion: "close" }),

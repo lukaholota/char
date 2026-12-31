@@ -14,7 +14,7 @@ const toCueOutcome = (outcome: GalleryOutcome): EffectOutcome => (outcome === "c
 const SPELL_DAMAGE: Readonly<Record<string, string>> = {
   fireball: "FIRE", "fire-bolt": "FIRE", "burning-hands": "FIRE", "flame-strike": "FIRE", "cone-of-cold": "COLD", "ray-of-frost": "COLD", frostbite: "COLD",
   "ice-knife": "COLD", thunderwave: "THUNDER", shatter: "THUNDER", "witch-bolt": "LIGHTNING", "lightning-lure": "LIGHTNING", "lightning-bolt": "LIGHTNING",
-  "magic-missile": "FORCE", "eldritch-blast": "FORCE",
+  "magic-missile": "FORCE", "eldritch-blast": "FORCE", "vampiric-touch": "NECROTIC",
 };
 export type GalleryEntry = { key: string; spell: string | null; damageType: string | null; isShot?: boolean };
 
@@ -32,7 +32,9 @@ export function buildGalleryCue({ spell, damageType, isShot }: GalleryEntry, { r
   const profile = spell ? findSpatialProfile(ruleset, spell) : null;
   const [first] = targets;
   const from = findChest(caster);
-  const isSelf = profile?.reach === "self" && profile.aims === "nothing";
+  /// Дотик із шкодою лягає на заклинача лише за правилом: у бою ним бʼють ворога.
+  const strikesOther = Boolean(spell && SPELL_DAMAGE[spell]) && !profile?.shape;
+  const isSelf = profile?.reach === "self" && profile.aims === "nothing" && !strikesOther;
   const to = profile?.aims === "point" ? first.spot.clone() : isSelf ? from.clone() : findChest(first);
   const center = profile?.center === "caster" ? (profile.isAttached ? caster.spot : from) : to;
   const way = to.clone().sub(from);

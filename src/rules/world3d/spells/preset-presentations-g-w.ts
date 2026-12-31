@@ -10,7 +10,6 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   "greater-invisibility": present("body", paint("#f6f0ff", "#b9a8e6", "#6a56b0", "#1c1636"), [
     gather(0.14, 12), { kind: "veil", from: "impact", at: 0, lasts: 3200 }, toss("shard", "targets", "ball", 22, 1.4, 0.055, { at: 200, lasts: 1700, pull: 2.4, tint: "core" }), leave("ring", "targets", 1.4, 900), puff("glow", "targets", 0.7, 900, 300, { strength: 0.3 }),
   ], [say("shield-glass", "targets", 0.5), say("mist-in", "targets", 0.35, { at: 180 })]),
-  /// Повітря стискається обручами, і порох навколо завмирає.
   "hold-monster": enchant(paint("#fff0d8", "#e8a860", "#a04a2a", "#2a1410"), [say("shield-block", "targets", 0.55), say("weave-hold", "targets", 0.45, { at: 160 })], [
     onHit(circle("wrap", "targets", 0.62, 4, 3, 2800)), onHit(toss("grain", "targets", "ball", 60, 0.5, 0.055, { lasts: 2800, pull: 0 })), onHit(leave("roots", "targets", 0.9, 2800, 260)),
   ], "curse"),

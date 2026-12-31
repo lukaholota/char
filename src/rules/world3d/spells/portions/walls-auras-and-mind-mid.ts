@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, FigureStep, SlashStep } from "../effect-steps";
-import { ACID, FLAME, FROST, RADIANT, buildZone, burst, circle, enchant, figure, fly, gather, grow, leave, lightUp, paint, present, overgrow, puff, say, tie, toss, drape } from "../presentation-parts";
+import { ACID, FLAME, FROST, RADIANT, build, buildZone, burst, circle, enchant, figure, fly, gather, grow, leave, lightUp, paint, present, overgrow, puff, say, tie, toss, drape } from "../presentation-parts";
 
 const PANE = paint("#ffffff", "#cfe8ff", "#7fa8e0", "#1c2a44");
 const SLATE = paint("#efe6d4", "#a89a86", "#6e6254", "#2c261f");
@@ -57,11 +57,11 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     lightUp("center", 3, 8, 900),
   ], [say("weave-hum", "center", 0.6), say("spell-pass", "center", 0.5, { at: 500 })], 240),
   "wall-of-stone": buildZone(SLATE, "heavy-thump", [
-    ...layRow([-1.85, 0, 1.85], 350, figure("bricks", "center", 0.8, 3300, { stands: "floor", motion: "rise", tint: "core" })),
-    { kind: "crystals", from: "impact", at: 0, lasts: 4400, opensMs: 250, amount: 8, size: 0.9, meters: 1.9, matter: "stone" },
+    build("wall", "center", 5.6, 2.1, 5200, { opensMs: 1500 }),
     toss("grain", "center", "rise", 60, 5, 0.16, { lasts: 1200, pull: 12, tint: "dark" }),
     toss("grain", "center", "rise", 50, 5, 0.14, { at: 700, lasts: 1200, pull: 12, tint: "edge" }),
-    leave("dust", "center", 2.6, 3800, 700),
+    leave("cracks", "center", 2.8, 5200, 900),
+    leave("dust", "center", 2.6, 5200, 700),
   ]),
   "antilife-shell": radiate(SHELL, "shield-glass", [
     puff("mist", "center", null, 4200, 900, { strength: 0.22, swirl: 0.15 }),

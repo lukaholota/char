@@ -43,6 +43,12 @@ function readTraits({ steps: all, sounds, palette }: EffectPresentation): Traits
       if (step.kind === "prop" || step.kind === "swarm") return `${step.kind} ${step.form}`;
       if (step.kind === "plates") return `plates ${step.set}`;
       if (step.kind === "ribbon") return `ribbon ${step.course}`;
+      if (step.kind === "thread") return `thread ${step.way} ${step.motion}`;
+      if (step.kind === "double") return `double ${step.look} ${step.motion}`;
+      if (step.kind === "liquid") return `liquid ${step.form}`;
+      if (step.kind === "sign") return `sign ${step.form} ${step.matter}`;
+      if (step.kind === "rift") return `rift ${step.shape} ${step.inside}`;
+      if (step.kind === "structure" || step.kind === "body") return `${step.kind} ${step.form} ${step.matter}`;
       return ["crystals", "facet", "weave", "seam", "spirits", "veil", "syllables", "crack", "fall"].includes(step.kind) ? step.kind : null;
     }),
     motion: collect(steps, (step) => {

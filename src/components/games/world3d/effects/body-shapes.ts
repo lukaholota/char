@@ -1,0 +1,203 @@
+import { BufferAttribute, BufferGeometry, SphereGeometry, Vector3 } from "three";
+import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
+import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack";
+import { loadHeroCore, type HeroCore } from "../hero/hero-library";
+
+/// Тіло, порізане на шматки: aPiece — осередок шматка в позі спокою та його випадкове число.
+export type BodyMold = { facts: CreatureFacts; shape: BufferGeometry };
+type Quality = "high" | "light";
+type Corner = { spot: Vector3; normal: Vector3; dye: readonly number[]; bones: readonly number[]; weights: readonly number[] };
+
+const PIECES_ALONG = 8;
+/// Довге й низьке, як змія, міряють за довжиною: інакше метровий зріст дає сімнадцять метрів тіла.
+const LONGEST = 4;
+/// Барви матерій із creature-material, які не читаються з dye: ріг, зуб, ясна й око. 3 у dye.w впізнає око істоти.
+const MATTER_DYES: Readonly<Record<number, readonly number[]>> = { 2: [1, 0, 0, 0.4], 3: [1, 0, 0, 0.7], 4: [0, 1, 0, 0.2], 5: [0, 0, 0, 3] };
+const FINGERS = ["index", "middle", "ring", "pinky"] as const;
+/// Скільки передпліччя лишається під долонею, у довжинах кисті.
+const FOREARM_SHARE = 0.55;
+
+/// Кожну постать качають і ріжуть один раз на сцену.
+export class BodyShapes {
+  /// Скільки постатей зараз на сцені.
+  shown = 0;
+  private readonly known = new Map<BodyStep["form"], Promise<BodyMold>>();
+  private readonly cancel = new AbortController();
+
+  constructor(private readonly quality: Quality) {}
+
+  load(form: BodyStep["form"]): Promise<BodyMold> {
+    const known = this.known.get(form) ?? buildMold(form, this.quality, this.cancel.signal);
+    this.known.set(form, known);
+    /// Невдале завантаження не лишається назавжди: наступні чари спробують ще раз.
+    known.catch(() => this.known.delete(form));
+    return known;
+  }
+
+  dispose() {
+    this.cancel.abort();
+    this.known.forEach((mold) => mold.then(({ shape }) => shape.dispose(), () => undefined));
+  }
+}
+
+async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
+  if (form === "eye") return buildEye();
+  if (form === "palm" || form === "fist" || form === "grasp") return buildHand(await loadHeroCore("/world3d/figures", signal));
+  if (form === "wings") return keepWings(await loadBeast("drake", quality, signal));
+  if (form === "jaw") return keepJaw(await loadBeast("wolf", quality, signal));
+  const { facts, corners } = await loadBeast(form, quality, signal);
+  const along = corners.map(({ spot }) => spot.z);
+  const height = Math.max(facts.height, (findMost(along) + findMost(along.map((z) => -z))) / LONGEST);
+  return { facts: { ...facts, height }, shape: cutIntoPieces(corners, height) };
+}
+
+const findMost = (values: number[]) => values.reduce((most, value) => Math.max(most, value), -Infinity);
+
+type Loose = { facts: CreatureFacts; corners: Corner[] };
+
+async function loadBeast(name: string, quality: Quality, signal: AbortSignal): Promise<Loose> {
+  const { facts, shapes } = await loadCreatureMold(name, "light", signal);
+  const shape = shapes[quality === "light" ? 2 : 1]!.b!;
+  const { position, normal, dye, bones, weights, facts: traits } = shape.attributes;
+  const four = (from: typeof bones, at: number) => [from.getX(at), from.getY(at), from.getZ(at), from.getW(at)];
+  const corners = Array.from(shape.index!.array, (at): Corner => ({
+    spot: new Vector3().fromBufferAttribute(position, at).multiplyScalar(facts.step), normal: new Vector3().fromBufferAttribute(normal, at), dye: MATTER_DYES[traits.getZ(at)] ?? four(dye, at), bones: four(bones, at), weights: four(weights, at),
+  }));
+  shape.dispose();
+  return { facts, corners };
+}
+
+/// Лишає трикутники, що тримаються названих кісток, і переставляє початок у точку from.
+function keepBones({ facts, corners }: Loose, isKept: (name: string) => boolean, from: string, height: number): BodyMold {
+  const kept = facts.bones.map(({ name }) => isKept(name));
+  const holds = ({ bones, weights }: Corner) => bones.reduce((sum, bone, slot) => sum + (kept[bone] ? weights[slot] : 0), 0) > 0.5;
+  const base = findMiddle(facts, from);
+  const left = corners.filter((_, at) => [0, 1, 2].every((side) => holds(corners[at - (at % 3) + side])));
+  left.forEach((corner) => { corner.spot = corner.spot.clone().sub(base); });
+  const bones = facts.bones.map((bone) => ({ ...bone, at: new Vector3(...bone.at).sub(base).toArray() }));
+  return { facts: { ...facts, bones, height }, shape: cutIntoPieces(left, height) };
+}
+
+const findMiddle = ({ bones }: CreatureFacts, start: string) => {
+  const near = bones.filter(({ name }) => name.startsWith(start));
+  return near.reduce((sum, { at }) => sum.add(new Vector3(...at)), new Vector3()).divideScalar(near.length);
+};
+
+const keepWings = (beast: Loose) => {
+  const reach = findMost(beast.corners.map(({ spot }) => Math.abs(spot.x)));
+  return keepBones(beast, (name) => /^(wing|flap|finger)/.test(name), "wing1", reach * 2);
+};
+const keepJaw = (beast: Loose) => keepBones(beast, (name) => /^(head|jaw|ear|neck2)/.test(name), "head", 0.42);
+
+/// Кисть героя: пальці вгору, долоня вздовж +Z, зап'ясток над початком, уся висота — одиниця.
+function buildHand(core: HeroCore): BodyMold {
+  const names = core.bones.map(({ name }) => name);
+  const readSpot = (at: number) => new Vector3(core.spots[at * 3], core.spots[at * 3 + 1], core.spots[at * 3 + 2]);
+  const findJoint = (name: string, end: "head" | "tail" = "head") => { const ring = core.bones[names.indexOf(name)][end]; return ring.reduce((sum, at) => sum.add(readSpot(at)), new Vector3()).divideScalar(ring.length); };
+  const wrist = findJoint("hand_r");
+  const tip = findJoint("middle_03_r", "tail");
+  const up = findJoint("middle_01_r").sub(wrist).normalize();
+  const side = findJoint("index_01_r").sub(findJoint("pinky_01_r"));
+  side.addScaledVector(up, -side.dot(up)).normalize();
+  const front = side.clone().cross(up);
+  const long = tip.clone().sub(wrist).dot(up);
+  const tall = long * (1 + FOREARM_SHARE);
+  const place = (spot: Vector3) => { const way = spot.clone().sub(wrist); return new Vector3(way.dot(side) / tall, (way.dot(up) + long * FOREARM_SHARE) / tall, way.dot(front) / tall); };
+
+  const own = ["hand_r", ...[...FINGERS, "thumb"].flatMap((finger) => [1, 2, 3].map((joint) => `${finger}_0${joint}_r`))];
+  const bones = own.map((name, at) => ({ name, parent: !at ? -1 : name.includes("_01_") ? 0 : at - 1, at: place(findJoint(name)).toArray() }));
+  const slots = new Map(own.map((name, at) => [names.indexOf(name), at]));
+  const arm = names.indexOf("lowerarm_r");
+  const isNear = (vertex: number) => [0, 1, 2, 3].reduce((sum, slot) => { const bone = core.boneIds[vertex * 4 + slot]; return sum + (slots.has(bone) || bone === arm ? core.boneShares[vertex * 4 + slot] : 0); }, 0) > 127;
+  const used = Array.from({ length: core.index.length / 3 }, (_, at) => [0, 1, 2].map((corner) => core.corners[core.index[at * 3 + corner]])).filter((face) => face.every((vertex) => isNear(vertex) && place(readSpot(vertex)).y > -0.02));
+  const normals = sumNormals(used, (vertex) => place(readSpot(vertex)));
+  const corners = used.flat().map((vertex): Corner => ({
+    spot: place(readSpot(vertex)), normal: normals.get(vertex)!, dye: [0, 0, 0, 0.6],
+    bones: [0, 1, 2, 3].map((slot) => slots.get(core.boneIds[vertex * 4 + slot]) ?? 0), weights: [0, 1, 2, 3].map((slot) => core.boneShares[vertex * 4 + slot] / 255),
+  }));
+  return { facts: describeLimb("hand", bones), shape: cutIntoPieces(corners, 1) };
+}
+
+function sumNormals(faces: number[][], read: (vertex: number) => Vector3): Map<number, Vector3> {
+  const sums = new Map<number, Vector3>();
+  for (const face of faces) {
+    const [a, b, c] = face.map(read);
+    const way = b.sub(a).cross(c.sub(a));
+    face.forEach((vertex) => sums.set(vertex, (sums.get(vertex) ?? new Vector3()).add(way)));
+  }
+  sums.forEach((sum) => sum.normalize());
+  return sums;
+}
+
+/// Куля ока й дві важкі повіки, що сходяться посередині. Барва 4 у dye.w впізнає саме око.
+export function buildEye(): BodyMold {
+  const ball = readSphere(new SphereGeometry(0.44, 40, 28), 0, 4);
+  const lids = [0, 1].flatMap((lid) => [0.47, 0.53].flatMap((radius) => readSphere(new SphereGeometry(radius, 36, 10, 0, Math.PI * 2, lid ? Math.PI / 2 : 0, Math.PI / 2), 1 + lid, 0.3 + lid * 0.2)));
+  const bones = ["ball", "lid.top", "lid.low"].map((name, at) => ({ name, parent: at ? 0 : -1, at: [0, 0.5, 0] as [number, number, number] }));
+  return { facts: describeLimb("eye", bones), shape: cutIntoPieces([...ball, ...lids], 1) };
+}
+
+function readSphere(sphere: SphereGeometry, bone: number, tone: number): Corner[] {
+  const { position, normal } = sphere.attributes;
+  const corners = Array.from(sphere.index!.array, (at): Corner => ({ spot: new Vector3().fromBufferAttribute(position, at).add(new Vector3(0, 0.5, 0)), normal: new Vector3().fromBufferAttribute(normal, at), dye: [0, 0, 0, tone], bones: [bone, 0, 0, 0], weights: [1, 0, 0, 0] }));
+  sphere.dispose();
+  return corners;
+}
+
+const describeLimb = (name: string, bones: CreatureFacts["bones"]): CreatureFacts => ({ name, step: 1, unit: 1, height: 1, side: 0.5, family: "floater", bones, legs: [], spine: [], neck: [], tail: [], ears: [], jawOpen: 0, sockets: {}, triangles: [] });
+
+/// Трикутник належить найближчому осередку розхитаної ґратки, тож межі шматків ламані, а розміри різні.
+export function cutIntoPieces(corners: readonly Corner[], height: number): BufferGeometry {
+  const findCell = buildCellFinder(height / PIECES_ALONG);
+  const pieces = new Map<number, { heart: Vector3; count: number; chance: number }>();
+  const middle = new Vector3();
+  const owners = Array.from({ length: corners.length / 3 }, (_, face) => {
+    middle.set(0, 0, 0);
+    for (let corner = 0; corner < 3; corner += 1) middle.addScaledVector(corners[face * 3 + corner].spot, 1 / 3);
+    const { key, chance } = findCell(middle);
+    const piece = pieces.get(key) ?? { heart: new Vector3(), count: 0, chance };
+    piece.heart.add(middle);
+    piece.count += 1;
+    pieces.set(key, piece);
+    return piece;
+  });
+  pieces.forEach(({ heart, count }) => heart.divideScalar(count));
+  const shape = new BufferGeometry();
+  const put = (name: string, width: number, read: (corner: Corner, at: number) => readonly number[]) => {
+    const values = new Float32Array(corners.length * width);
+    corners.forEach((corner, at) => values.set(read(corner, at), at * width));
+    shape.setAttribute(name, new BufferAttribute(values, width));
+  };
+  put("position", 3, ({ spot }) => [spot.x, spot.y, spot.z]);
+  put("normal", 3, ({ normal }) => [normal.x, normal.y, normal.z]);
+  put("dye", 4, ({ dye }) => dye);
+  put("bones", 4, ({ bones }) => bones);
+  put("weights", 4, ({ weights }) => weights);
+  put("aPiece", 4, (_, at) => { const { heart, chance } = owners[Math.floor(at / 3)]; return [heart.x, heart.y, heart.z, chance]; });
+  return shape;
+}
+
+function buildCellFinder(cell: number) {
+  const known = new Map<number, { key: number; chance: number; heart: Vector3 }>();
+  const readCell = (x: number, y: number, z: number) => {
+    const key = (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
+    const found = known.get(key) ?? { key, chance: rollCell(x, y, z, 3), heart: new Vector3(...[x, y, z].map((value, axis) => (value + 0.5 + (rollCell(x, y, z, axis) - 0.5) * 0.9) * cell)) };
+    known.set(key, found);
+    return found;
+  };
+  return (spot: Vector3) => {
+    const [x, y, z] = [Math.floor(spot.x / cell), Math.floor(spot.y / cell), Math.floor(spot.z / cell)];
+    let [best, away] = [readCell(x, y, z), Infinity];
+    for (let near = 0; near < 27; near += 1) {
+      const next = readCell(x - 1 + (near % 3), y - 1 + (Math.floor(near / 3) % 3), z - 1 + Math.floor(near / 9));
+      const far = next.heart.distanceToSquared(spot);
+      if (far < away) [best, away] = [next, far];
+    }
+    return best;
+  };
+}
+
+function rollCell(x: number, y: number, z: number, salt: number): number {
+  const value = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + salt * 41.3) * 43758.5453;
+  return value - Math.floor(value);
+}

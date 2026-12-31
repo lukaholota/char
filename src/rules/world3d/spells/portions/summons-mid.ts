@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape } from "../presentation-parts";
 
 const arrive = (palette: EffectPalette, sounds: readonly (readonly [name: string, at: number])[], steps: readonly EffectStep[]) =>
   present("summon", palette, [gather(0.18, 18), ...steps], sounds.map(([name, at]) => say(name, "center", 0.65, { at })));
@@ -133,12 +133,14 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("center", "rise", 40, 1.2, { at: 500, lasts: 1800, pull: -0.5, size: 0.035, tint: "core" }),
     lightUp("center", 2.4, 6, 1600),
   ]),
-  "summon-draconic-spirit": arrive(paint("#e8fbf6", "#7fc8c0", "#3a7078", "#1a262a"), [["veil-fall", 0], ["spirits-rise", 450]], [
+  "summon-draconic-spirit": arrive(paint("#f0e6cc", "#8f9a98", "#c8b48c", "#22282a"), [["veil-fall", 0], ["spirits-rise", 450], ["thunder-hit", 1500]], [
     leave("ring", "center", 1.8, 2400, 900),
-    puff("mist", "center", 1.5, 2600, 700, { swirl: 1.8, strength: 0.6 }),
-    { kind: "vortex", from: "impact", at: 0, lasts: 1800, place: "center", turn: -1 },
-    later(450, showGlyph("wings", 2, 2300, { tint: "body" })),
-    showGlyph("serpent", 0.55, 2200, { at: 650, motion: "swing", stands: "face" }),
+    puff("mist", "center", 1.7, 2100, 700, { swirl: 5, strength: 0.8 }),
+    toss("grain", "center", "swirl", 70, 2.2, 0.05, { lasts: 1700, pull: -0.6, tint: "body" }),
+    summon("drake", "smoke", "center", 1.45, 4800, { at: 250, rise: 0.3, opensMs: 1300 }),
+    later(1550, toss("grain", "center", "ball", 40, 4, 0.05, { lasts: 1000, pull: 6, tint: "edge" })),
+    later(1550, lightUp("center", 1.8, 6, 500)),
+    later(1500, leave("blown", "center", 2.2, 3400, 300)),
   ]),
   "summon-dragon": arrive(paint("#ffe6a8", "#d8482a", "#8a1c14", "#2a0c08"), [["blade-swing", 0], ["step-metal", 300], ["thunder-hit", 1000]], [
     toss("coin", "center", "swirl", 60, 1.6, 0.12, { tint: "body", lasts: 1500, pull: -0.5 }),
