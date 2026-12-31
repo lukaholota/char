@@ -8,7 +8,7 @@ const sweep = (form: SlashStep["form"], size: number, at: number, lasts: number)
 
 const DOOR_BARS = [{ lift: -0.45, at: 0 }, { lift: 0.05, at: 550 }, { lift: 0.55, at: 1100 }] as const;
 const dropBar = ({ lift, at }: (typeof DOOR_BARS)[number]): EffectStep[] => [
-  prop("band", "metal", "center", "body", 1.05, 4600 - at, { at, turn: Math.PI, radius: 0.24, lift, motion: "fall", opensMs: 280, tint: "body", trim: "dark" }),
+  prop("band", "metal", "center", "body", 1.05, 4600 - at, { at, turn: 0, radius: 0, lift, motion: "fall", opensMs: 280, tint: "body", trim: "dark" }),
   { ...toss("grain", "center", "ball", 16, 0.8, 0.028, { lasts: 700, pull: 5, tint: "edge" }), at: at + 280 },
   { ...lightUp("center", 1.8, 3, 220), at: at + 280 },
 ];
@@ -59,20 +59,17 @@ const writeGlyph = (cell: number): PropStep[] => SCRIPT_PHASES.map((phase) => {
 });
 
 const FEAST = [
-  { form: "coin", matter: "wood", size: 0.55, at: 300, turn: -1.5, radius: 0.55, lift: 0, points: "out", tint: "edge" },
-  { form: "orb", matter: "bone", size: 0.32, at: 700, turn: -1.68, radius: 0.62, lift: -0.1, points: "up", tint: "body" },
-  { form: "orb", matter: "bone", size: 0.24, at: 1000, turn: -1.3, radius: 0.46, lift: -0.06, points: "up", tint: "body" },
-  { form: "bell", matter: "wood", size: 0.34, at: 1400, turn: 0, radius: 0.35, lift: 0, points: "down", tint: "edge" },
-  { form: "orb", matter: "bone", size: 0.22, at: 1700, turn: 0, radius: 0.35, lift: 0.2, points: "up", tint: "body" },
-  { form: "jug", matter: "glass", size: 0.62, at: 2000, turn: 1.5, radius: 0.55, lift: 0, points: "up", tint: "core" },
+  { form: "coin", matter: "wood", size: 0.55, at: 300, turn: -1.5, radius: 0.8, lift: 0, points: "out", tint: "edge" },
+  { form: "snowball", matter: "cloth", size: 0.34, at: 700, turn: -1.66, radius: 0.88, lift: -0.08, points: "up", tint: "body" },
+  { form: "snowball", matter: "cloth", size: 0.27, at: 1000, turn: -1.3, radius: 0.72, lift: -0.04, points: "up", tint: "body" },
+  { form: "bell", matter: "wood", size: 0.34, at: 1400, turn: 0.3, radius: 0.55, lift: 0, points: "down", tint: "edge" },
+  { form: "snowball", matter: "cloth", size: 0.22, at: 1700, turn: 0.3, radius: 0.55, lift: 0.2, points: "up", tint: "body" },
+  { form: "jug", matter: "stone", size: 0.66, at: 2000, turn: 1.5, radius: 0, lift: 0, points: "up", tint: "edge" },
 ] as const;
 const setDown = ({ form, matter, size, at, turn, radius, lift, points, tint }: (typeof FEAST)[number]): EffectStep[] => [
   prop(form, matter, "center", "ground", size, 5600 - at, { at, turn, radius, lift, points, motion: "fall", opensMs: 350, tint, trim: tint }),
   { ...toss("grain", "center", "ball", 8, 0.9, 0.022, { lasts: 500, pull: 5, tint: "dark" }), at: at + 340 },
 ];
-const JUG_WATER = [{ lift: 0.03, size: 0.24 }, { lift: 0.09, size: 0.3 }, { lift: 0.16, size: 0.33 }, { lift: 0.23, size: 0.3 }, { lift: 0.3, size: 0.24 }] as const;
-const fillJug = ({ lift, size }: (typeof JUG_WATER)[number], level: number) =>
-  prop("coin", "bone", "center", "ground", size, 3000 - level * 300, { at: 2600 + level * 300, turn: 1.5, radius: 0.55, lift, points: "out", motion: "open", opensMs: 300, tint: "core", trim: "core" });
 
 const ROCKFALLS = [{ at: 700, size: 0.75 }, { at: 2300, size: 1 }] as const;
 
@@ -122,7 +119,7 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     limb("eye", "veil", "center", 0.34, 3400, { at: 900, rise: 1.35, opensMs: 1300, glow: 0.45 }),
     { ...lightUp("center", 1.6, 4, 500), at: 2200 },
   ], [hear("mist-in", 0.6), hear("weave-hum", 0.4, 500)]),
-  "continual-flame": stage("touch", paint("#f4fcff", "#7cd4ff", "#2a6ad8", "#0c1a3a"), [
+  "continual-flame": stage("touch", paint("#a8dcff", "#4cb0ff", "#1c50c8", "#565660"), [
     prop("snowball", "stone", "center", "ground", 0.17, 6200, { count: 7, radius: 0.27, lift: -0.05, motion: "open", opensMs: 300, tint: "dark", trim: "dark" }),
     ...[200, 400, 600].map((at) => lick("bright", "center", 24, 0.55, 0.07, 6000 - at, { at })),
     { ...lightUp("center", 3.2, 9, 5600), at: 400 },
@@ -145,10 +142,11 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
 
   "create-food-and-water": stage("zone", paint("#5c88a0", "#a87846", "#74502e", "#3a2816"), [
     ...FEAST.flatMap(setDown),
-    ...JUG_WATER.map(fillJug),
+    pour("globe", "center", 1, 0.24, 1500, { at: 2500, opensMs: 800, lift: 0.8, clear: 0.6, foam: 0.25, breaks: true }),
+    pour("pool", "center", 1, 0.45, 1700, { at: 3850, opensMs: 300, clear: 0.7 }),
     leave("dust", "center", 1.1, 4200, 900),
     { ...lightUp("center", 1.6, 4, 600), at: 700 },
-  ], [hear("arcane-gather", 0.45), ...[650, 1750, 2350].map((at) => hear("heavy-thump", 0.25, at)), hear("step-puddle", 0.5, 2600)]),
+  ], [hear("arcane-gather", 0.45), ...[650, 1750, 2350].map((at) => hear("heavy-thump", 0.25, at)), hear("step-puddle", 0.5, 3850)]),
   "dancing-lights": stage("zone", paint("#fffbe6", "#ffe58a", "#7ec8ff", "#2a2c48"), [
     puff("glow", "center", 0.5, 5600, 600, { swirl: 0.4, strength: 0.2 }),
     burst("center", "swirl", 24, 0.6, { pull: -0.15, size: 0.03, lasts: 5200, tint: "core" }),

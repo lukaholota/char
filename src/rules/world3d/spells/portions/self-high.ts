@@ -10,7 +10,7 @@ const fallRain = ({ at, radius, turn }: (typeof RAIN)[number]) =>
 const WYRM_HIDE = paint("#d07a44", "#96381e", "#5a1a10", "#1c0a08");
 const WARD_EMBER = paint("#ffd27a", "#ff7c28", "#7a1c08", "#1c0604");
 const WARD_FROST = paint("#ffffff", "#cfeaff", "#8cbcdc", "#4a6a88");
-const WARD_WET = paint("#d8f0ff", "#3a8ab8", "#2c5a7c", "#0c1c2c");
+const WARD_WET = paint("#d8f0ff", "#587c90", "#3a5668", "#0c1c2c");
 const WARD_STATIC = paint("#ffffff", "#8ad0ff", "#2a4cc0", "#0a1030");
 const BLOWS = [{ at: 1300, turn: 1.2 }, { at: 2100, turn: -1.4 }, { at: 2900, turn: 0.4 }] as const;
 const glanceOff = ({ at, turn }: (typeof BLOWS)[number]): EffectStep[] => [
@@ -23,7 +23,7 @@ const sign = (form: FigureStep["form"], stands: FigureStep["stands"], size: numb
 
 const PATH_STONES = Array.from({ length: 6 }, (_, index) => ({ at: index * 260, radius: 0.6 + index * 0.37, turn: 0.8 + (index % 2 ? 0.2 : -0.2) / (1 + index * 0.4), size: 0.42 - (index % 3) * 0.03 }));
 const layStone = ({ at, radius, turn, size }: (typeof PATH_STONES)[number]): PropStep =>
-  prop("snowball", "stone", "source", "ground", size, 4800 - at, { at, radius, turn, lift: -size * 0.28, motion: "open", opensMs: 300, tint: "edge", trim: "dark", glow: 0.12 });
+  prop("snowball", "stone", "source", "ground", size, 4800 - at, { at, radius, turn, lift: -size * 0.4, motion: "open", opensMs: 300, tint: "edge", trim: "dark" });
 
 const CROWN_STARS = Array.from({ length: 7 }, (_, index) => ({ at: index * 130, turn: (index / 7) * Math.PI * 2, size: index % 2 ? 0.3 : 0.38, lift: index % 2 ? 1.08 : 1.2 }));
 const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index: number): EffectStep[] => {
@@ -47,7 +47,7 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "control-weather": stage("aura", paint("#eef4ff", "#90aad0", "#4c5c84", "#161c2a"), [say("mist-out", "source", 0.5), say("thunder-hit", "source", 0.45, { at: 1600 })], [
     swarm("leaf", "source", 380, 0.11, 4800, { whirls: 1, meters: 4, height: 2.6, tint: "edge", trim: "body", opensMs: 600 }),
     leave("slick", "source", 3.6, 4800, 1600),
-    puff("mist", "source", 2.6, 4200, 1200, { at: 400, swirl: 1.6, strength: 0.18 }),
+    puff("mist", "source", 1.6, 4200, 1200, { at: 400, swirl: 1.6, strength: 0.08 }),
     ...RAIN.map(fallRain),
     later(1500, lightUp("source", 4, 12, 160)),
     later(1720, lightUp("source", 3, 10, 260)),
@@ -72,19 +72,19 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(300, leave("ring", "source", 1.8, 2200, 1200)),
     burst("source", "rise", 40, 0.5, { at: 400, lasts: 2800, pull: -0.2, size: 0.03, tint: "core" }),
   ]),
-  eyebite: stage("aura", paint("#d090ff", "#8a2ac8", "#1a0424", "#000000"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
-    overgrow("veins", "body", 1, 4400, { place: "source", course: "down", glow: 0.75, opensMs: 1600 }),
+  eyebite: stage("aura", paint("#5a2470", "#22082e", "#0a020e", "#000000"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
+    overgrow("veins", "body", 1, 4400, { place: "source", course: "down", glow: 0.2, opensMs: 1600 }),
     puff("murk", "source", 0.45, 4200, 500, { strength: 0.45 }),
   ]),
-  "find-the-path": stage("aura", paint("#ffd44c", "#fffce4", "#b4ac98", "#4a453c"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
+  "find-the-path": stage("aura", paint("#ffd44c", "#fffce4", "#9a9486", "#4a453c"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
     ...PATH_STONES.map(layStone),
     ...[0, 500, 1000].map((at) => later(at, toss("grain", "source", "rise", 14, 1.4, 0.03, { lasts: 900, pull: 2, tint: "core" }))),
     leave("dust", "source", 1.2, 4600, 500),
     later(300, burst("source", "fan", 50, 3.2, { lasts: 1600, pull: 0, size: 0.03, tint: "core" })),
     later(600, lightUp("source", 2, 5, 2600)),
   ]),
-  "glibness": stage("aura", paint("#ffffff", "#dce6f4", "#96a8c4", "#283040"), [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
-    breath("source", "out", 0.55, 1000, { breaths: 6, gapMs: 480 }),
+  "glibness": stage("aura", paint("#b4c4dc", "#dce6f4", "#96a8c4", "#283040"), [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
+    breath("source", "out", 1.3, 1400, { breaths: 3, gapMs: 900 }),
     later(700, puff("mist", "source", 0.6, 3000, 900, { swirl: 0.4, strength: 0.2 })),
     later(300, lightUp("source", 1.4, 3, 2600)),
   ]),
@@ -125,7 +125,7 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[later(2100, lightUp("source", 2.4, 6, 700)), later(2100, leave("cracks", "source", 1.9, 3400, 160)), later(2100, leave("dust", "source", 2.2, 3200, 300))], toss("grain", "source", "ball", 50, 4.4, 0.05, { at: 2100, lasts: 900, pull: 10, tint: "edge" }),
   ]),
   "tashas-otherworldly-guise": stage("aura", paint("#fbf6ee", "#d6ccbc", "#8a7f70", "#2a2420"), [say("spirits-rise", "source", 0.45), say("radiant-hit", "source", 0.45, { at: 600 })], [
-    limb("wings", "hide", "source", 1.7, 3600, { ahead: -0.25, opensMs: 1500, glow: 0.15 }),
+    limb("wings", "hide", "source", 2.1, 3600, { ahead: -0.25, opensMs: 1500, glow: 0.15 }),
     toss("feather", "source", "fan", 7, 1.6, 0.11, { at: 1500, lasts: 2000, pull: 0.8, tint: "body" }),
     later(500, lightUp("source", 2.2, 5, 2600)),
   ]),

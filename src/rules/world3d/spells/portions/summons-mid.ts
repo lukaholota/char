@@ -25,14 +25,14 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
 };
 type Lump = { form: "shard" | "orb" | "crescent"; matter: "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number; motion: "open" | "spin" | "tremble" };
 const MINOR_LUMPS: readonly Lump[] = [
-  { form: "shard", matter: "stone", size: 0.44, turn: 0, lift: -0.45, tint: "body", trim: "dark", glow: 0.75, motion: "tremble" },
-  { form: "orb", matter: "glass", size: 0.3, turn: 1.6, lift: 0.35, tint: "edge", trim: "core", glow: 0.25, motion: "tremble" },
-  { form: "shard", matter: "stone", size: 0.38, turn: 3.2, lift: -0.05, tint: "dark", trim: "dark", glow: 0, motion: "open" },
-  { form: "crescent", matter: "glass", size: 0.52, turn: 4.7, lift: 0.6, tint: "core", trim: "core", glow: 0.35, motion: "spin" },
+  { form: "snowball", matter: "stone", size: 0.66, turn: 0, lift: -0.45, tint: "body", trim: "dark", glow: 0.75, motion: "tremble" },
+  { form: "snowball", matter: "glass", size: 0.5, turn: 1.6, lift: 0.35, tint: "edge", trim: "core", glow: 0.25, motion: "tremble" },
+  { form: "shard", matter: "stone", size: 0.58, turn: 3.2, lift: -0.05, tint: "dark", trim: "dark", glow: 0, motion: "open" },
+  { form: "crescent", matter: "glass", size: 0.78, turn: 4.7, lift: 0.6, tint: "core", trim: "core", glow: 0.35, motion: "spin" },
 ];
 const LUMP_PIECES = [[0, 0, 1], [0.13, 0.11, 0.75], [-0.12, -0.08, 0.65]] as const;
 const circleLump = ({ form, matter, size, turn, lift, tint, trim, glow, motion }: Lump, index: number) =>
-  LUMP_PIECES.map(([aside, up, share]) => prop(form, matter, "center", "body", size * share, 4300 - index * 150, { at: index * 150, turn: turn + aside, turns: 0.22, radius: 0.9, lift: lift + up, motion, opensMs: 500, ends: "break", tint, trim, glow }));
+  LUMP_PIECES.map(([aside, up, share]) => prop(form, matter, "center", "body", size * share, 4300 - index * 150, { at: index * 150, turn: turn + aside, turns: 0.22, radius: 0.75, lift: lift + up, motion, opensMs: 500, ends: "break", tint, trim, glow }));
 const DELERIUM_CRYSTALS = [
   { turn: 1.57, radius: 0.22, size: 0.85, up: 0, at: 0 }, { turn: -1.57, radius: 0.22, size: 0.75, up: 0, at: 80 },
   { turn: 0, radius: 0.05, size: 0.95, up: 0.55, at: 350 }, { turn: 2.4, radius: 0.18, size: 0.65, up: 0.85, at: 500 }, { turn: -0.9, radius: 0.2, size: 0.5, up: 0.9, at: 600 },
@@ -150,11 +150,10 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("grain", "center", "ball", 40, 2.6, 0.05, { at: 1700, lasts: 1100, pull: 7, tint: "edge" }), later(1650, lightUp("center", 1.8, 5, 500)),
   ]),
   "summon-celestial": arrive(paint("#ffffff", "#f4e4b8", "#c8a45a", "#5a4a2c"), [["radiant-hit", 0], ["heal-breath", 1100]], [
-    rift("round", "sky", "center", 1.6, 1.6, 3600, { rise: 2.5, opensMs: 600 }),
+    rift("round", "sky", "center", 1.3, 1.3, 3400, { rise: 3, opensMs: 600 }),
     puff("shaft", "center", 0.9, 4600, 420, { tall: 6, lean: 0.9, strength: 0.6, swirl: 0 }),
-    double("ghost", "center", "join", [0, 0, 2.2], 4400, { at: 300, pose: "still", spirit: "ancestor", size: 1.15, opensMs: 2000, glow: 0.8 }),
-    limb("shade", "hide", "center", 2, 2900, { at: 1900, opensMs: 600, glow: 0.25 }),
-    limb("wings", "hide", "center", 2.2, 2900, { at: 1900, rise: 1.4, ahead: -0.3, opensMs: 700, glow: 0.35 }),
+    double("ghost", "center", "join", [0, 0, 2.2], 4400, { at: 300, pose: "still", spirit: "ancestor", size: 1.3, opensMs: 1800, glow: 1 }),
+    limb("wings", "hide", "center", 2.4, 2700, { at: 2100, rise: 1.5, ahead: -0.3, opensMs: 500, glow: 0.35 }),
     toss("feather", "center", "fan", 20, 1.8, 0.11, { at: 2300, tint: "body", pull: 1.4 }),
     later(300, lightUp("center", 3, 7, 3600)),
   ]),
@@ -189,9 +188,9 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     limb("flame", "fire", "center", 2.5, 5000, { at: 200, opensMs: 1200, turn: 0.3, glow: 0.9 }), burst("center", "rise", 50, 2.6, { at: 1200, lasts: 1900, pull: -1, size: 0.03, tint: "body" }), burst("center", "rise", 40, 2.2, { at: 2600, lasts: 1900, pull: -1, size: 0.03, tint: "body" }),
     lightUp("center", 2.4, 6, 1800), later(1600, lightUp("center", 2, 6, 3000)),
   ]),
-  "summon-greater-demon": arrive(paint("#ff6a24", "#3a2622", "#5a2414", "#0e0808"), [["heavy-thump", 0], ["thunder-hit", 800], ["body-fall", 1500]], [
+  "summon-greater-demon": arrive(paint("#ff6a24", "#6a2c1a", "#5a2414", "#0e0808"), [["heavy-thump", 0], ["thunder-hit", 800], ["body-fall", 1500]], [
     leave("scorch", "center", 2.6, 4800, 500),
-    rift("arch", "void", "center", 1.7, 2.8, 2300, { at: 400, opensMs: 600, glow: 0.6 }),
+    rift("arch", "void", "center", 1.3, 2.3, 1900, { at: 400, opensMs: 600, glow: 1.3 }),
     { kind: "crack", from: "impact", at: 0, lasts: 4800, course: "outward", ways: 2, meters: 1.4, width: 0.4, ember: 1.4 },
     { kind: "crack", from: "impact", at: 700, lasts: 4100, course: "outward", ways: 4, meters: 2.2, width: 0.8, ember: 1.8 },
     summon("ogre", "stone", "center", 2.6, 4800, { at: 900, opensMs: 1800, glow: 0.9 }),
