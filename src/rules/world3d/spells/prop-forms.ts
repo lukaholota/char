@@ -2,7 +2,7 @@
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
   "shard", "star", "thorn", "orb",
-  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone",
+  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
 /// Частини накладок на тіло; окремо їх не ставлять, лише набором із plate-sets.ts.
@@ -54,7 +54,7 @@ export function posePiece(course: PropCourse, { angle, level, way, lean, seed }:
   const radius = course.radius * findReach(motion, opened);
   const pose = {
     side: Math.sin(around) * radius, up: level * tall, ahead: Math.cos(around) * radius,
-    yaw: around + (points === "along" ? (way * Math.PI) / 2 : 0), pitch: PITCH[points] + lean, roll: 0, scale: 1,
+    yaw: around + (points === "along" ? (Math.sign(turns || 1) * way * Math.PI) / 2 : 0), pitch: PITCH[points] + lean, roll: 0, scale: 1,
   };
   if (motion === "hang") pose.up += Math.sin(seconds * 1.7 + seed * TURN) * size * 0.05;
   if (motion === "fall") pose.up += FALL_METERS * (1 - opened * opened);

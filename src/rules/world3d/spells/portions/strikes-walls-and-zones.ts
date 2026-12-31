@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "../effect-steps";
-import { burst, buildFan, buildShot, buildZone, figure, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind } from "../presentation-parts";
+import { burst, buildFan, buildShot, buildZone, figure, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind, fume } from "../presentation-parts";
 
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
 const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
@@ -8,7 +8,7 @@ const BARRAGE = paint("#ffffff", "#d8c79a", "#8d7a4c", "#2b2517");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
 const PATTERN = paint("#ffe866", "#ff4fc8", "#27d3c2", "#2a1040");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
-const MUSTARD = paint("#f0e27a", "#b59a1e", "#6f5a10", "#2a2306");
+const MUSTARD = paint("#e6d68c", "#a28a34", "#63531c", "#26200c");
 const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
 const WISP = paint("#ffffff", "#ffeea0", "#7fa6ff", "#1c2448");
 
@@ -63,9 +63,8 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     leave("frost", "center", null, 6400, 1900),
   ]),
   "stinking-cloud": buildZone(MUSTARD, "acid-hit", [
-    puff("mist", "center", null, 5800, 900, { strength: 0.6, swirl: 4 }),
-    puff("murk", "center", null, 4800, 1300, { at: 300, strength: 0.3, swirl: -1.8 }),
-    burst("center", "inward", 60, 1, { at: 400, lasts: 3400, pull: 0, size: 0.09, tint: "edge" }),
+    fume("center", null, 2.5, 5800, { form: "curl", opensMs: 1300, strength: 1.1 }),
+    react("shake", 0.35, 1200, { at: 1500 }),
   ]),
   "poison-needle": buildShot(VENOM, fly("straight", "shaft", 0.04, 280, 30), "arrow-loose", [
     onHit(figure("needle", "targets", 0.55, 2400, { stands: "chest", motion: "drop" })),
