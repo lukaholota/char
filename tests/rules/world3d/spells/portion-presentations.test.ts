@@ -38,7 +38,7 @@ describe("порції показів", () => {
       const profile = findSpatialProfile(ruleset, key)!;
       if (profile.reach !== "self" || profile.shape) return false;
       const own = findPresentation({ ruleset, spell: key, damageType: null, isHealing: false, hasVolume: false, hasFlight: false, isOwnCast: true });
-      const kept = findSpellPresentation(ruleset, key)!.steps.filter((step) => !("when" in step) && step.kind !== "beam" && step.kind !== "flight");
+      const kept = findSpellPresentation(ruleset, key)!.steps.filter((step) => (!("when" in step) || step.when === undefined) && step.kind !== "beam" && step.kind !== "flight");
       return !kept.length || !kept.every((step) => own.steps.includes(step));
     });
     expect(lost).toEqual([]);

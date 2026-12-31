@@ -33,23 +33,23 @@ export const puff = (look: CloudLook | VolumeLook, place: CloudStep["place"], me
 export const leave = (look: WashStep["look"], place: WashStep["place"], meters: number | null, lasts: number, opensMs = 450): WashStep => ({ kind: "wash", from: "impact", at: 0, lasts, place, look, meters, opensMs });
 export const circle = (form: CirclesStep["form"], place: CirclesStep["place"], radius: number, corners: number, count: number, lasts: number): CirclesStep => ({ kind: "circles", from: "impact", at: 0, lasts, place, form, radius, corners, count });
 
-/// Наслідок удару на землі за видом шкоди: розлом і уламки. Лід має власні скалки, тож без уламків.
-const GROUND_BREAKERS: Readonly<Record<string, { cracks: boolean; debris: number }>> = {
-  FIRE: { cracks: true, debris: 1 }, LIGHTNING: { cracks: true, debris: 0.6 }, THUNDER: { cracks: true, debris: 1.3 },
-  FORCE: { cracks: true, debris: 0.8 }, COLD: { cracks: true, debris: 0 }, BLUDGEONING: { cracks: true, debris: 1 },
-  SLASHING: { cracks: false, debris: 0.5 }, PIERCING: { cracks: false, debris: 0.5 },
+/// Наслідок удару на землі за видом шкоди: слід і уламки. Холод не ламає каменю, а вкриває його інеєм.
+const GROUND_BREAKERS: Readonly<Record<string, { mark: "cracks" | "frost" | null; debris: number }>> = {
+  FIRE: { mark: "cracks", debris: 1 }, LIGHTNING: { mark: "cracks", debris: 0.6 }, THUNDER: { mark: "cracks", debris: 1.3 },
+  FORCE: { mark: "cracks", debris: 0.8 }, COLD: { mark: "frost", debris: 0 }, BLUDGEONING: { mark: "cracks", debris: 1 },
+  SLASHING: { mark: null, debris: 0.5 }, PIERCING: { mark: null, debris: 0.5 },
 };
 const DAMAGE_RECIPES: readonly EffectRecipe[] = ["projectile", "beam", "cone", "burst", "touch", "strike", "pillar"];
 export type GroundImpactFacts = { damageType: string | null; isSpell: boolean; hasVolume: boolean; isHealing: boolean };
 
-/// Зброя лише кришить: розлом лишають тільки чари.
+/// Зброя лише кришить: слід лишають тільки чари.
 export function listImpactLayers(recipe: EffectRecipe, { damageType, isSpell, hasVolume, isHealing }: GroundImpactFacts): EffectStep[] {
   const breaker = damageType && !isHealing && DAMAGE_RECIPES.includes(recipe) ? GROUND_BREAKERS[damageType] : undefined;
   if (!breaker) return [];
   const place = hasVolume ? "center" : "targets";
   const when = hasVolume ? {} : { when: "hit" as const };
   return [
-    ...(breaker.cracks && isSpell ? [{ ...leave("cracks", place, hasVolume ? null : 1.3, 3600, 140), ...when }] : []),
+    ...(breaker.mark && isSpell ? [{ ...leave(breaker.mark, place, hasVolume ? null : breaker.mark === "frost" ? 1.8 : 1.3, 3600, 140), ...when }] : []),
     ...(breaker.debris ? [burst(place, "ball", Math.round(breaker.debris * (hasVolume ? 24 : 10)), hasVolume ? 5 : 3.4, { lasts: 950, pull: 12, size: 0.09, tint: "dark", chip: "grain", ...when })] : []),
   ];
 }

@@ -13,22 +13,27 @@ export type ShownFacts = Omit<StrikeFacts, "school"> & { ruleset: Ruleset; spell
 
 export function findPresentation({ ruleset, spell, choice, isOwnCast, ...facts }: ShownFacts): EffectPresentation {
   const chosen = findChoiceLook(ruleset, spell, choice);
-  const known = spell ? findSpellPresentation(ruleset, spell) : null;
+  const usual = spell ? findSpellPresentation(ruleset, spell) : null;
+  const staging = usual ? chosen?.staging : undefined;
+  const known = usual && { ...usual, ...staging };
+  const dress = staging ? { palette: chosen?.palette } : chosen;
   const plain = spell === null ? null : findSchoolLook(findSpellSchool(ruleset, spell));
   const school = plain && chosen ? { ...plain, ...chosen } : plain;
   if (spell && school && isOwnCast) {
     const kept = known && keepOwnCast(known, school);
-    if (kept) return chosen ? dressPresentation(kept, chosen) : kept;
+    if (kept) return dress ? dressPresentation(kept, dress) : kept;
     return buildCasting({ look: school, intent: findCastIntent(ruleset, spell), recipe: known?.recipe, palette: chosen?.palette ?? known?.palette });
   }
   const damageType = facts.damageType && (chosen?.damageType ?? facts.damageType);
   const shown = (known && facts.isHidden ? hideCaster(known, facts.hasVolume) : known) ?? buildStrikePresentation({ ...facts, damageType, school });
   const grounded = addImpactLayers(shown, { ...facts, damageType, isSpell: spell !== null });
-  return chosen ? dressPresentation(grounded, chosen, facts.isHidden) : grounded;
+  return dress ? dressPresentation(grounded, dress, facts.isHidden) : grounded;
 }
 
 function addImpactLayers(shown: EffectPresentation, facts: GroundImpactFacts): EffectPresentation {
-  const layers = listImpactLayers(shown.recipe, facts);
+  /// Кіптява під вибраним холодом сама стає інеєм, тож другий шар інею не потрібен.
+  const isMarked = shown.steps.some((step) => step.kind === "wash" && (step.look === "frost" || step.look === "scorch"));
+  const layers = listImpactLayers(shown.recipe, facts).filter((layer) => !(isMarked && layer.kind === "wash" && layer.look === "frost"));
   return layers.length ? { ...shown, steps: [...shown.steps, ...layers] } : shown;
 }
 
@@ -40,7 +45,7 @@ const SELF_MARKED: readonly EffectRecipe[] = ["ward", "step", "aura", "summon"];
 /// Чари, що й так живуть на тілі, лишають свій вигляд, крім польоту до цілі й відповіді на влучання. null — без цілі показувати нічого.
 function keepOwnCast(shown: EffectPresentation, look: SchoolLook): EffectPresentation | null {
   if (!BODY_RECIPES.includes(shown.recipe)) return null;
-  const isKept = (item: object) => !("when" in item);
+  const isKept = (item: object) => !("when" in item) || item.when === undefined;
   const steps = shown.steps.filter((step) => step.kind !== "beam" && step.kind !== "flight" && isKept(step));
   return { ...shown, steps: SELF_MARKED.includes(shown.recipe) ? steps : [markCaster(look), ...steps], sounds: shown.sounds.filter(isKept) };
 }
