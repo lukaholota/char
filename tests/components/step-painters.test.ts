@@ -7,6 +7,7 @@ import { isWeapon } from "@/components/games/cast-effects/paint-weapons";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
+import { DESTROYED_WATER, ENRICHED_LAND, OVERGROWN_PLANTS, SMOKE_OUT, TRIGGERED_SYMBOLS } from "@/rules/world3d/spells/choice-stagings";
 import type { EffectStep } from "@/rules/world3d/spells/effect-steps";
 import { PLATE_SETS } from "@/rules/world3d/spells/plate-sets";
 import { build, double, fly, flyBack, fume, inscribe, lick, limb, overgrow, plate, pour, prop, react, rift, shine, summon, swarm, thread, whirl, wind } from "@/rules/world3d/spells/presentation-parts";
@@ -18,6 +19,7 @@ import type { AreaShape } from "@/rules/game-areas";
 
 const LOOK_FIELDS = ["kind", "look", "form", "head", "path", "motion", "course", "matter", "pattern", "way", "inside"];
 const FALLING_STREAM = { kind: "flight", from: "flight", at: 0, path: "straight", head: "stream", course: "fall", width: 0.4, tailMs: 300, metersPerSecond: 12, minMs: 300, maxMs: 900 } as const;
+const CHOICE_STEPS = [DESTROYED_WATER, ENRICHED_LAND, OVERGROWN_PLANTS, SMOKE_OUT, ...Object.values(TRIGGERED_SYMBOLS)].flatMap(({ steps }) => steps);
 const RULESETS = ["RULES_2014", "RULES_2024"] as const;
 const FLAT_SHAPES: Record<string, AreaShape> = { sphere: "circle", cylinder: "circle", cone: "cone", line: "line", cube: "square" };
 const CASTER: ShownToken = { key: "hero-1", x: 0, y: 0, radius: 0.75 };
@@ -56,7 +58,8 @@ describe("малювання кроків постановки на пласкі
   /// Кожне поєднання виду, вигляду й форми з даних заклять малюється саме по собі, тож пропущений вигляд не сховається за іншими кроками.
   it("кожен вигляд і форма кроку, що є в закляттях, лишає щось на мапі", () => {
     const looks = new Map<string, readonly [string, EffectStep]>();
-    for (const ruleset of RULESETS) for (const key of PRESENTED_SPELLS) for (const step of findSpellPresentation(ruleset, key)?.steps ?? []) {
+    const told = RULESETS.flatMap((ruleset) => PRESENTED_SPELLS.flatMap((key) => (findSpellPresentation(ruleset, key)?.steps ?? []).map((step) => [key, step] as const)));
+    for (const [key, step] of [...told, ...CHOICE_STEPS.map((step) => ["choice", step] as const)]) {
       if (step.kind === "figure" && !isWeapon(step.form)) continue;
       const name = LOOK_FIELDS.map((field) => String(Reflect.get(step, field) ?? "")).join(" ");
       if (!looks.has(name)) looks.set(name, [key, step]);
@@ -170,6 +173,14 @@ describe("малювання кроків постановки на пласкі
     const show = buildShow("RULES_2014", "fireball"), unknown = { ...show.presentation.steps[0], kind: "not-drawn-yet" } as never;
     const mixed = { ...show, presentation: { ...show.presentation, steps: [...show.presentation.steps, unknown] } };
     expect(paintShow(mixed)).toHaveLength(paintShow(show).length);
+  });
+
+  it("крок зі своїми барвами малюється ними, а не барвами показу", () => {
+    const show = buildShow("RULES_2014", "fire-bolt"), own = { core: "#123456", body: "#123456", edge: "#123456", dark: "#123456" }, used = new Set<unknown>();
+    const ctx = new Proxy(createCheckedContext(), { set: (target, key, value) => { used.add(value); return Reflect.set(target, key, value); } });
+    const silk = { ...wind("silk", "targets", 3, 0.9, 0.3, 2000), palette: own };
+    for (const { paint, lasts } of paintShow({ ...show, presentation: { ...show.presentation, steps: [silk] } })) paint(ctx, lasts / 2);
+    expect(used).toContain("#123456");
   });
 
   it("влучання на мить засвічує саму ціль, а не лише землю під нею", () => {

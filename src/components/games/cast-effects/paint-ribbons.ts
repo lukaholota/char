@@ -12,7 +12,9 @@ const PARTS = 40;
 const BODY_METERS = 1.8;
 
 /// Повітря саме прозоре: його видно з тонкого світлого краю, мʼякої тіні під ним і пилу, який воно несе.
-export const paintRibbons: StepPainter<"ribbon"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor) => (step.course === "front" ? paintFront(step, show, anchor, seed) : paintCoils(step, show, anchor, seed)));
+export const paintRibbons: StepPainter<"ribbon"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor) => COURSES[step.course](step, show, anchor, seed));
+
+const COURSES: Record<RibbonStep["course"], (step: RibbonStep, show: CastShow, anchor: Anchor, seed: number) => Painting[]> = { rings: paintCoils, spiral: paintCoils, front: paintFront, silk: paintSilk };
 
 function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
   const random = createRandom(seed + anchor.index), { palette } = show.presentation, tint = palette[step.tint], scale = findBodyScale(anchor), isRings = step.course === "rings", reach = step.to * BODY_METERS * 0.62;
@@ -38,11 +40,53 @@ function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: numb
   return [{ ...moment, layer: "ground", paint: paintHalf(false) }, { ...moment, layer: findBodyLayer(anchor), paint: paintHalf(true) }];
 }
 
+const SILK_TILTS = [0.24, -0.42, 0.34, -0.2, 0.46, -0.3], SILK_LOOPS = 5 / FULL_TURN, SILK_PARTS = 110;
+
+/// Шовк щільний: кожна стрічка на своїй висоті й нахилі, перекручується та ловить світло складками, а сусідня біжить назустріч.
+function paintSilk(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
+  const random = createRandom(seed + anchor.index), { palette } = show.presentation, scale = findBodyScale(anchor), reach = step.to * BODY_METERS * 0.62;
+  const [shade, light] = [mixColors(palette[step.tint], palette.dark, 0.5), mixColors(palette[step.tint], "#ffffff", 0.45)];
+  const bands = Array.from({ length: step.count }, (_, index) => ({ level: 0.45 + 0.55 * index / Math.max(1, step.count - 1), radius: step.radius * (0.82 + 0.12 * (index % 3)) * scale, tilt: SILK_TILTS[index % SILK_TILTS.length], speed: (index % 2 ? -1 : 1) * step.turns * (0.75 + random() * 0.5), wide: step.width * (0.85 + random() * 0.3) * scale, turn: (index + random() * 0.4) / step.count * FULL_TURN }));
+  const paintHalf = (isNear: boolean) => (ctx: CanvasRenderingContext2D, ms: number) => {
+    const age = ms / 1000, grown = easeOut(ms / step.opensMs), alpha = fadeInOut(ms, step.lasts, step.opensMs * 0.5, step.lasts * 0.25);
+    for (const { level, radius, tilt, speed, wide, turn } of bands) {
+      const points = Array.from({ length: SILK_PARTS + 1 }, (_, part) => {
+        const along = part / SILK_PARTS, angle = turn + (along * SILK_LOOPS * Math.sign(speed) + age * speed) * FULL_TURN, up = level * reach + tilt * Math.sin(angle + turn), far = radius * (1.5 - 0.5 * grown) * (1 + 0.07 * Math.sin(angle * 3 + age * 1.4));
+        return { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far - (up - reach * 0.4) * scale * LIFT, isNear: Math.sin(angle) > -0.25, along };
+      });
+      for (const run of splitRuns(points, isNear)) drawCloth(ctx, run, { wide, alpha, twist: turn - age * 1.6 }, [shade, palette[step.tint], light]);
+    }
+  };
+  const moment = { startsAt: anchor.startsAt, lasts: step.lasts };
+  return [{ ...moment, layer: "ground", paint: paintHalf(false) }, { ...moment, layer: findBodyLayer(anchor), paint: paintHalf(true) }];
+}
+
+/// Клаптик за клаптиком: де тканина стає ребром, вона вужча й темніша, де розгортається — ширша й світла.
+function drawCloth(ctx: CanvasRenderingContext2D, points: readonly (Spot & { along: number })[], { wide, alpha, twist }: { wide: number; alpha: number; twist: number }, [shade, tint, light]: readonly [string, string, string]): void {
+  const findHalf = (along: number) => wide * (0.32 + 0.3 * Math.sin(along * 7 + twist)) * smooth(0, 0.2, along) * smooth(1, 0.8, along) + widenThin(ctx, 0, 0.6);
+  const rim = (index: number, side: number, share = 1): Spot => {
+    const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)], long = Math.hypot(after.x - before.x, after.y - before.y) || 1, away = side * share * findHalf(points[index].along) / long;
+    return { x: points[index].x - (after.y - before.y) * away, y: points[index].y + (after.x - before.x) * away };
+  };
+  ctx.save();
+  ctx.globalAlpha *= alpha * 0.92;
+  ctx.lineWidth = widenThin(ctx, 0.01, 0.8);
+  for (let index = 0; index < points.length - 1; index++) {
+    const fold = 0.52 + 0.34 * Math.sin(points[index].along * 21 + twist * 1.7);
+    ctx.fillStyle = ctx.strokeStyle = fold < 0.5 ? mixColors(shade, tint, fold * 2) : mixColors(tint, light, fold * 2 - 1);
+    ctx.beginPath();
+    tracePath(ctx, [rim(index, 1), rim(index + 1, 1), rim(index + 1, -1), rim(index, -1)]);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 const listDust = ({ dark, body }: EffectPalette): string[] => [mixColors(dark, "#6d6256", 0.6), mixColors(body, "#b3a48e", 0.6), "#e9dfcd"];
 
 /// Дальня половина обходить фігуру ззаду, ближня — спереду.
-function splitRuns(points: readonly (Spot & { isNear: boolean })[], isNear: boolean): Spot[][] {
-  const runs: Spot[][] = [[]];
+function splitRuns<Point extends Spot & { isNear: boolean }>(points: readonly Point[], isNear: boolean): Point[][] {
+  const runs: Point[][] = [[]];
   for (const point of points) {
     if (point.isNear === isNear) runs[runs.length - 1].push(point);
     else if (runs[runs.length - 1].length) runs.push([]);

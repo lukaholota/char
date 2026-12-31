@@ -1,5 +1,5 @@
 import type { CastShow } from "@/rules/cast-show";
-import type { EffectStepKind } from "@/rules/world3d/spells/effect-steps";
+import type { EffectStep, EffectStepKind } from "@/rules/world3d/spells/effect-steps";
 import { paintBodies } from "./paint-beasts";
 import { paintCircles } from "./paint-circles";
 import { paintFacet, paintSeam, paintSlash, paintSpirits, paintSyllables, paintVeil, paintWeave } from "./paint-body";
@@ -39,8 +39,11 @@ const FLOOR_KINDS: readonly EffectStepKind[] = ["wash", "crack", "surface", "cry
 /// Вид, якого мапа ще не вміє, просто не малюється: решта закляття від цього не страждає.
 const findPainter = (kind: string) => (Object.hasOwn(STEP_PAINTERS, kind) ? STEP_PAINTERS[kind as keyof typeof STEP_PAINTERS] as StepPainter<EffectStepKind> : null);
 
+/// Крок може мати власні барви замість барв показу.
+const dressShow = (show: CastShow, step: EffectStep): CastShow => ("palette" in step && step.palette ? { ...show, presentation: { ...show.presentation, palette: step.palette } } : show);
+
 export function paintShow(show: CastShow): Painting[] {
-  const paintSteps = (isFloor: boolean) => show.presentation.steps.flatMap((step, index) => (FLOOR_KINDS.includes(step.kind) === isFloor ? findPainter(step.kind)?.(step, show, show.seed * SEED_STRIDE + index) ?? [] : []));
+  const paintSteps = (isFloor: boolean) => show.presentation.steps.flatMap((step, index) => (FLOOR_KINDS.includes(step.kind) === isFloor ? findPainter(step.kind)?.(step, dressShow(show, step), show.seed * SEED_STRIDE + index) ?? [] : []));
   return [...spillFromBodies(show), ...paintSteps(true), ...paintSteps(false), ...joltHurt(show)];
 }
 
