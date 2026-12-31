@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildShot, buildZone, burst, cast, enchant, fly, FOREST, leave, lightUp, onHit, paint, POISON, present, puff, rune, say, speak, tie, toss } from "./presentation-parts";
+import { buildShot, buildZone, burst, cast, enchant, fly, FOREST, gather, leave, lightUp, onHit, paint, POISON, present, puff, rune, say, speak, tie, toss } from "./presentation-parts";
 
 const DREAM = paint("#f0eaff", "#9aa6f0", "#4e56b0", "#1a1c40");
 const MIND = paint("#ffe6ff", "#d46aff", "#6a1fb0", "#1a0828");
@@ -56,6 +56,7 @@ export const REMOTE_SPELLS_I_W: Readonly<Record<string, EffectPresentation>> = {
     onHit(burst("targets", "inward", 46, 2, { lasts: 600, pull: 0, tint: "core" })), onHit(puff("murk", "targets", 0.7, 1500, 260, { swirl: -2, strength: 0.7 })), onHit(toss("grain", "targets", "inward", 40, 1.6, 0.05, { at: 200, lasts: 900, pull: 6, tint: "edge" })), { ...leave("ring", "targets", 1, 900), at: 240 },
   ], [say("necrotic-hit", "targets", 0.55, { when: "hit" }), say("body-fall", "targets", 0.4, { at: 320, when: "hit" })]),
   "sleep": present("curse", paint("#fff0c0", "#8f9fe8", "#3f478f", "#15173a"), [
+    gather(0.17, 18),
     ...[0, 500, 1000].map((at) => toss("grain", "targets", "ball", 26, 0.7, 0.048, { at, lasts: 2200, pull: 0.7, tint: "core" })), puff("mist", "targets", 0.9, 2600, 900, { swirl: 0.1, strength: 0.9 }), leave("pool", "targets", 0.9, 2800, 900),
   ], [say("veil-fall", "targets", 0.45), say("heal-breath", "targets", 0.3, { at: 500 })]),
   "suggestion": speak(paint("#f6f0ff", "#b49af0", "#6a4fc0", "#1e1640"), 3, [say("spell-pass", "source", 0.4, { from: "start", at: 40 }), say("weave-hold", "targets", 0.45)], [

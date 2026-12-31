@@ -10,6 +10,11 @@ vec3 findHue(vec3 tint){ return tint/max(max(tint.r,max(tint.g,tint.b)),1e-3); }
 float findOwnLight(vec3 hue){ return mix(.22,1.,smoothstep(.12,.6,1.-min(hue.r,min(hue.g,hue.b)))); }
 `;
 
+/// Одне забарвлення листя для всіх шарів: приглушене й різне від листка до листка, від темної зелені до пожовклої.
+export const LEAF_PARS = /* glsl */ `
+vec3 shadeLeaf(vec3 tint,float roll){ return mix(vec3(dot(tint,vec3(.3,.6,.1))),tint,.75)*mix(vec3(.36,.46,.3),vec3(.95,.8,.42),roll*roll); }
+`;
+
 /// Безшовний обʼємний шум: r — великі клуби, g — дрібні язики. Рахується один раз на вхід у світ.
 export function paintEffectNoise() {
   const [large, fine] = [paintBillows(5, 71), paintBillows(10, 29)];

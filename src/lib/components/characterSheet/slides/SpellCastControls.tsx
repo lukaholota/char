@@ -12,13 +12,13 @@ type Props = Omit<ComponentProps<typeof CastSpellMenu>, "choices"> & {
   choices: SpellChoice[];
   spellRoll: DiceRollContext | null;
   lastCastSlot: CastSlot | null;
-  isWorldOpen: boolean;
+  isSceneShown: boolean;
   onCastCantrip: (choice?: SpellChoice) => void;
 };
 
-export function SpellCastControls({ spellLevel, spellRoll, lastCastSlot, isWorldOpen, onCastCantrip, ...menu }: Props) {
+export function SpellCastControls({ spellLevel, spellRoll, lastCastSlot, isSceneShown, onCastCantrip, ...menu }: Props) {
   const { spellName, choices } = menu;
-  const needsCantripButton = spellLevel === 0 && (spellRoll ? choices.length > 0 : isWorldOpen);
+  const needsCantripButton = spellLevel === 0 && (spellRoll ? choices.length > 0 : isSceneShown);
   return (
     <>
       <CastSpellMenu {...menu} />

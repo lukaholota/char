@@ -86,14 +86,13 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     lightUp("center", 3.6, 7, 700, { at: 900 }),
     lightUp("targets", 2.4, 2, 500, { at: 1100 }),
   ]),
-  "scatter": afflict(paint("#f0f4ee", "#8fa4a0", "#41585a", "#121c1e"), [say("mist-out", "targets", 0.55), say("spell-pass", "targets", 0.45, { at: 450 }), say("mist-in", "targets", 0.45, { at: 1100 })], [
+  "scatter": afflict(paint("#f0f4ee", "#8fa4a0", "#41585a", "#121c1e"), [say("mist-out", "targets", 0.55), say("spell-pass", "targets", 0.45, { at: 450 }), say("mist-in", "targets", 0.45, { at: 1600 })], [
+    rift("slit", "void", "targets", 0.3, 1.7, 1100, { opensMs: 350, glow: 1.5 }),
     react("shake", 0.5, 450),
-    double("ghost", "targets", "split", [1.5, -0.4, 0.1], 1100, { spirit: "echo", pose: "lag", opensMs: 200, glow: 1.4 }),
-    react("vanish", 1, 1400, { at: 750 }),
-    toss("grain", "targets", "fan", 16, 1.6, 0.045, { at: 750, lasts: 600, pull: 6, tint: "body" }),
-    wind("front", "targets", 1, 1.5, 0.35, 700, { at: 1800, to: 0.6, opensMs: 500, tint: "body" }),
-    { ...leave("dust", "targets", 1.6, 1900, 300), at: 1800 },
-    react("flinch", 0.7, 350, { at: 2000 }),
+    react("vanish", 1, 1800, { at: 250 }),
+    rift("slit", "void", "targets", 0.3, 1.6, 1000, { at: 1650, turn: 0.5, opensMs: 300, glow: 1.5 }),
+    react("flinch", 0.7, 350, { at: 2200 }),
+    { ...leave("dust", "targets", 1.2, 1500, 300), at: 2100 },
   ]),
   "soul-cage": { ...afflict(paint("#f4fbff", "#c3d2e0", "#5fd8c0", "#1b2830"), [say("spirits-rise", "targets", 0.65), say("shield-glass", "targets", 0.5, { at: 450 })], [
     react("flinch", 0.8, 300),
@@ -102,19 +101,19 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     lick("bright", "hand", 9, 0.11, 0.025, 2000, { at: 900 }),
     react("freeze", 1, 2000, { at: 350 }),
   ]), castFrom: "palm" },
-  "telepathy": enchant(paint("#ffffff", "#cfd8e4", "#8e9cb4", "#202838"), [say("weave-hum", "targets", 0.55), say("arcane-hit", "targets", 0.4, { at: 700 })], [
-    thread("hand", "targets", 2, 0.014, 3000, { on: "head", sag: 0.02, opensMs: 500, pulse: 1, glow: 1.4 }),
-    ...(["source", "targets"] as const).map((place) => thread("knot", place, 3, 0.012, 2800, { on: "head", radius: 0.22, glow: 1.3 })),
-    flyBack("straight", "flame", 0.03, 600, 6, 1, { at: 900 }),
-    ...[500, 1700].flatMap((at) => [lick("bright", "targets", 4, 0.1, 0.1, 600, { at, on: "head" }), lightUp("targets", 2, 1.4, 500, { at })]),
-    ...[1100, 2300].flatMap((at) => [lick("bright", "source", 4, 0.1, 0.1, 600, { at, on: "head" }), lightUp("source", 2, 1.4, 500, { at })]),
+  "telepathy": enchant(paint("#ffffff", "#bcd8f4", "#7c98c4", "#1c2840"), [say("weave-hum", "targets", 0.55), say("psychic-hit", "targets", 0.3, { at: 700 })], [
+    ...(["source", "targets"] as const).flatMap((place) => [400, 1300, 2200].flatMap((at) => [
+      prop("orb", "light", place, "face", 0.11, 900, { at, count: 2, radius: 0.13, turn: Math.PI / 2, motion: "open", opensMs: 250, glow: 1, tint: "body", trim: "core" }),
+      lightUp(place, 3.6, 0.9, 600, { at }),
+    ])),
+    ...(["source", "targets"] as const).map((place) => lick("bright", place, 7, 0.15, 0.13, 3200, { on: "head" })),
   ]),
   "word-of-recall": enchant(paint("#fff5dc", "#f2a748", "#a8541c", "#38200c"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1400 })], [
     fly("arc", "flame", 0.025, 350, 8, { gapMs: 450, minMs: 250, maxMs: 350 }),
-    rift("arch", "passage", "center", 1.5, 2.4, 3900, { opensMs: 800, glow: 0.9 }),
-    leave("dust", "center", 1.8, 3900, 800),
-    wind("spiral", "targets", 1, 0.5, 0.1, 1000, { at: 200, to: 0.6, turns: 0.6, opensMs: 800, tint: "body" }),
-    burst("targets", "inward", 24, 1, { lasts: 900, pull: 0, size: 0.028, tint: "core" }),
+    rift("arch", "light", "center", 1.5, 2.4, 3900, { opensMs: 800, glow: 0.9 }),
+    leave("light", "center", 2.2, 3900, 800),
+    lightUp("targets", 2.6, 2.2, 900),
+    burst("targets", "rise", 14, 0.5, { at: 500, lasts: 1200, pull: -0.2, size: 0.024, tint: "core" }),
     react("vanish", 1, 1900, { at: 500 }),
   ]),
   "contamination-immunity": touch(paint("#ffffff", "#b77be6", "#8c5cc0", "#3a2058"), [say("shield-glass", "targets", 0.55), say("weave-hold", "targets", 0.35, { at: 500 })], [

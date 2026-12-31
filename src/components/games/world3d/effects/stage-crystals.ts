@@ -24,6 +24,7 @@ type Mark = EffectShow["marks"][number];
 
 export function growCrystals(stage: EffectStage, show: EffectShow, step: CrystalsStep) {
   if (step.course === "path") return growRun(stage, show, step);
+  if (step.course) return growStack(stage, show, step, step.course);
   if (step.meters) return growAround(stage, show, step, step.meters);
   return fillVolume(stage, show, step);
 }
@@ -114,6 +115,42 @@ function growCluster(stage: EffectStage, show: EffectShow, step: CrystalsStep, c
     if (!show.volume || isRimeInside(show.volume, crystal)) plantCrystal(stage, show, step, crystal);
   });
 }
+
+/// Стіна чи стовп із землі: брили навалені ярусами, верх нерівний, з нього сиплеться ґрунт.
+function growStack(stage: EffectStage, show: EffectShow, step: CrystalsStep, course: "wall" | "pillar") {
+  const { roll, center, origin, startAt, schedule, colors } = show;
+  const rising = startAt + (schedule.impact + step.at) / 1000;
+  const ends = rising + step.lasts / 1000;
+  const floor = stage.findFloor(center);
+  const way = center.clone().sub(origin).setY(0).normalize();
+  const side = new Vector3(-way.z, 0, way.x);
+  const rock = course === "wall" ? 1.05 : 0.95;
+  const layer = rock * 0.4;
+  const spots = course === "wall" ? listWallColumns(step.meters ?? 4, rock * 0.46) : listPillarColumns(step.meters ?? 0.4);
+  for (const [along, across] of spots) {
+    const base = floor.clone().addScaledVector(side, along).addScaledVector(way, across);
+    const layers = Math.max(1, Math.round((step.size / layer - 1) * between(roll, 0.72, 1.12)));
+    for (let level = 0; level < layers; level += 1) {
+      const at = base.clone().add(new Vector3(between(roll, -0.12, 0.12), level * layer, between(roll, -0.12, 0.12)));
+      const bornAt = rising + (level / layers) * (step.opensMs / 1000) + roll() * 0.12;
+      const height = rock * between(roll, 0.82, 1.18) * (level === layers - 1 ? 0.8 : 1);
+      plantCrystal(stage, show, step, { at, way: new Vector3(0, 1, 0), bornAt, lasts: ends - bornAt, width: height * 0.2, height, seed: roll(), drop: [0, -0.8, 0, 0.6] });
+    }
+    for (let grain = 0; grain < 7; grain += 1) {
+      const from = base.clone().add(new Vector3(between(roll, -0.3, 0.3), layers * layer * between(roll, 0.6, 1.1), between(roll, -0.3, 0.3)));
+      stage.sparks.throw({ at: from, way: [between(roll, -0.4, 0.4), between(roll, -0.2, 0.5), between(roll, -0.4, 0.4)], bornAt: between(roll, rising + 0.3, ends - 1.2), lasts: between(roll, 0.7, 1.1), size: between(roll, 0.04, 0.09), pull: 7, limit: 99, seed: roll(), move: 0, glow: 1, chip: "grain" }, colors.dark);
+    }
+    const foot = base.clone().addScaledVector(way, (roll() < 0.5 ? -1 : 1) * between(roll, 0.45, 0.8));
+    plantCrystal(stage, show, step, { at: stage.findFloor(foot), way: new Vector3(0, 1, 0), bornAt: rising + roll() * 0.3, lasts: ends - rising - 0.3, width: 0.07, height: between(roll, 0.25, 0.5), seed: roll() });
+  }
+}
+
+const listWallColumns = (length: number, spacing: number) => {
+  const gaps = Math.round(length / spacing);
+  return Array.from({ length: gaps + 1 }, (_, index): [number, number] => [(index / gaps - 0.5) * length, 0]);
+};
+
+const listPillarColumns = (radius: number) => [0, 1, 2].map((index): [number, number] => [Math.cos(index * 2.1) * radius, Math.sin(index * 2.1) * radius]);
 
 const isWanted = ({ target }: Mark, { when }: CrystalsStep) => !when || (when === "miss") === (target?.outcome === "miss");
 
