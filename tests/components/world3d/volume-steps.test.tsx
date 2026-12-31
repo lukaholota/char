@@ -4,7 +4,7 @@ import { EffectStage, type EffectBase, type EffectShow } from "@/components/game
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, react, rift, thread, fume } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, inscribe, limb, pour, react, rift, thread, fume, wind } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
@@ -137,4 +137,12 @@ describe("зникнення справжньої постаті", () => {
     closed.stage.dispose();
     closed.expectWhole();
   });
+});
+
+it("хвиля вітру від аури котиться туди, куди дивиться заклинач", () => {
+  const { stage, show } = openShow(false, true);
+  const blow = vi.spyOn(stage.bands, "wind");
+  const aura = { ...show, volume: { shape: "sphere", at: [0, 0, 0], size: 9000 } } as unknown as EffectShow;
+  stageStep(stage, aura, wind("front", "source", 1, 4, 0.5, LASTS));
+  expect(blow.mock.calls.map(([{ turns }]) => turns)).toEqual([Math.PI / 2]);
 });
