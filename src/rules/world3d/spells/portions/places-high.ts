@@ -115,11 +115,14 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("cracks", "center", 3.6, 5600, 500),
     leave("dust", "center", 4, 5000, 900),
   ]), say("step-stone", "center", 0.7, { at: 520 }), say("door-close", "center", 0.6, { at: 1100 }), say("heavy-thump", "center", 0.6, { at: 1800 })),
-  "mirage-arcane": withSounds(buildZone(paint("#fff0ff", "#8c8474", "#b4a4c8", "#23202a"), "mist-in", [
-    { kind: "crystals", from: "impact", at: 200, lasts: 4400, opensMs: 1400, amount: 12, size: 1.5, meters: 3.4, matter: "stone" },
-    build("tower", "center", 1.3, 3.2, 4200, { at: 900, opensMs: 1800, glow: 0.2 }),
-    puff("glow", "center", 2.8, 3200, 1400, { at: 300, swirl: 1.2, strength: 0.25 }),
-    leave("light", "center", 3.6, 4600, 1500),
+  "mirage-arcane": withSounds(buildZone(paint("#fff0ff", "#72843a", "#b0a078", "#23202a"), "mist-in", [
+    puff("mist", "center", 3.2, 3000, 900, { at: 200, swirl: 1.2, strength: 0.2 }),
+    grow("grass", "center", 30, 0.55, 1.4, 4600, { at: 200, sown: "patch", opensMs: 800, glow: 0.05 }),
+    grow("grass", "center", 45, 0.65, 2.6, 4200, { at: 800, sown: "patch", opensMs: 900, glow: 0.05 }),
+    grow("grass", "center", 45, 0.55, 3.6, 3600, { at: 1400, sown: "patch", opensMs: 900, glow: 0.05 }),
+    grow("shoot", "center", 12, 0.7, 3.2, 3800, { at: 1200, opensMs: 900, glow: 0 }),
+    { kind: "crystals", from: "impact", at: 500, lasts: 4200, opensMs: 1400, amount: 14, size: 0.4, meters: 3.2, matter: "stone" },
+    leave("roots", "center", 3.6, 4600, 1500),
   ]), say("weave-hum", "center", 0.45, { at: 400 })),
   "mordenkainens-magnificent-mansion": withSounds(buildZone(paint("#ffd08a", "#9e9280", "#6e4a2a", "#221a12"), "door-open", [
     build("door", "center", 1.6, 2.5, 5200, { opensMs: 1400, glow: 0 }),
@@ -186,10 +189,11 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     build("temple", "center", 5.4, 3.5, 6200, { matter: "marble", opensMs: 2200, glow: 0 }), leave("dust", "center", 3.4, 3200, 700),
     ...[0, 500, 1000].map((at) => toss("grain", "center", "ball", 40, 3.4, 0.07, { at, lasts: 1100, pull: 9, tint: "dark" })), { ...lightUp("center", 2.4, 8, 3600), at: 2000 },
   ]), say("heavy-thump", "center", 0.6, { at: 500 }), say("radiant-hit", "center", 0.5, { at: 1900 })),
-  "transport-via-plants": withSounds(buildZone(paint("#e8dca0", "#8a6a3a", "#4e722c", "#10160a"), "step-wood", [
-    rift("arch", "hollow", "center", 0.9, 1.9, 3400, { at: 800, opensMs: 1200, glow: 0.9 }),
-    grow("shoot", "center", 18, 0.8, 1.1, 4400, { opensMs: 900 }),
-    toss("leaf", "center", "swirl", 44, 2.4, 0.13, { at: 400, lasts: 3600, pull: -0.1, tint: "edge" }),
+  "transport-via-plants": withSounds(buildZone(paint("#e8dca0", "#9a9a5c", "#38521f", "#10160a"), "step-wood", [
+    rift("arch", "hollow", "center", 0.9, 1.9, 3400, { at: 800, opensMs: 1200, glow: 0.6 }),
+    grow("bramble", "center", 7, 1.4, 0.95, 4400, { at: 200, opensMs: 900, glow: 0 }),
+    grow("shoot", "center", 26, 0.42, 1.1, 4400, { opensMs: 900, glow: 0 }),
+    toss("leaf", "center", "swirl", 36, 2, 0.07, { at: 400, lasts: 3600, pull: -0.1, tint: "edge" }),
     react("vanish", 1, 1800, { at: 2200, place: "source" }),
   ]), say("mist-in", "center", 0.5, { at: 1100 })),
 };

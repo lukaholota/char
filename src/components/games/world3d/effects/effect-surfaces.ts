@@ -55,11 +55,12 @@ void main(){
     float fold=sin(m.x*10.+sin(m.y*2.6+t*2.4)*1.5+(n.x-.5)*5.); float hem=smoothstep(0.,.07,vUv.y-n.y*.16)*smoothstep(1.,.9,vUv.y+(n.x-.5)*.12);
     cover=vBody.a*(.55+.3*fold+.3*(n.x-.5))*side*hem; color=vBody.rgb*(.75+.55*fold)*cover+vEdge.rgb*(lead*1.6+smoothstep(.8,1.,fold)*.3)*side*hem;
   } else if(look<2.5){
-    vec2 churn=texture(uNoise,vWorld*(vForm.y>.5?.35:1.3)+vec3(t*.06,-t*.2,vForm.w)).rg;
+    /// Широка стіна мряки (ширша за 8 м) клубочиться великими мʼякими валами, а не дрібним крапом.
+    float broad=step(8.,size.x); vec2 churn=texture(uNoise,vWorld*(vForm.y>.5?.35:mix(1.3,.3,broad))+vec3(t*.06,-t*.2,vForm.w)).rg;
     float rim=vForm.y>.5?(churn.x-.3)*2.6:min(min(min(vUv.x,1.-vUv.x)*2.6+1.-vOpen,vUv.y*3.+.2),(1.-vUv.y)*1.6)+(churn.x-.56)*2.4;
     float soft=vForm.y>.5?1.:mix(smoothstep(0.,.75,abs(cos(vUv.x*6.2832))),1.,vOpen); cover=smoothstep(0.,.45,rim)*soft*vBody.a; float burn=smoothstep(.24,.05,rim)*smoothstep(-.03,.05,rim)*soft;
     if(vForm.y>.5) burn=burn*.45+smoothstep(.07,0.,vUv.y)*.8;
-    color=vBody.rgb*(.3+churn.y)*cover+vEdge.rgb*burn*(vForm.y>.5?1.8:.7);
+    color=vBody.rgb*mix(.3+churn.y,.6+.5*churn.y,broad)*cover+vEdge.rgb*burn*(vForm.y>.5?1.8:.7);
   } else if(look<3.5){
     vec3 flatn=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(flatn,cameraPosition-vWorld)<0.) flatn=-flatn;
     vec2 grain=texture(uNoise,vWorld*(plate?.55:1.7)+vForm.w).rg; float vein=smoothstep(.022,0.,abs(texture(uNoise,vWorld*.9+vForm.w*7.).r-.5));

@@ -15,7 +15,7 @@ const HUSH = paint("#c4c8ce", "#6c727c", "#484e58", "#1c2026");
 const MASONRY = paint("#f4eee0", "#b0a48c", "#7a6c58", "#2a241c");
 const REAPER = paint("#e0d8f0", "#6a5a88", "#2a2040", "#07050c");
 const QUIVER = paint("#e8e2d0", "#8a6238", "#b8b2a4", "#241a10");
-const VINE = paint("#d8d49a", "#a89058", "#5c6a30", "#2a200e");
+const VINE = paint("#e4e6a0", "#a0ac60", "#54702a", "#2a200e");
 const CHALK = paint("#fbf6ea", "#d8dce4", "#8fa4d8", "#1c2440");
 
 const FORCE = paint("#f2f6fc", "#a6bfe0", "#7d9cc4", "#2e3038");
@@ -95,14 +95,15 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     }),
   ], "step"),
   "grasping-vine": conjure(VINE, [say("blade-swing", "source", 0.7), say("step-grass", "center", 0.7, { at: 250 })], [
-    leave("dust", "center", 1.2, 3600, 500),
-    toss("shard", "center", "ball", 30, 3.2, 0.14, { lasts: 1100, pull: 10, tint: "dark" }),
-    thread("rise", "center", 1, 0.24, 3900, { radius: 1.8, sag: -0.45, tall: 0.95, opensMs: 450, glow: 0 }),
-    thread("coil", "center", 1, 0.13, 3300, { at: 500, radius: 0.3, tall: 1.2, motion: "tighten", opensMs: 700, glow: 0 }),
-    grow("shoot", "center", 8, 0.45, 0.7, 3800, { opensMs: 450 }),
-    toss("leaf", "center", "swirl", 26, 1.2, 0.11, { at: 600, lasts: 2200, pull: 1 }),
-    react("flinch", 0.9, 300, { at: 450 }),
-    react("shake", 0.7, 1400, { at: 1100 }),
+    leave("cracks", "center", 1.6, 3900, 300),
+    toss("shard", "center", "ball", 30, 3.2, 0.11, { lasts: 1100, pull: 10, tint: "dark" }),
+    thread("rise", "center", 2, 0.045, 3700, { radius: 1.7, sag: -0.35, tall: 0.9, opensMs: 500, glow: 0.12 }),
+    grow("bramble", "center", 6, 1.15, 0.6, 3900, { at: 250, opensMs: 800, glow: 0 }),
+    grow("shoot", "center", 8, 0.35, 0.7, 3800, { opensMs: 450, glow: 0.1 }),
+    toss("leaf", "center", "swirl", 24, 0.8, 0.07, { at: 700, lasts: 2400, pull: 0.3, tint: "edge" }),
+    react("flinch", -2.5, 300, { at: 900 }),
+    react("shake", 0.7, 800, { at: 1300 }),
+    react("flinch", -3, 300, { at: 2200 }),
   ]),
   hallow: conjure(HALLOWED, [say("heal-breath", "center", 0.7), say("weave-hold", "center", 0.6, { at: 500 })], [
     ...shine("center", 2.4, 9, 5200),
@@ -129,7 +130,8 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("pool", "center", 1.4, 3400, 700),
   ], "touch"),
   "mordenkainens-private-sanctum": conjure(HUSH, [say("veil-fall", "center", 0.75), say("weave-hold", "center", 0.5, { at: 600 })], [
-    fume("center", 2.8, 2.4, 5200, { form: "bank", opensMs: 2000, strength: 1.3 }),
+    drape("murk", "upright", "center", 17.6, 2.3, 5200, { motion: "rise", bend: 6.28, opacity: 0.92, tint: "body", trim: "dark" }),
+    drape("murk", "upright", "center", 16.3, 1.5, 4900, { at: 300, motion: "rise", bend: 6.28, opacity: 0.7, tint: "core", trim: "dark" }),
     leave("dust", "center", 2.8, 5200, 1200),
   ]),
   "passwall": conjure(MASONRY, [say("step-gravel", "center", 0.7), say("heavy-thump", "center", 0.6, { at: 600 }), say("heavy-thump", "center", 0.8, { at: 1700 })], [
