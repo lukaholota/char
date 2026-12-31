@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildShot, burst, cast, circle, enchant, fly, FOREST, FROST, gather, GRAVE, leave, lick, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss } from "./presentation-parts";
+import { buildShot, burst, cast, enchant, fly, FOREST, FROST, gather, GRAVE, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss } from "./presentation-parts";
 
 const ROSE = paint("#fff0f6", "#ff9ac0", "#c2558c", "#3a1730");
 const AIR = paint("#f8fdff", "#c4d8e2", "#7b95a3", "#2f3b42");
@@ -13,10 +13,10 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     rune("wrap", "targets", 0.55, 4, 1), leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2 }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
   ]),
   "antagonize": speak(paint("#ffe0d0", "#e2452e", "#7e1414", "#220808"), 4, [say("mock-voice", "source", 0.5, { from: "start", at: 40 }), say("psychic-hit", "targets", 0.65, { when: "hit" })], [
-    onHit({ kind: "beam", from: "impact", at: 0, lasts: 700, path: "jagged", along: "targets", width: 0.03, branches: 0 }),
+    onHit(leave("pool", "targets", 0.9, 1800, 160)), onHit(burst("targets", "rise", 30, 2.4, { pull: -0.5 })), onHit(puff("fire", "targets", 0.5, 600, 140, { strength: 0.35 })),
   ]),
-  "bacterial-barrage": buildShot(paint("#f0e6a8", "#a88f3c", "#5a5a20", "#1a1a0a"), Array.from({ length: 8 }, (_, index) => ({ ...fly("wander", "orb", 0.09, 180, 16, { maxMs: 650, carries: { chip: "grain", size: 0.05 } }), at: index * 35 })), "mist-out", [
-    ...[0, 70, 140, 210].map((at) => onHit(toss("grain", "targets", "ball", 16, 1.6, 0.03, { at, lasts: 1100, pull: 9 }))), onHit(puff("murk", "targets", 0.5, 1000, 200, { strength: 0.5 })),
+  "bacterial-barrage": buildShot(paint("#f0e6a8", "#a88f3c", "#5a5a20", "#1a1a0a"), fly("wander", "void", 0.12, 700, 16, { maxMs: 650 }), "mist-out", [
+    onHit(puff("murk", "targets", 0.85, 2200, 700, { swirl: 0.8, strength: 1.2 })), onHit(toss("grain", "targets", "swirl", 80, 1.2, 0.029, { lasts: 2400, pull: 0 })), onHit(leave("slick", "targets", 0.6, 2400, 900)),
   ], [say("necrotic-hit", "targets", 0.65, { when: "hit" }), say("acid-hit", "targets", 0.3, { at: 300, when: "hit" })]),
   "catnap": enchant(paint("#fff3da", "#e8b98a", "#8f6aa8", "#2c2036"), [say("heal-breath", "targets", 0.4)], [
     puff("mist", "targets", 0.9, 2600, 700, { swirl: 0.15, strength: 0.9 }), leave("pool", "targets", 0.9, 2800, 900), burst("targets", "rise", 14, 0.4, { lasts: 2400, pull: 0.12, size: 0.055, tint: "core" }),
@@ -65,7 +65,7 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     tie(0.022, 1100), toss("petal", "targets", "rise", 22, 1, 0.1, { lasts: 2400, pull: 0.1 }), leave("pool", "targets", 0.8, 1800),
   ]),
   "feather-fall": enchant(paint("#ffffff", "#c9d6e4", "#7f95ab", "#2f3946"), [say("mist-in", "targets", 0.45)], [
-    toss("feather", "targets", "swirl", 30, 0.4, 0.15, { lasts: 4200, pull: 0.5 }), circle("sigil", "targets", 0.45, 0, 1, 4000),
+    toss("feather", "targets", "swirl", 30, 0.4, 0.15, { lasts: 4200, pull: 0.5 }), puff("mist", "targets", 0.6, 1800, 500, { swirl: 0.4, strength: 0.25 }),
   ]),
   "fortunes-favor": enchant(paint("#fffbe0", "#e8c24a", "#3f9a5e", "#22301a"), [say("shield-glass", "targets", 0.5)], [
     toss("coin", "targets", "rise", 22, 3.2, 0.095, { lasts: 1700, pull: 6 }), toss("leaf", "targets", "swirl", 12, 1, 0.1, { lasts: 2400, pull: -0.1, tint: "edge" }), leave("pool", "targets", 0.8, 2000), lightUp("targets", 1.6, 3, 500),
@@ -85,8 +85,8 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     ...[300, 1100, 1900].map((at) => burst("targets", "ball", 16, 1.5, { at, lasts: 1100, pull: 8, size: 0.026, tint: "core" })), toss("grain", "targets", "rise", 14, 0.7, 0.045, { at: 500, lasts: 1500, pull: 5, tint: "body" }), lightUp("targets", 2, 3, 2600),
   ], [say("acid-hit", "targets", 0.35), say("fire-embers", "targets", 0.4, { at: 500 })]),
   "hellish-rebuke": present("burst", paint("#ffe6a6", "#ff5a14", "#a01408", "#2c1a16"), [
-    lick("bright", "targets", 20, 0.75, 0.25, 1400, { on: "feet" }), ...[0, 260].map((at) => burst("targets", "rise", 30, 3.8, { at, lasts: 1100, pull: -1.6, size: 0.04 })),
-    leave("scorch", "targets", 1.2, 4200, 120), lightUp("targets", 3.2, 7, 600),
+    { kind: "veil", from: "impact", at: 0, lasts: 2300, coat: "hot" }, puff("fire", "targets", 0.42, 1500, 420, { swirl: 0.6, strength: 0.55 }), ...[0, 260, 560].map((at) => burst("targets", "rise", 40, 3.8, { at, lasts: 1200, pull: -1.6, size: 0.04 })),
+    leave("scorch", "targets", 1.4, 4200, 200), lightUp("targets", 3.2, 7, 600),
   ], [cast("fire-gather", 0.4), say("fire-burst", "targets", 0.8)]),
   "ice-knife": buildShot(FROST, fly("straight", "shaft", 0.02, 130, 13, { minMs: 300, maxMs: 620, carries: { chip: "shard", size: 0.3 } }), "frost-gather", [
     { kind: "crystals", from: "impact", at: 0, lasts: 1500, opensMs: 160, amount: 14, size: 1.3, course: "path", breaks: true },
