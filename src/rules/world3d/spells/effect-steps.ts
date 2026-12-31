@@ -119,8 +119,8 @@ export type GrowthStep = Moment & Condition & Place & {
 /// Зміна на самій поверхні: речовина барв dark і edge росте по тілу, обладунку чи зброї, а її свіжий край світиться барвою body.
 export type SkinStep = Moment & Condition & {
   kind: "skin"; place: "targets" | "source";
-  /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно, blindfold — густе чорнило натікає на очі повʼязкою й повзе патьоками (course, cover і glow для нього не важать).
-  pattern: "islands" | "veins" | "whole" | "blindfold";
+  /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно, blindfold — густе чорнило натікає на очі повʼязкою й повзе патьоками (course, cover і glow для нього не важать), scales — луска дракона виїжджає ряд з-під ряду від ключиць до пояса й ліктів (cover — доки донизу).
+  pattern: "islands" | "veins" | "whole" | "blindfold" | "scales";
   /// З чого суцільне: skin (типово) — воскова шкіра, крізь яку видно одяг; stone — широкі площини з тріщинами; bark — борозни вздовж тіла; metal — гладкий блиск.
   matter?: "skin" | "stone" | "bark" | "metal";
   /// Звідки росте: spots — врізнобій по всьому тілу, up — від ступень, down — від голови; hand — від кривавого відбитка долоні на грудях (лише для veins).
