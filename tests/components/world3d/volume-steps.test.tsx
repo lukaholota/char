@@ -11,6 +11,7 @@ const LASTS = 1000;
 const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"];
 const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool"];
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
+const SPIRITS = ["soul", "echo", "ancestor"] as const;
 const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
 const RIFTS: [RiftStep["shape"], RiftStep["inside"]][] = [["slit", "void"], ["round", "passage"], ["arch", "light"]];
 const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door", "cage", "temple", "keep"];
@@ -35,7 +36,8 @@ function openShow(isCalm: boolean, hasSkeleton: boolean) {
     const findJoint = () => spot.clone().setY(1);
     return { key: `hero:${index}`, yaw: 0, spot, figure: { height: 1.8, root, offerPalm: vi.fn(), findForwardHand: () => null, ...(hasSkeleton && { findJoint }) } };
   });
-  const base = { quality: "high", isCalm, wake: vi.fn(), crew: { list: () => actors }, stage: { shared: createSharedUniforms(), scene, space: { listSurfaces: () => [{ y: 0 }] }, rig: { now: { yaw: 0, pitch: 0.7 }, camera: { position: new Vector3(0, 8, 12) } } } } as unknown as EffectBase;
+  const renderer = { compileAsync: () => ({ then: (go: () => void) => go() }), getRenderTarget: () => null, getClearColor: (into: Color) => into, getClearAlpha: () => 1, setRenderTarget: vi.fn(), setClearColor: vi.fn(), render: vi.fn() };
+  const base = { quality: "high", isCalm, wake: vi.fn(), crew: { list: () => actors }, stage: { renderer, shared: createSharedUniforms(), scene, space: { listSurfaces: () => [{ y: 0 }] }, rig: { now: { yaw: 0, pitch: 0.7 }, camera: { position: new Vector3(0, 8, 12) } } } } as unknown as EffectBase;
   const stage = new EffectStage(base);
   const [origin, ...points] = actors.map(({ spot }) => spot.clone().setY(1.2));
   const colors = Object.fromEntries(Object.entries(PALETTE).map(([name, tone]) => [name, new Color(tone)])) as EffectShow["colors"];
@@ -55,6 +57,7 @@ const STEPS: [string, EffectStep][] = [
   ...WAYS.map((way): [string, EffectStep] => [`нитка ${way}`, thread(way, "targets", 3, 0.01, LASTS)]),
   ...LIQUIDS.map((form): [string, EffectStep] => [`рідина ${form}`, pour(form, "targets", 2, 0.3, LASTS)]),
   ...MOTIONS.map((motion): [string, EffectStep] => [`двійник ${motion}`, double("shadow", "targets", motion, [0.5, 0, 0], LASTS)]),
+  ...SPIRITS.flatMap((spirit) => MOTIONS.map((motion): [string, EffectStep] => [`привид ${spirit} ${motion}`, double("ghost", "targets", motion, [0.5, 0, 0], LASTS, { spirit })])),
   ...RIFTS.map(([shape, inside]): [string, EffectStep] => [`розріз ${shape} ${inside}`, rift(shape, inside, "targets", 1, 2, LASTS)]),
   ["прохід у площині стіни", rift("arch", "passage", "targets", 1, 2, LASTS, { onWall: 0.4 })],
   ...BUILDINGS.map((form): [string, EffectStep] => [`споруда ${form}`, build(form, "targets", 3, 2, LASTS)]),

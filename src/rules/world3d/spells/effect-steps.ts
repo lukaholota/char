@@ -141,7 +141,7 @@ export type ThreadStep = Moment & Condition & Place & {
 export type DoubleStep = Moment & Condition & {
   /// center — двійник заклинача стоїть в осередку зони.
   kind: "double"; place: "targets" | "source" | "center";
-  /// solid — у власному одязі, shadow — темна димна матерія барви dark з краєм body, ghost — прозорий, з яскравим обрисом.
+  /// solid — у власному одязі, shadow — темна димна матерія барви dark з краєм body, ghost — привид із диму, світиться лише край обрису.
   look: "solid" | "shadow" | "ghost";
   /// live — рухається разом із тілом, still — завмер у позі першої миті, lag — повторює її із запізненням.
   pose: "live" | "still" | "lag";
@@ -154,6 +154,8 @@ export type DoubleStep = Moment & Condition & {
   size: number;
   opensMs: number;
   glow: number;
+  /// Лише для ghost: soul — бліда душа у важкому димі, echo — змазаний слід кількох копій уздовж руху, ancestor — теплий предок за плечима. Типово ancestor для loom, інакше soul.
+  spirit?: "soul" | "echo" | "ancestor";
 };
 
 /// Рідина з власною поверхнею: заломлює те, що за нею, і блищить.
