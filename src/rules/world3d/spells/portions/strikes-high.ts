@@ -99,7 +99,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(leave("scorch", "targets", 1.1, 3600, 300)),
     SPILL_ON_MISS,
   ], [cast("arcane-gather", 0.4), { name: "eldritch-launch", from: "flight", at: 0, gain: 0.55, place: "source" }, say("necrotic-hit", "targets", 0.85, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 460), castFrom: "finger" },
-  "fizbans-platinum-shield": enchant(paint("#ffffff", "#d0d8e4", "#8a98b0", "#303844"), [say("shield-glass", "source", 0.4), say("shield-block", "targets", 0.45, { at: 300 })], [
+  "fizbans-platinum-shield": enchant(paint("#ffffff", "#d0d8e4", "#8a98b0", "#303844"), [say("shield-glass", "source", 0.4), say("shield-block", "targets", 0.45, { at: 300 }), say("spirits-rise", "targets", 0.35), say("veil-fall", "targets", 0.35, { at: 1900 })], [
     overgrow("scales", "body", 1, 3400, { opensMs: 1700, glow: 0.5 }),
     limb("wings", "hide", "targets", 2.2, 2200, { opensMs: 800, glow: 0.4 }),
   ]),
