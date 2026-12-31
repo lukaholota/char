@@ -10,6 +10,7 @@ import { BodyShapes } from "./body-shapes";
 import { EffectBlocks } from "./effect-blocks";
 import { EffectClock } from "./effect-clock";
 import { EffectBands } from "./effect-bands";
+import { EffectBreakers } from "./effect-breakers";
 import { EffectClouds } from "./effect-clouds";
 import { EffectCrystals } from "./effect-crystals";
 import type { EffectCue, EffectTarget } from "./effect-cue";
@@ -80,6 +81,7 @@ export class EffectStage {
   readonly bands: EffectBands;
   readonly threads: EffectThreads;
   readonly liquids: EffectLiquids;
+  readonly breakers: EffectBreakers;
   readonly globes: EffectGlobes;
   readonly whirlpools: EffectWhirlpools;
   readonly gusts: EffectGusts;
@@ -135,6 +137,7 @@ export class EffectStage {
     const tools = { shared, clock: this.clock, depth: this.depth, noise: this.noise };
     this.threads = new EffectThreads(this.clock, shared, this.depth);
     this.liquids = new EffectLiquids(this.clock, shared, this.depth, this.noise);
+    this.breakers = new EffectBreakers(this.clock, shared, this.depth, this.noise, base.isCalm);
     this.globes = new EffectGlobes(this.clock, shared, this.depth, this.noise);
     this.whirlpools = new EffectWhirlpools(this.clock, shared, this.depth, this.noise);
     this.gusts = new EffectGusts(this.clock, shared, this.depth, this.noise);
@@ -352,7 +355,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.globes, this.whirlpools, this.gusts, this.blocks, this.rifts];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.breakers, this.globes, this.whirlpools, this.gusts, this.blocks, this.rifts];
   }
 
   private listMeshes() {

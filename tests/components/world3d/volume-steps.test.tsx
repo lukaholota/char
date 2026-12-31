@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EffectStage, type EffectBase, type EffectShow } from "@/components/games/world3d/effects/effect-stage";
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
+import { FLASH_SECONDS } from "@/rules/world3d/combat/impacts";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, react, rift, thread, fume } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, inscribe, limb, pour, react, rift, thread, fume, wind } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
-const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"];
-const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool"];
+const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"];
+const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller"];
 const GASES = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const;
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const SPIRITS = ["soul", "echo", "ancestor"] as const;
@@ -102,6 +103,18 @@ it("рука тримає долоню, поки до неї тягнуться 
   expect(actors[0].figure.offerPalm).toHaveBeenCalled();
 });
 
+it("здриг від чар не запалює спалах удару вдруге", () => {
+  const { stage, show, actors } = openShow(false, true);
+  const strike = vi.fn();
+  Object.assign(stage.base.crew, { strike });
+  Object.assign(actors[1], { blow: { at: FLASH_SECONDS / 2, stopSeconds: 0.05, tint: new Color(0.2, 0.2, 0.2) } });
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, show, react("freeze", 1, LASTS)));
+  stage.update(0.2);
+  expect(strike.mock.calls[0][1].tint.r).toBeCloseTo(0.1);
+  stage.dispose();
+});
+
 describe("зникнення справжньої постаті", () => {
   const vanish = (isCalm: boolean) => {
     const { stage, show, actors } = openShow(isCalm, true);
@@ -137,4 +150,12 @@ describe("зникнення справжньої постаті", () => {
     closed.stage.dispose();
     closed.expectWhole();
   });
+});
+
+it("хвиля вітру від аури котиться туди, куди дивиться заклинач", () => {
+  const { stage, show } = openShow(false, true);
+  const blow = vi.spyOn(stage.bands, "wind");
+  const aura = { ...show, volume: { shape: "sphere", at: [0, 0, 0], size: 9000 } } as unknown as EffectShow;
+  stageStep(stage, aura, wind("front", "source", 1, 4, 0.5, LASTS));
+  expect(blow.mock.calls.map(([{ turns }]) => turns)).toEqual([Math.PI / 2]);
 });
