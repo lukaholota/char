@@ -2,9 +2,9 @@ import { Color, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 import type { FireWall } from "@/components/games/world3d/effects/effect-flames";
 import type { EffectShow, EffectStage } from "@/components/games/world3d/effects/effect-stage";
-import { burnTongues } from "@/components/games/world3d/effects/stage-flames";
+import { blowStream, burnTongues } from "@/components/games/world3d/effects/stage-flames";
 import type { TonguesStep } from "@/rules/world3d/spells/effect-steps";
-import { lick } from "@/rules/world3d/spells/presentation-parts";
+import { lick, stream } from "@/rules/world3d/spells/presentation-parts";
 import { toMm } from "@/rules/world3d/units";
 import type { SpellVolume } from "@/rules/world3d/volumes";
 
@@ -55,5 +55,28 @@ describe("стіна вогню", () => {
     expect(burn(WALL).embers).toBeGreaterThan(0);
     const calm = burn(WALL, true);
     expect([calm.embers, calm.walls[0].isCalm]).toEqual([0, true]);
+  });
+});
+
+describe("струмінь вогню", () => {
+  const blow = (course?: "fall") => {
+    const palm = new Vector3(1, 1.2, 2), target = new Vector3(6, 1.1, 0), color = new Color("#ffffff");
+    const stage = { base: { stage: { rig: { now: { yaw: 0.7 } } } }, flames: { light: vi.fn(), hold: vi.fn() }, follow: vi.fn() };
+    const show = { from: palm, findPalm: () => palm, origin: palm, roll: () => 0.5, colors: { core: color, body: color, dark: color }, isCalm: true };
+    blowStream(stage as unknown as EffectStage, show as unknown as EffectShow, stream("bright", 0.1, 900, 26, { course }), target, 0, 0.3);
+    const [{ from, to }] = stage.flames.light.mock.calls[0] as [{ from: Vector3; to: Vector3 }];
+    return { from, to, target, palm, follows: stage.follow.mock.calls.length };
+  };
+
+  it("з руки летить від долоні й тримається її", () => {
+    const { from, palm, follows } = blow();
+    expect([from.distanceTo(palm), follows]).toEqual([0, 1]);
+  });
+
+  it("падає на ціль згори й не тягнеться за долонею", () => {
+    const { from, to, target, follows } = blow("fall");
+    expect(from.y - target.y).toBeGreaterThan(3);
+    expect(Math.hypot(from.x - target.x, from.z - target.z)).toBeLessThan(1);
+    expect([to.distanceTo(target) < 0.2, follows]).toEqual([true, 0]);
   });
 });
