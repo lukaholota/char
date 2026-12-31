@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildArrival, buildShot, burst, circle, enchant, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon, react, lick } from "./presentation-parts";
+import { buildArrival, buildShot, burst, circle, enchant, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon, react, lick, figure } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
 const WILD = paint("#e9dcc0", "#6e5236", "#6f6338", "#1f160e");
@@ -61,7 +61,7 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
     burst("center", "ball", 90, 12, { opensMs: 260, lasts: 760, pull: 0, size: 0.022 }),
     ...[120, 620, 1150, 1650, 2150].map((at) => onHit({ kind: "beam", from: "impact", at, lasts: 450, path: "jagged", along: "targets", width: 0.022, branches: 3 })),
     onHit(lick("bright", "targets", 7, 0.09, 0.07, 2300, { at: 250, on: "head" })),
-    onHit(thread("knot", "targets", 4, 0.008, 2000, { at: 500, on: "head", radius: 0.2, glow: 1.5, opensMs: 200, pulse: 1 })),
+    onHit(thread("knot", "targets", 5, 0.015, 2000, { at: 500, on: "head", radius: 0.25, glow: 1.5, opensMs: 200, pulse: 1 })),
     onHit(react("flinch", 0.8, 350, { at: 1500 })),
     onHit(react("shake", 1, 1500, { at: 200 })),
     lightUp("center", 1.6, 9, 420),
@@ -73,13 +73,15 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   /// Слово спалахує навколо заклинача й печеться на кожному, кого він обрав.
   "word-of-radiance": present("burst", paint("#fff6d8", "#ffd878", "#e8902c", "#64481c"), [
     gather(0.16, 14),
+    figure("rays", "source", 1.52, 1100),
     lightUp("source", 4.5, 5, 600),
     burst("source", "ball", 70, 3.2, { lasts: 520, pull: 0, size: 0.04, tint: "body" }),
     leave("ring", "source", 1.6, 900),
     leave("light", "source", 1.5, 800),
-    onHit(lick("bright", "targets", 16, 0.26, 0.18, 1100, { at: 200 })),
-    onHit(lightUp("targets", 3, 2.4, 500, { at: 200 })),
-    onHit(react("flinch", 0.9, 350, { at: 220 })),
-    onHit({ ...leave("scorch", "targets", 1, 2000, 250), at: 200 }),
+    onHit(figure("rays", "targets", 0.8, 800, { at: 300 })),
+    onHit(lick("bright", "targets", 14, 0.28, 0.18, 800, { at: 300 })),
+    onHit(lightUp("targets", 3.4, 2.4, 500, { at: 300 })),
+    onHit(react("flinch", 0.9, 350, { at: 320 })),
+    onHit({ ...leave("scorch", "targets", 1, 1900, 250), at: 700 }),
   ], [say("radiant-hit", "center", 0.7), say("mock-voice", "source", 0.3)]),
 };
