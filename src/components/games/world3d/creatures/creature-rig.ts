@@ -11,7 +11,7 @@ const [BONE, PLACE] = [new Matrix4(), new Matrix4()];
 const ONE = new Vector3(1, 1, 1);
 const SWELL = new Vector3();
 
-export type LegChain = { upper: number; lower: number; distal: number; paw: number; girdle: number; parent: number; restWay: Vector3; restBend: Vector3; restDistal: Vector3; side: Vector3; long: [number, number, number]; home: Vector3 };
+export type LegChain = { upper: number; lower: number; distal: number; paw: number; girdle: number; parent: number; restWay: Vector3; restBend: Vector3; restDistal: Vector3; distalSlope: number; side: Vector3; long: [number, number, number]; home: Vector3 };
 
 /// Скелет істоти в її власному просторі: у спокої всі кістки без поворотів, тож поворот кістки — це поворот частини тіла. Pitch додатний нахиляє вперед-донизу, yaw — ліворуч істоти (+X).
 export class CreatureRig {
@@ -167,7 +167,7 @@ export class CreatureRig {
     // Нога, розставлена вбік (павук), згинається у власній площині; нога під тілом — у площині кроку.
     const isSprawled = Math.abs(outward.x) > this.rest[upper].y * 0.6;
     const side = isSprawled ? new Vector3(0, 1, 0).cross(outward).normalize().negate() : AXIS_X.clone();
-    return { upper, lower, distal, paw, girdle: girdle ? this.find(girdle) : -1, parent: this.parents[upper], restWay, restBend, restDistal: d.clone().sub(c), side, long: [a.distanceTo(b), b.distanceTo(c), c.distanceTo(d)], home: d.clone() };
+    return { upper, lower, distal, paw, girdle: girdle ? this.find(girdle) : -1, parent: this.parents[upper], restWay, restBend, restDistal: d.clone().sub(c), distalSlope: MathUtils.radToDeg(Math.atan2(c.y - d.y, d.z - c.z)), side, long: [a.distanceTo(b), b.distanceTo(c), c.distanceTo(d)], home: d.clone() };
   }
 }
 

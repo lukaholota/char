@@ -4,6 +4,35 @@
  "status": "prototype",
  "models": [
   {
+   "name": "bear",
+   "triangles": [
+    {
+     "b": 19266,
+     "c": 24000
+    },
+    {
+     "b": 5600,
+     "c": 7800
+    },
+    {
+     "b": 2700,
+     "c": 1120
+    }
+   ],
+   "files": [
+    {
+     "file": "bear.bin",
+     "bytes": 253652,
+     "sha256": "d922364a90dc00be0ef13a305efd30cf2646786ce01539862aeb6d23c26c3a07"
+    },
+    {
+     "file": "bear-near.bin",
+     "bytes": 597998,
+     "sha256": "4d0d90202aab1d5d70a265277ee578fdaf9b55f164607f67aceb486c5ca3f0da"
+    }
+   ]
+  },
+  {
    "name": "beholder",
    "triangles": [
     {

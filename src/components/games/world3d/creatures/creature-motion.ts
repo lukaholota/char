@@ -292,7 +292,7 @@ export class CreatureMotion implements BodyMotion {
       let paw = Math.max(0, behind - 0.22) * 70 + swing * 46 - (foot.swing > 0.72 ? 14 * (foot.swing - 0.72) / 0.28 : 0);
       if (this.isCrawler) [fold, paw] = [swing * 26, swing * 18];
       if (this.arms) [fold, paw] = [Math.max(0, behind) * 58 + swing * 24, Math.max(0, behind - 0.15) * -20 + swing * 10];
-      if (!this.isCrawler) [fold, paw] = [MathUtils.lerp(fold, crouch.fold, lowered), paw * (1 - lowered)];
+      if (!this.isCrawler) [fold, paw] = [MathUtils.lerp(fold, Math.max(crouch.fold, -leg.distalSlope), lowered), paw * (1 - lowered)];
       goal.z += crouch.ahead[leg.home.z > this.center.z ? 0 : 1] * this.legLength * lowered;
       if (this.aloft > 0) [fold, paw] = this.dangleLeg(leg, at, goal, fold, paw);
       const isStriking = isPawing && at < (this.isCrawler ? 2 : 1);

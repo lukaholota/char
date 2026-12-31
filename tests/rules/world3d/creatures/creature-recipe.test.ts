@@ -58,6 +58,15 @@ describe("моделі бестіарію", () => {
     expect(findCreatureModel("giant-constrictor-snake", "GARGANTUAN")!.scale).toBeLessThanOrEqual(3);
   });
 
+  it("ведмеді ділять одне тіло, а різняться забарвленням і зростом", () => {
+    const bears = ["black-bear", "brown-bear", "polar-bear"].map((key) => findCreatureModel(key)!);
+    expect(bears.map(({ body }) => body)).toEqual(["bear", "bear", "bear"]);
+    expect(new Set(bears.map(({ dyes }) => dyes)).size).toBe(3);
+    const [black, brown, polar] = bears.map(({ scale }) => scale);
+    expect(black).toBeLessThan(brown);
+    expect(brown).toBeLessThan(polar);
+  });
+
   it("барвники записані кольорами", () => {
     for (const { main, pale, dark, warm, leather, horn, eye } of Object.values(DYES)) for (const color of [main, pale, dark, warm, leather, horn, eye]) expect(color).toMatch(/^#[0-9a-f]{6}$/);
     expect(Object.keys(BODIES) as BodyName[]).toContain("wolf");
