@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, rift, say, thread, toss } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, rift, say, thread, toss, drape, pour, prop } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
@@ -24,13 +24,21 @@ const raise = (form: FigureStep["form"], size: number, lasts: number, motion: Fi
 const pulse = (place: CirclesStep["place"], at: number, lasts: number): CirclesStep => ({ ...circle("sigil", place, 0.75, 6, 2, lasts), at });
 const hoop = (radius: number, at: number): CirclesStep => ({ ...circle("wrap", "center", radius, 0, 1, 3600), at });
 
+const WAVE_CRESTS = [
+  { at: 100, ahead: 2.2, width: 3.6, height: 1.2, lasts: 900 },
+  { at: 450, ahead: 1.1, width: 4.2, height: 2, lasts: 900 },
+  { at: 800, ahead: 0, width: 4.6, height: 2.8, lasts: 1500 },
+] as const;
+
 export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "light": present("touch", LAMP, [
     gather(0.1, 10),
-    figure("glint", "center", 0.26, 3800),
-    puff("glow", "center", 0.75, 3800, 700, { strength: 0.9, swirl: 0.2 }),
-    leave("light", "center", 2.6, 4200, 800),
-    lightUp("center", 3, 8, 2600),
+    burst("source", "cone", 30, 7, { lasts: 700, pull: 0, size: 0.03, tint: "core" }),
+    prop("sword", "metal", "center", "ground", 1.7, 4800, { turn: -0.7, radius: 0.6, lift: -0.08, points: "down", motion: "open", opensMs: 200, tint: "dark", trim: "edge" }),
+    prop("sword", "light", "center", "ground", 1.73, 4300, { at: 500, turn: -0.7, radius: 0.6, lift: -0.08, points: "down", motion: "hang", opensMs: 900, tint: "body", trim: "core", glow: 0.7 }),
+    puff("glow", "center", 0.9, 4000, 900, { at: 500, strength: 0.35, swirl: 0.2 }),
+    burst("center", "ball", 36, 1.1, { at: 550, pull: 0, size: 0.03, lasts: 3400, tint: "core" }),
+    { ...lightUp("center", 3.5, 10, 3600), at: 450 },
   ], [say("radiant-hit", "center", 0.45)]),
   "linked-glyphs": present("touch", LINKED, [
     gather(0.12, 10),
@@ -147,10 +155,11 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   ], [say("arcane-hit", "center", 0.45), say("weave-hum", "center", 0.4, { at: 500 })]),
   "tidal-wave": present("cast", SURF, [
     gather(0.16, 14),
-    raise("wave", 1.7, 2800, "drop"),
-    puff("mist", "center", 2.2, 2600, 500, { at: 300, strength: 0.6, swirl: 0.4 }),
-    burst("center", "fan", 120, 8, { at: 350, lasts: 1300, pull: 7, size: 0.05, tint: "core" }),
-    toss("shard", "center", "fan", 40, 7, 0.08, { at: 450, lasts: 1500, pull: 9 }),
-    leave("slick", "center", 2.6, 5200, 700),
+    ...WAVE_CRESTS.map(({ at, ahead, width, height, lasts }) => ({ ...drape("murk", "upright", "center", width, height, lasts, { at, motion: "rise", bend: 2.2, turn: Math.PI, radius: -ahead - width / 2.2, opacity: 1, tint: "body", trim: "core" }) })),
+    pour("crown", "center", 7, 0.65, 1200, { at: 1200, radius: 1.5, clear: 0.5, foam: 0.8 }),
+    burst("center", "fan", 160, 8, { at: 1100, lasts: 1300, pull: 7, size: 0.06, tint: "core" }),
+    toss("shard", "center", "fan", 50, 7, 0.09, { at: 1250, lasts: 1500, pull: 9 }),
+    puff("mist", "center", 2.2, 2000, 500, { at: 1300, strength: 0.4, swirl: 0.5 }),
+    leave("slick", "center", 2.8, 5200, 900),
   ], [say("step-puddle", "center", 0.9), say("body-fall", "center", 0.6, { at: 350 })]),
 };

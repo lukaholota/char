@@ -1,10 +1,23 @@
 import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, SlashStep } from "../effect-steps";
-import { burst, circle, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, toss, FLAME, ACID } from "../presentation-parts";
+import { burst, circle, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, toss, prop, FLAME, ACID } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
 const hear = (name: string, gain: number, at = 0) => say(name, "center", gain, { at });
 const sweep = (form: SlashStep["form"], size: number, at: number, lasts: number): SlashStep => ({ kind: "slash", from: "impact", at, lasts, form, size });
+
+const LOCK_METAL = { turn: 0, motion: "open", opensMs: 220 } as const;
+const WISPS = [
+  { turn: -1.2, radius: 1.3, lift: 0.2, turns: 0.2, size: 0.4, flashAt: 300 },
+  { turn: 0.5, radius: 0.9, lift: 1.35, turns: -0.24, size: 0.32, flashAt: 1000 },
+  { turn: 1.9, radius: 1.7, lift: -0.3, turns: 0.15, size: 0.46, flashAt: 1700 },
+  { turn: 3.6, radius: 1.2, lift: 0.8, turns: -0.18, size: 0.36, flashAt: 2600 },
+] as const;
+const floatWisp = ({ turn, radius, lift, turns, size, flashAt }: (typeof WISPS)[number]): EffectStep[] => {
+  const orbit = (at: number, ball: number, lasts: number, tint: "core" | "body") =>
+    prop("orb", "light", "center", "body", ball, lasts, { at, turn: turn + turns * Math.PI * 2 * (at / 1000), radius, lift, turns, tint, trim: "body", glow: 1, motion: "open", opensMs: 300 });
+  return [orbit(0, size, 5600, "body"), orbit(flashAt, size * 1.4, 900, "core"), { ...lightUp("center", 2.4, 5, 320), at: flashAt }];
+};
 
 export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "alarm": stage("zone", paint("#fffbe8", "#e8d8a0", "#9a8650", "#3a331f"), [
@@ -13,11 +26,14 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     lightUp("center", 1.4, 4, 260),
   ], [hear("weave-hold", 0.5), hear("shield-glass", 0.45, 450)]),
 
-  "arcane-lock": stage("touch", paint("#fff6d8", "#c89bff", "#6a3fc0", "#1c1030"), [
-    figure("gear", "center", 0.8, 3000, { motion: "close", stands: "floor" }),
-    figure("lock", "center", 0.45, 2600, { at: 650, stands: "floor" }),
-    rune("palm", "center", 0.8, 8, 2),
-    lightUp("center", 2, 3, 420),
+  "arcane-lock": stage("touch", paint("#fff0c8", "#8d97a6", "#4a505e", "#121016"), [
+    prop("shield", "metal", "center", "body", 0.85, 4200, { ...LOCK_METAL, lift: 0.15, tint: "body", trim: "edge", glow: 0.15 }),
+    prop("ring", "metal", "center", "body", 0.6, 4200, { turn: Math.PI, radius: 0.03, lift: 0.64, points: "out", motion: "fall", opensMs: 560, tint: "edge", trim: "body" }),
+    prop("orb", "metal", "center", "body", 0.15, 4000, { ...LOCK_METAL, at: 200, radius: 0.15, lift: 0.24, tint: "dark", trim: "dark" }),
+    prop("shard", "metal", "center", "body", 0.24, 4000, { ...LOCK_METAL, at: 200, radius: 0.15, lift: 0.11, points: "down", tint: "dark", trim: "dark" }),
+    burst("center", "inward", 60, 1, { at: 200, lasts: 900, pull: 0, size: 0.03, tint: "core" }),
+    { ...lightUp("center", 3, 4, 500), at: 620 },
+    burst("center", "ball", 40, 2.4, { at: 620, lasts: 900, pull: 3, size: 0.03, tint: "core" }),
   ], [hear("weave-hum", 0.45), hear("door-close", 0.7, 550)]),
 
   "catapult": present("projectile", paint("#a58862", "#8a6c48", "#5e4a32", "#2c2218"), [
@@ -66,11 +82,8 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("arcane-gather", 0.45), hear("heal-breath", 0.5, 700)]),
   "dancing-lights": stage("zone", paint("#fffbe6", "#ffe58a", "#7ec8ff", "#2a2c48"), [
     puff("glow", "center", 0.5, 5600, 600, { swirl: 0.4, strength: 0.2 }),
-    burst("center", "swirl", 9, 0.9, { pull: 0, size: 0.28, lasts: 6500 }),
-    burst("center", "swirl", 7, 0.6, { pull: -0.15, size: 0.2, lasts: 6500, tint: "edge" }),
-    burst("center", "swirl", 5, 1.2, { pull: -0.35, size: 0.22, lasts: 5200, tint: "core" }),
-    ...[250, 950, 1650].map((at) => ({ ...lightUp("center", 2.2, 4, 280), at })),
-    ...(["floor", "overhead", "chest"] as const).map((stands, turn) => figure("star", "center", 0.3, 4200, { at: 250 + turn * 700, stands })),
+    burst("center", "swirl", 24, 0.6, { pull: -0.15, size: 0.03, lasts: 5200, tint: "core" }),
+    ...WISPS.flatMap(floatWisp),
   ], [hear("missile-note", 0.45, 250), hear("missile-note", 0.35, 950), hear("missile-note", 0.45, 1650)]),
   "distort-value": stage("touch", paint("#fff2b8", "#d9a52e", "#3f9a82", "#1f3a30"), [
     figure("coin", "center", 0.65, 3400, { motion: "turn", stands: "floor" }),

@@ -1,24 +1,38 @@
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, prop } from "../presentation-parts";
 
 const arrive = (palette: EffectPalette, sounds: readonly (readonly [name: string, at: number])[], steps: readonly EffectStep[]) =>
   present("summon", palette, [gather(0.18, 18), ...steps], sounds.map(([name, at]) => say(name, "center", 0.65, { at })));
 const showGlyph = (form: FigureStep["form"], size: number, lasts: number, more: Partial<FigureStep> = {}) => figure(form, "center", size, lasts, more);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 
-const liftObject = (form: FigureStep["form"], side: number, ahead: number, at: number): EffectStep[] => [
-  showGlyph(form, 0.8, 1500, { at, stands: "floor", shift: [side + 0.3, ahead + 0.4], tint: "edge" }),
-  showGlyph(form, 0.8, 2200, { at: at + 450, stands: "floor", shift: [side, ahead], motion: "swing", tint: "core" }),
-];
+const WAKING_OBJECTS = [
+  { form: "sword", matter: "metal", size: 1.6, turn: -0.7, radius: 1.9, lift: 0.4, motion: "swing", tint: "body", trim: "edge" },
+  { form: "jug", matter: "stone", size: 1, turn: -0.25, radius: 0.5, lift: 0.1, motion: "tremble", tint: "edge", trim: "body" },
+  { form: "candle", matter: "metal", size: 1.2, turn: -2.35, radius: 1.5, lift: 0.6, motion: "swing", tint: "body", trim: "core" },
+  { form: "bell", matter: "metal", size: 1, turn: 2.5, radius: 1.6, lift: 0.8, motion: "swing", tint: "body", trim: "edge" },
+  { form: "shield", matter: "wood", size: 1.25, turn: 0.7, radius: 1.8, lift: 0.2, motion: "tremble", tint: "edge", trim: "body" },
+] as const;
+const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim }: (typeof WAKING_OBJECTS)[number], index: number): EffectStep[] => {
+  const jerksAt = 850 + index * 280;
+  const course = { turn, radius, tint, trim, opensMs: 150 };
+  return [
+    prop(form, matter, "center", "ground", size, jerksAt + 100, { ...course, points: "out", motion: "open" }),
+    prop(form, matter, "center", "body", size, 4600 - jerksAt, { ...course, at: jerksAt, lift, motion, glow: 0.12 }),
+    later(jerksAt, lightUp("center", 1.8, 4, 220)),
+    later(jerksAt, toss("grain", "center", "rise", 8, 2.2, 0.05, { lasts: 700, pull: 8, tint: "edge" })),
+  ];
+};
 const stampPaw = (side: number, ahead: number, at: number) => showGlyph("paw", 0.55, 2600 - at / 2, { at, stands: "ground", motion: "drop", shift: [side, ahead], tint: "core" });
 const stampHoof = (side: number, ahead: number, at: number) => showGlyph("moon", 0.5, 2200, { at, stands: "ground", motion: "drop", shift: [side, ahead] });
-const raiseSkull = (side: number, ahead: number) => showGlyph("skull", 0.5, 2700, { stands: "floor", shift: [side, ahead], tint: "core" });
+const CORPSE_PLACES = [[-1.7, -0.2], [-0.9, 1], [0.1, -1], [1, 0.9], [1.7, -0.3]] as const;
 const linkShackle = (side: number, ahead: number) => showGlyph("chain", 0.65, 2700, { at: 250, stands: "floor", motion: "shatter", shift: [side, ahead] });
 
 export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "animate-objects": arrive(paint("#fff0d0", "#e2a24c", "#6a3fb0", "#141020"), [["step-wood", 0], ["arcane-gather", 450], ["step-metal", 800]], [
-    ...liftObject("cup", -1.9, 0, 0), ...liftObject("hammer", 0, -1.3, 250), ...liftObject("book", 1.9, 0, 500),
-    leave("dust", "center", 1.4, 2600, 500),
+  "animate-objects": arrive(paint("#ffe2a8", "#aab6c6", "#8a5a30", "#141020"), [["step-wood", 0], ["arcane-gather", 450], ["step-metal", 800]], [
+    burst("source", "cone", 60, 8, { lasts: 900, pull: 0, size: 0.035, tint: "core" }),
+    ...WAKING_OBJECTS.flatMap(wakeObject),
+    leave("dust", "center", 2.2, 3400, 700),
   ]),
   "awaken": present("touch", paint("#ffe9a0", "#e0a63a", "#4f7a2c", "#1d2a12"), [
     gather(0.14, 12),
@@ -49,10 +63,12 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     showGlyph("tree", 0.9, 2600, { stands: "floor", shift: [0, 1.1], tint: "edge" }),
     leave("roots", "center", 1.8, 3200, 800),
   ]),
-  "danse-macabre": arrive(paint("#f2ffe0", "#8fd0a0", "#3a6a58", "#07120e"), [["necrotic-hit", 0], ["heavy-thump", 0], ["heavy-thump", 600]], [
-    raiseSkull(-1.6, -0.3), raiseSkull(-0.8, 0.5), raiseSkull(0, -0.5), raiseSkull(0.8, 0.5), raiseSkull(1.6, -0.3),
-    showGlyph("bones", 0.9, 2700),
-    puff("murk", "center", 1.8, 2400, 500, { swirl: 0.2, strength: 0.45 }), leave("pool", "center", 1.8, 3000, 600),
+  "danse-macabre": arrive(paint("#f2ecd4", "#6a9a7c", "#3a5a48", "#07120e"), [["necrotic-hit", 0], ["heavy-thump", 0], ["heavy-thump", 600]], [
+    ...CORPSE_PLACES.map(([side, ahead]) => double("shadow", "center", "stand", [side, ahead, 0], 4400, { opensMs: 1500, glow: 0.35 })),
+    prop("bone", "bone", "center", "ground", 0.75, 4600, { count: 9, radius: 1.3, points: "out", motion: "tremble", tint: "core" }),
+    toss("grain", "center", "rise", 70, 3.4, 0.07, { lasts: 1600, pull: 9, tint: "dark" }),
+    ...[1500, 2100, 2700].flatMap((at) => [later(at, lightUp("center", 2.6, 6, 260)), toss("grain", "center", "rise", 26, 2.2, 0.07, { at, lasts: 900, pull: 9, tint: "edge" })]),
+    puff("murk", "center", 2.4, 4000, 500, { swirl: 0.3, strength: 0.4 }), leave("pool", "center", 2.4, 4600, 600),
   ]),
   "find-greater-steed": arrive(paint("#ffffff", "#ffe6a8", "#8fb8e8", "#3a3a52"), [["step-stone", 0], ["step-stone", 140], ["step-stone", 280], ["radiant-hit", 500]], [
     stampHoof(-2, -0.8, 0), stampHoof(-1.3, -0.2, 130), stampHoof(-0.8, -0.6, 260), stampHoof(-0.2, 0, 390),

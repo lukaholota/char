@@ -1,14 +1,20 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss, plate } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss, plate, double, overgrow, pour, prop } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const sign = (form: FigureStep["form"], stands: FigureStep["stands"], size: number, lasts: number, more: Partial<FigureStep> = {}) => figure(form, "source", size, lasts, { stands, ...more });
-const listAround = (count: number, radius: number) => Array.from({ length: count }, (_, index): readonly [number, number] => {
-  const angle = (index / count) * Math.PI * 2;
-  return [Math.cos(angle) * radius, Math.sin(angle) * radius];
-});
 
+const CROWN_STARS = Array.from({ length: 7 }, (_, index) => ({ at: index * 130, turn: (index / 7) * Math.PI * 2, size: index % 2 ? 0.3 : 0.38, lift: index % 2 ? 1.08 : 1.2 }));
+const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index: number): EffectStep[] => {
+  const turns = 0.14;
+  const course = { at, turn: turn + turns * Math.PI * 2 * (at / 1000), turns, radius: 0.55, lift, motion: "open", glow: 1 } as const;
+  return [
+    prop("star", "light", "source", "body", size, 4600 - at, { ...course, tint: index % 3 ? "body" : "edge", trim: "core" }),
+    prop("orb", "light", "source", "body", size * 0.3, 4600 - at, { ...course, tint: "core" }),
+    later(at, lightUp("source", 1.6, 3, 220)),
+  ];
+};
 export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "contaminated-power": stage("body", paint("#f4ffb8", "#b4e434", "#8c32b4", "#160a22"), [say("necrotic-hit", "source", 0.4), say("weave-hum", "source", 0.45, { at: 500 })], [
     sign("fist", "chest", 0.95, 3200, { shift: [0.95, 0], tint: "edge" }),
@@ -27,8 +33,8 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(1300, sign("nerves", undefined, 1.4, 700, { tint: "core" })),
   ]),
   "crown-of-stars": stage("aura", paint("#fffef2", "#bcccff", "#ffe89c", "#0e1236"), [say("radiant-hit", "source", 0.4), say("spirits-rise", "source", 0.35, { at: 500 })], [
-    ...listAround(7, 1.05).map(([side, ahead], index) => later(index * 130, sign("star", "overhead", index % 2 ? 0.3 : 0.4, 3600 - index * 130, { shift: [side, ahead, (index % 3) * 0.2 - 0.3], motion: "swing", tint: index % 3 ? "core" : "edge" }))),
-    burst("source", "swirl", 70, 0.6, { lasts: 3400, pull: 0, size: 0.045, tint: "body" }),
+    ...CROWN_STARS.flatMap(orbitStar),
+    burst("source", "swirl", 70, 0.6, { lasts: 3800, pull: 0, size: 0.03, tint: "body" }),
   ]),
   "draconic-transformation": stage("body", paint("#ffe2a4", "#dc642c", "#8c2010", "#280a06"), [say("heavy-thump", "source", 0.55, { at: 400 }), say("fire-gather", "source", 0.4)], [
     sign("wings", undefined, 1.35, 3400),
@@ -44,10 +50,12 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(300, leave("ring", "source", 1.8, 2200, 1200)),
     burst("source", "rise", 40, 0.5, { at: 400, lasts: 2800, pull: -0.2, size: 0.03, tint: "core" }),
   ]),
-  eyebite: stage("body", paint("#ecdcff", "#7430ac", "#360e48", "#040008"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
-    sign("eye", undefined, 0.85, 3600),
-    ...([["spiral", 500], ["star", 1400], ["cross", 2300]] as const).map(([form, at]) => later(at, sign(form, "face", 0.24, 900, { shift: [0.75, 0], motion: "turn", tint: "core" }))),
-    puff("murk", "source", 0.9, 3200, 500, { strength: 0.6 }),
+  eyebite: stage("aura", paint("#8a6a9c", "#3a1a4e", "#24082e", "#040008"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
+    pour("runs", "source", 11, 0.04, 4200, { on: "head", clear: 0 }),
+    puff("murk", "source", 0.45, 4200, 500, { strength: 0.45 }),
+    overgrow("veins", "body", 0.25, 3400, { at: 300, place: "source", course: "down", glow: 0.5 }),
+    burst("source", "rise", 40, 0.5, { at: 200, lasts: 3800, pull: -0.3, size: 0.035, tint: "body" }),
+    leave("pool", "source", 0.9, 3400, 900),
   ]),
   "find-the-path": stage("aura", paint("#fffce4", "#ffd44c", "#e48c1a", "#48300a"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
     ...[0, 1, 2, 3].map((index) => later(index * 320, sign("footprints", "ground", 0.95, 3600 - index * 320, { shift: [0.5 + index * 0.55, 0.2 + index * 0.65], tint: index % 2 ? "core" : "body" }))),
@@ -114,11 +122,12 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(900, sign("fist", "overhead", 0.36, 2100, { tint: "edge" })),
     circle("sigil", "source", 1.1, 4, 2, 3000),
   ]),
-  "time-stop": stage("aura", paint("#fff6d4", "#eccc7c", "#8c7cbc", "#181426"), [say("weave-cut", "source", 0.55), say("ice-settle", "source", 0.45, { at: 700 })], [
-    sign("hourglass", undefined, 0.55, 4200),
-    toss("grain", "source", "ball", 90, 1.8, 0.055, { lasts: 6000, pull: 0, tint: "body" }),
-    burst("source", "swirl", 40, 0.05, { lasts: 4000, pull: 0, size: 0.04, tint: "core" }),
-    circle("sigil", "source", 2.2, 12, 2, 4000),
+  "time-stop": stage("aura", paint("#fff6d4", "#eccc7c", "#a8742c", "#181426"), [say("weave-cut", "source", 0.55), say("ice-settle", "source", 0.45, { at: 700 })], [
+    toss("grain", "source", "ball", 110, 2.2, 0.055, { lasts: 9000, pull: 0, tint: "body" }),
+    toss("grain", "source", "fan", 90, 4.4, 0.06, { lasts: 9000, pull: 0, tint: "edge" }),
+    burst("source", "ball", 90, 3.6, { lasts: 9000, pull: 0, size: 0.045, tint: "core" }),
+    leave("dust", "source", 2.8, 5000, 300),
+    lightUp("source", 3.5, 7, 4000),
   ]),
   wish: stage("aura", paint("#ffffff", "#ffd4f6", "#6cdcfc", "#120e3c"), [say("radiant-hit", "source", 0.55, { at: 800 }), say("arcane-hit", "source", 0.55, { at: 1700 })], [
     leave("maze", "source", 2.6, 1500, 300),
