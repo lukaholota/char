@@ -174,7 +174,7 @@ export type RibbonStep = Moment & Condition & {
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
 };
 /// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом,
-/// lift — підіймається на strength метрів (до 1.25), висить і падає під кінець lasts.
+/// lift — підіймається на strength метрів (до 1), висить і падає під кінець lasts.
 export type ReactStep = Moment & Condition & { kind: "react"; place: "targets"; motion: "flinch" | "freeze" | "shake" | "lift"; strength: number };
 
 /// Справжня нитка: скручена, з товщиною, провисанням і власним світлом.
