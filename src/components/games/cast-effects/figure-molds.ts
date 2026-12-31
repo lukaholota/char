@@ -25,7 +25,7 @@ export const carveTentacles = (ctx: Ctx, { stir, open }: BodyPose) => {
 /// Кінь у скоку: згори це круп, боки, шия з гривою на один бік і довга голова; з ніг видно самі копита.
 export const carveHorse = (ctx: Ctx, { stir }: BodyPose) => {
   /// Шия йде вбік дугою, а морда дивиться вперед: пряма товста шия зливалася з тулубом у собаку на боці.
-  const nod = stir * 0.05, neck: readonly At[] = [[0.06, 0.02], [0.27, 0.12 + nod], [0.48, 0.1 + nod]], poll: At = [0.5, 0.09 + nod], nose: At = [0.93, -0.03 + nod * 2];
+  const nod = stir * 0.05, neck: readonly At[] = [[0.06, 0.02], [0.27, 0.12 + nod], [0.48, 0.1 + nod]], poll: At = [0.5, 0.09 + nod], nose: At = [0.88, -0.02 + nod * 2];
   for (const side of SIDES) {
     const kick = side * stir * 0.12;
     carveTube(ctx, [[-0.46, side * 0.13], [-0.62 - kick, side * 0.2], [-0.76 - kick, side * 0.18]], [0.15, 0.07], 0.26);
@@ -38,16 +38,17 @@ export const carveHorse = (ctx: Ctx, { stir }: BodyPose) => {
   pressDark(ctx, () => {
     carveTube(ctx, [[-0.6, 0], [-0.4, 0.01], [-0.24, 0]], [0.02, 0.02], 0.5);
     carveTube(ctx, [[0.1, -0.16], [0.17, 0.02], [0.12, 0.19]], [0.05, 0.05], 0.16);
-    carveTube(ctx, neck, [0.26, 0.17], 0.84);
+    carveTube(ctx, neck, [0.31, 0.19], 0.84);
     carveTube(ctx, [[0.41, 0], [0.43, 0.1 + nod], [0.4, 0.2]], [0.03, 0.03], 0.2);
-    carveTube(ctx, [poll, mixAt(poll, nose, 0.25), mixAt(poll, nose, 0.7), nose], [0.2, 0.1], 0.96);
-    carveMound(ctx, mixAt(poll, nose, 0.95), [0.07, 0.065], 0.7);
+    carveTube(ctx, [poll, mixAt(poll, nose, 0.25), mixAt(poll, nose, 0.7), nose], [0.25, 0.14], 0.96);
+    carveMound(ctx, mixAt(poll, nose, 0.2), [0.16, 0.115], 0.98, -0.28);
+    carveMound(ctx, mixAt(poll, nose, 0.98), [0.055, 0.07], 0.62);
     for (const side of SIDES) carveSpike(ctx, [poll[0] + 0.03, poll[1] + side * 0.07], [poll[0] - 0.08, poll[1] + side * 0.16], 0.08, 0.9);
     for (const side of SIDES) carveMound(ctx, [nose[0] - 0.01, nose[1] + side * 0.028], [0.02, 0.013], 0.1);
-    /// Грива — окремі пасма різної довжини, що спадають на один бік.
-    for (const [share, long, height] of [[0.02, 0.17, 0.14], [0.2, 0.23, 0.3], [0.38, 0.18, 0.16], [0.56, 0.25, 0.32], [0.74, 0.17, 0.18], [0.92, 0.2, 0.3]] as const) {
-      const root: At = [mix(0.08, 0.5, share), mix(0.07, 0.17, Math.sin(share * Math.PI * 0.7)) + nod];
-      carveTube(ctx, [root, [root[0] - 0.05, root[1] + long * 0.6], [root[0] - 0.15, root[1] + long + stir * 0.04]], [0.09, 0.025], height);
+    /// Грива — густі пасма впереміш, що спадають на один бік.
+    for (const [share, long, height] of [[0, 0.12, 0.12], [0.13, 0.17, 0.3], [0.27, 0.13, 0.16], [0.4, 0.2, 0.34], [0.53, 0.15, 0.18], [0.66, 0.19, 0.32], [0.79, 0.12, 0.16], [0.92, 0.15, 0.3]] as const) {
+      const root: At = [mix(0.06, 0.52, share), mix(0.08, 0.17, Math.sin(share * Math.PI * 0.7)) + nod];
+      carveTube(ctx, [root, [root[0] - 0.04, root[1] + long * 0.6], [root[0] - 0.12, root[1] + long + stir * 0.03]], [0.13, 0.05], height);
     }
     carveTube(ctx, [mixAt(poll, nose, 0.3), poll, [0.42, 0.13 + nod]], [0.03, 0.07], 0.2);
   });

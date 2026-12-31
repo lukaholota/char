@@ -88,7 +88,8 @@ function layStones(step: StructureStep, seat: Seat, palette: EffectPalette, seed
 function planStones(form: StructureStep["form"], isIce: boolean, { meters, tall }: Seat, random: () => number): Mason[] {
   if (form === "wall" && !isIce) return layWall(meters, tall, random);
   if (form === "tower") return layTower(meters, tall * TOWER_RISES, random);
-  return planStructure(form, meters, tall, random).flatMap((block) => form === "temple" && block.at[1] === 0 ? layTiles(block, random) : splitCourses(block, random));
+  /// Скати фронтону згори відриваються від храму окремими брусами; його тримають самі уступи.
+  return planStructure(form, meters, tall, random).filter(({ lean }) => form !== "temple" || !lean).flatMap((block) => form === "temple" && block.at[1] === 0 ? layTiles(block, random) : splitCourses(block, random));
 }
 
 const WALL_COURSE = 0.56;
