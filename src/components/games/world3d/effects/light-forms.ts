@@ -30,11 +30,11 @@ float findTriad(vec3 off, float along){
   }
   return dense>0.?dense*(1.-smoothstep(.45,1.,along/uShape.x)):-max(near,.05);
 }
-/// Світло бʼє з землі: порожнє посередині, тож постать стоїть у ньому, а не за ним.
+/// Світло біжить угору вздовж тіла хвилями: порожнє посередині, тож постать стоїть у ньому, а не за ним.
 float findWell(vec3 off, float along){
   float up=along/uShape.x; if(up>open) return -.1; float wide=uPlace.w*(.8+.45*exp(-along*3.4)+.22*up*up), r=length(off)/wide; if(r>1.) return -max((r-1.)*wide,.04);
   vec2 dir=off.xz/max(length(off.xz),.01); vec2 lace=readNoise(vec3(turnBy(dir,flow*.35+along*.5)*.4,along*.16-flow*.5+uTimes.w)), fine=readNoise(vec3(dir*.95,along*.3-flow*.95));
-  streak=smoothstep(.42,.64,lace.x*.55+fine.x*.45); heart=0.; brim=smoothstep(.45,.9,r); return (.05+1.7*streak*streak)*smoothstep(.3,.72,r)*smoothstep(1.,.84,r)*(1.-smoothstep(.4,1.,up+(lace.y-.45)*.5))*(1.+1.4*exp(-along*4.));
+  float run=.5+.5*sin(along*3.4-flow*5.+lace.y*6.); streak=smoothstep(.45,.6,lace.x*.55+fine.x*.45); heart=streak*run; brim=smoothstep(.45,.9,r); return (.02+2.1*streak*streak)*mix(1.,.25+1.6*run*run,FLOW)*smoothstep(.3,.72,r)*smoothstep(1.,.84,r)*(1.-smoothstep(.4,1.,up+(lace.y-.45)*.5))*(1.+1.4*exp(-along*4.));
 }
 /// Смуга сонця з долоні: вузька біля диска, ширшає й несе пил до першої перешкоди.
 float findRay(vec3 o, vec3 off, float along){

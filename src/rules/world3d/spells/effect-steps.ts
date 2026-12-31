@@ -35,8 +35,9 @@ export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "p
 /// Тіла, що стоять на підлозі: funnel — лійка вітру, gas — важка хмара, що повзе по землі, shaft — стовп світла згори.
 export type VolumeLook = "funnel" | "gas" | "shaft";
 /// Норов важкої хмари. heap — купчаста, повзе в усі боки; bank — низький вал, що котиться краєм уперед; seethe — густа маса, що поволі здіймається куполами; steam — цівки зі щілин у землі, що вгорі зливаються в серпанок;
-/// boil — чорні клуби з жаром усередині; shroud — темна баня, з якої проступають обличчя; draft — смуги пилу за вітром, що завертає; surge — чорний вал, що котиться від середини до краю зони.
-export type GasForm = "heap" | "bank" | "seethe" | "steam" | "boil" | "shroud" | "draft" | "surge";
+/// boil — чорні клуби з жаром усередині; shroud — темна баня, з якої проступають обличчя; draft — смуги пилу за вітром, що завертає; surge — чорний вал, що котиться від середини до краю зони;
+/// creep — низька мряка, що повзе від тіла до тіла (meters — півширини, opensMs — один перехід); window — нічна хмара сідає на голову й розкривається вікном у зоряне небо.
+export type GasForm = "heap" | "bank" | "seethe" | "steam" | "boil" | "shroud" | "draft" | "surge" | "creep" | "window";
 /// Норов стовпа світла. beam — рівний стовп із пилом; storm — крутиться полотнищами й сиплеться дощем; triad — три стовпи довкола місця, що спалахують по черзі; well — бʼє з землі вгору довкола постаті;
 /// ray — смуга з долоні вздовж лінії правила до першої перешкоди, tall тоді — її довжина.
 export type LightForm = "beam" | "storm" | "triad" | "well" | "ray";
@@ -195,9 +196,9 @@ export type RibbonStep = Moment & Condition & {
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
 };
 /// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом,
-/// lift — підіймається на strength метрів (до 1), висить і падає під кінець lasts,
+/// lift — підіймається на strength метрів (до 1), висить і падає під кінець lasts; sink — так само грузне в землю,
 /// vanish — розсипається (course: знизу вгору чи згори вниз), його немає, і під кінець lasts воно повертається.
-export type ReactStep = Moment & Condition & { kind: "react"; place: "targets" | "source"; motion: "flinch" | "freeze" | "shake" | "lift" | "vanish"; strength: number; course?: "up" | "down" };
+export type ReactStep = Moment & Condition & { kind: "react"; place: "targets" | "source"; motion: "flinch" | "freeze" | "shake" | "lift" | "sink" | "vanish"; strength: number; course?: "up" | "down" };
 
 /// Справжня нитка: скручена, з товщиною, провисанням і власним світлом.
 export type ThreadStep = Moment & Condition & Place & {
@@ -249,15 +250,15 @@ export type DoubleStep = Moment & Condition & {
 
 /// Рідина з власною поверхнею: заломлює те, що за нею, і блищить.
 export type LiquidStep = Moment & Condition & Place & {
-  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині; whirlpool — вир на землі: вода по пояс, лійка до підлоги посередині; breaker — стояча хвиля, гребінь якої загинається на себе (йде основою стіни, якщо вона є); roller — важкі вали котяться від заклинача й перекидаються.
-  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe" | "whirlpool" | "breaker" | "roller";
+  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині; whirlpool — вир на землі: вода по пояс, лійка до підлоги посередині; breaker — стояча хвиля, гребінь якої загинається на себе (йде основою стіни, якщо вона є); roller — важкі вали котяться від заклинача й перекидаються; mire — камінь тріскає й розтає в густу багнюку.
+  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe" | "whirlpool" | "breaker" | "roller" | "mire";
   /// Скільки корон, струменів, патьоків чи калюж на місці; для roller — скільки гребенів; для bubble і breaker — 1.
   amount: number;
   /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку, висота хвилі.
   size: number;
   /// Розкид довкола місця в метрах; для хвилі — половина її довжини.
   radius: number;
-  /// Для globe — просвіт між кулею й підлогою, для whirlpool — глибина води; метри.
+  /// Для globe — просвіт між кулею й підлогою, для whirlpool — глибина води, для mire — на скільки багнюка вища за підлогу; метри.
   lift?: number;
   on?: BodyPart;
   opensMs: number;

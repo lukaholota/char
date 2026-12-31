@@ -104,7 +104,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("light", "center", 3, 4200, 900),
   ]),
   tsunami: buildZone(BREAKERS, "step-puddle", [
-    pour("roller", "center", 3, 3.2, 4200, { radius: 4.2, opensMs: 800, clear: 0.25, foam: 0.9 }),
+    pour("roller", "center", 1, 3.2, 4200, { radius: 4.2, opensMs: 800, clear: 0.1, foam: 0.9 }),
     leave("slick", "center", 4.5, 5600, 2200),
     react("shake", 0.6, 900, { at: 2600 }),
   ]),
