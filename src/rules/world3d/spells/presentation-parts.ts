@@ -165,7 +165,7 @@ export const drape = (look: SurfaceStep["look"], form: SurfaceStep["form"], plac
 export const figure = (form: FigureStep["form"], place: FigureStep["place"], size: number, lasts: number, more?: Partial<FigureStep>): FigureStep => ({ kind: "figure", from: "impact", at: 0, lasts, place, form, size, ...more });
 /// Струмінь полумʼя від руки до цілі. thickness 0.03–0.15 м: вужче не видно зі столу, ширше — вже конус. burnsMs — скільки горить після дотику.
 export const stream = (burns: FlameMatter, thickness: number, burnsMs: number, metersPerSecond = 26, more: Partial<FlightStep> = {}): FlightStep => fly("straight", "stream", thickness, burnsMs, metersPerSecond, { burns, ...more });
-/// Язики полумʼя: у руці size 0.08–0.2 і spread до 0.05, на тілі size 0.25–0.6 і spread 0.15–0.3. amount до 24.
+/// Язики полумʼя: у руці size 0.08–0.2 і spread до 0.05, на тілі size 0.25–0.6 і spread 0.15–0.3, стіна (row) — size 1.5–6 і spread 0.25. amount до 24.
 export const lick = (burns: FlameMatter, place: TonguesStep["place"], amount: number, size: number, spread: number, lasts: number, more: Partial<TonguesStep> = {}): TonguesStep => ({ kind: "tongues", from: "impact", at: 0, lasts, place, burns, amount, size, spread, ...more });
 /// Рослини: одна на долоні — radius 0 і size 0.1–0.2, кільце довкола постаті — amount 8–24, size 0.2–0.6, radius 0.4–0.8.
 export const grow = (form: GrowthStep["form"], place: GrowthStep["place"], amount: number, size: number, radius: number, lasts: number, more: Partial<GrowthStep> = {}): GrowthStep => ({ kind: "growth", from: "impact", at: 0, lasts, place, form, amount, size, radius, opensMs: Math.round(lasts * 0.35), glow: 0.4, ...more });
@@ -207,7 +207,7 @@ export const shine = (place: CloudStep["place"], meters: number, tall: number, l
   { ...leave("pool", place, meters * 1.25, lasts, 420), at: more.at ?? 0 },
   lightUp(place, 1.1, meters * 1.8, lasts, { at: more.at ?? 0 }),
 ];
-/// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000) і shake (400–2000).
+/// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000), shake (400–2000) і vanish (600–4000: разом із розсипанням і поверненням).
 export const react = (motion: ReactStep["motion"], strength: number, lasts = 300, more: Partial<ReactStep> = {}): ReactStep => ({ kind: "react", from: "impact", at: 0, lasts, place: "targets", motion, strength, when: "hit", ...more });
 /// Іскра від цілі в долоню. crossings 1–5 (непарне — закінчується в долоні), metersPerSecond 4–30, maxMs до 1000 на один переліт.
 export const flyBack = (path: FlightStep["path"], head: "flame" | "dart" | "void", width: number, tailMs: number, metersPerSecond: number, crossings = 1, more: Partial<FlightStep> = {}): FlightStep => fly(path, head, width, tailMs, metersPerSecond, { course: "back", crossings, when: "hit", maxMs: 900, ...more });

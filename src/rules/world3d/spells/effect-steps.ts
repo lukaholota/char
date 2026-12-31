@@ -33,11 +33,16 @@ export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "wo
 export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze";
 /// Тіла, що стоять на підлозі: funnel — лійка вітру, gas — важка хмара, що повзе по землі, shaft — стовп світла згори.
 export type VolumeLook = "funnel" | "gas" | "shaft";
+/// Норов важкої хмари. heap — купчаста, повзе в усі боки; bank — низький вал, що котиться краєм уперед; curl — товсті сувої, що загортаються до середини; steam — окремі цівки пари зі щілин;
+/// boil — чорні клуби з жаром усередині; shroud — темна баня, з якої проступають обличчя; draft — смуги пилу за вітром, що завертає.
+export type GasForm = "heap" | "bank" | "curl" | "steam" | "boil" | "shroud" | "draft";
 /// meters: null — точно межі обʼєму правила.
 export type CloudStep = Moment & Condition & Place & {
   kind: "cloud"; look: CloudLook | VolumeLook; meters: number | null; opensMs: number; swirl: number; strength: number;
   /// Лише для VolumeLook, у метрах: висота тіла й на скільки його верх відходить убік.
   tall?: number; lean?: number;
+  /// Лише для gas; типово heap.
+  form?: GasForm;
   /// Власне світло речовини: 0 — пил, 1 — вогонь.
   glow?: number;
 };
@@ -92,6 +97,8 @@ export type TonguesStep = Moment & Condition & Place & {
   spread: number;
   /// Для targets і source — яка частина тіла горить; типово body: від колін до шиї, а bright тоді горить суцільно від ступень.
   on?: BodyPart;
+  /// Лише bright у center: замість окремих язиків один вогонь на землі — смуга впоперек камери чи кільце. size — висота, spread — половина товщі, meters — довжина смуги або радіус кільця; закляття-стіна в грі горить по своїй лінії й на свою висоту. Остання секунда lasts — лише дим.
+  row?: { shape: "line" | "ring"; meters: number };
 };
 /// Справжні рослини, що проростають і розкриваються: стебло body, пелюстки edge, серцевина й світло core.
 export type GrowthStep = Moment & Condition & Place & {
@@ -111,8 +118,8 @@ export type GrowthStep = Moment & Condition & Place & {
 /// Зміна на самій поверхні: речовина барв dark і edge росте по тілу, обладунку чи зброї, а її свіжий край світиться барвою body.
 export type SkinStep = Moment & Condition & {
   kind: "skin"; place: "targets" | "source";
-  /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно.
-  pattern: "islands" | "veins" | "whole";
+  /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно, blindfold — густе чорнило натікає на очі повʼязкою й повзе патьоками (course, cover і glow для нього не важать), scales — луска дракона виїжджає ряд з-під ряду від ключиць до пояса й ліктів (cover — доки донизу).
+  pattern: "islands" | "veins" | "whole" | "blindfold" | "scales";
   /// З чого суцільне: skin (типово) — воскова шкіра, крізь яку видно одяг; stone — широкі площини з тріщинами; bark — борозни вздовж тіла; metal — гладкий блиск.
   matter?: "skin" | "stone" | "bark" | "metal";
   /// Звідки росте: spots — врізнобій по всьому тілу, up — від ступень, down — від голови; hand — від кривавого відбитка долоні на грудях (лише для veins).
@@ -183,15 +190,17 @@ export type RibbonStep = Moment & Condition & {
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
 };
 /// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом,
-/// lift — підіймається на strength метрів (до 1), висить і падає під кінець lasts.
-export type ReactStep = Moment & Condition & { kind: "react"; place: "targets"; motion: "flinch" | "freeze" | "shake" | "lift"; strength: number };
+/// lift — підіймається на strength метрів (до 1), висить і падає під кінець lasts,
+/// vanish — розсипається (course: знизу вгору чи згори вниз), його немає, і під кінець lasts воно повертається.
+export type ReactStep = Moment & Condition & { kind: "react"; place: "targets" | "source"; motion: "flinch" | "freeze" | "shake" | "lift" | "vanish"; strength: number; course?: "up" | "down" };
 
 /// Справжня нитка: скручена, з товщиною, провисанням і власним світлом.
 export type ThreadStep = Moment & Condition & Place & {
   kind: "thread";
   /// hand — від долоні до цілей; links — від цілі до цілі; ground — від тіла до землі довкола, rise — від землі до тіла;
   /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці.
-  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot";
+  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow";
+  /// spokes — матові гострі вістря вистрілюють із тулуба й ламаються на скалки, brow — пасма тягнуться з чола, рвуться й скручуються; radius — їхня довжина, motion і snaps не діють.
   /// Скільки ниток у пучку (для net не діє) і товщина однієї в метрах.
   count: number; width: number;
   /// Провисання посередині, частка довжини: 0 — натягнута.
@@ -235,15 +244,15 @@ export type DoubleStep = Moment & Condition & {
 
 /// Рідина з власною поверхнею: заломлює те, що за нею, і блищить.
 export type LiquidStep = Moment & Condition & Place & {
-  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині.
-  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe";
-  /// Скільки корон, струменів чи патьоків на місці; для pool і bubble — 1.
+  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині; whirlpool — вир на землі: вода по пояс, лійка до підлоги посередині; breaker — стояча хвиля, гребінь якої загинається на себе (йде основою стіни, якщо вона є); roller — важкі вали котяться від заклинача й перекидаються.
+  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe" | "whirlpool" | "breaker" | "roller";
+  /// Скільки корон, струменів, патьоків чи калюж на місці; для roller — скільки гребенів; для bubble і breaker — 1.
   amount: number;
   /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку.
   size: number;
   /// Розкид довкола місця в метрах.
   radius: number;
-  /// Лише для globe: просвіт між кулею й підлогою.
+  /// Для globe — просвіт між кулею й підлогою, для whirlpool — глибина води; метри.
   lift?: number;
   on?: BodyPart;
   opensMs: number;
