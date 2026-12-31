@@ -3,6 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawTrail } from "./paint-energy";
 import { drawMatter } from "./paint-signs";
+import { isWeapon } from "./paint-weapons";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, listHotColors, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
 
 type CirclesStep = StepOf<"circles">;
@@ -14,11 +15,14 @@ const onArc = ({ x, y }: Spot, radius: number, angle: number): Spot => ({ x: x +
 const listArc = (centre: Spot, radius: number, from: number, to: number, parts: number): Spot[] => Array.from({ length: parts + 1 }, (_, part) => onArc(centre, radius, mix(from, to, part / parts)));
 
 /// Накреслене коло — випалений слід, крізь який пробивається жар. Коло довкола фігури чи аури — живі пасма, що облітають її, а не обруч.
-export const paintCircles: StepPainter<"circles"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
+export const paintCircles: StepPainter<"circles"> = (step, show, seed) => isUnderWeapon(step, show) ? [] : findAnchors(step, show).map((anchor) => {
   const { palette, recipe } = show.presentation, isGround = step.form === "sigil", isBurntIn = isGround && step.place !== "source" && recipe !== "aura" && (step.isRune || step.corners > 2), lasts = step.breaksAt === undefined ? step.lasts : Math.min(step.lasts, step.breaksAt + BREAK_MS);
   const paint = isBurntIn ? burnSigil(step, anchor, palette, createRandom(seed)) : findBodyCircles(step)(step, anchor, palette, createRandom(seed));
   return { layer: isGround ? "ground" : findBodyLayer(anchor), startsAt: anchor.startsAt, lasts, paint };
 });
+
+/// Згори викликана зброя лежить просто на колі, і коло перебиває її обрис.
+const isUnderWeapon = ({ form, place }: CirclesStep, show: Parameters<StepPainter<"circles">>[1]) => form === "sigil" && show.presentation.steps.some((other) => other.kind === "figure" && other.place === place && isWeapon(other.form));
 
 type DrawCircles = (step: CirclesStep, anchor: Anchor, palette: EffectPalette, random: () => number) => CirclesPaint;
 const findBodyCircles = ({ form, corners, place }: CirclesStep): DrawCircles => {
@@ -39,9 +43,9 @@ const closeThorns: DrawCircles = (step, anchor, palette, random) => {
         const share = part / THORN_PARTS;
         return onArc(anchor, mix(tip, root, share), turn + hook * share ** 1.4 + Math.sin(share * 7 + ms / 260 + corner) * 0.03 * share);
       });
-      for (let part = 3; part <= THORN_PARTS; part++) stampSprite(ctx, findSprite("smoke", part + corner, [...soot]), { ...spine[part], size: anchor.radius * mix(0.3, 1.05, part / THORN_PARTS), angle: part + ms / 1400, alpha: 0.5 * shown });
-      fillThorn(ctx, spine, anchor.radius * 0.24, 0, mixColors(palette.dark, "#000000", 0.45), 0.95 * shown);
-      fillThorn(ctx, spine, anchor.radius * 0.24, 0.5, palette.edge, 0.55 * shown);
+      for (let part = 3; part <= THORN_PARTS; part++) stampSprite(ctx, findSprite("smoke", part + corner, [...soot]), { ...spine[part], size: anchor.radius * mix(0.3, 1.05, part / THORN_PARTS), angle: part + ms / 1400, alpha: mix(0.3, 0.8, part / THORN_PARTS) * shown });
+      fillThorn(ctx, spine, anchor.radius * 0.26, 0, mixColors(palette.dark, "#000000", 0.45), 0.95 * shown);
+      fillThorn(ctx, spine, anchor.radius * 0.26, 0.8, palette.body, 0.75 * shown);
       stampSprite(ctx, findSprite("mist", corner, hot), { ...spine[1], size: anchor.radius * 0.55, angle: corner + ms / 900, alpha: 0.6 * shown });
       drawGlow(ctx, spine[0], widenThin(ctx, anchor.radius * 0.42, 8), palette.core, mix(1, 0.6, drives) * shown);
     }
@@ -52,7 +56,7 @@ const closeThorns: DrawCircles = (step, anchor, palette, random) => {
 function fillThorn(ctx: CanvasRenderingContext2D, spine: Spot[], wide: number, lit: number, color: string, alpha: number): void {
   const sides = spine.map((spot, index) => {
     const before = spine[Math.max(0, index - 1)], after = spine[Math.min(spine.length - 1, index + 1)], long = Math.hypot(after.x - before.x, after.y - before.y) || 1, share = index / (spine.length - 1);
-    const half = wide * Math.sin(Math.min(1, share * 1.35) * Math.PI * 0.62), across = { x: (before.y - after.y) / long * half, y: (after.x - before.x) / long * half };
+    const half = wide * Math.sin(share ** 0.7 * Math.PI), across = { x: (before.y - after.y) / long * half, y: (after.x - before.x) / long * half };
     return [{ x: spot.x + across.x, y: spot.y + across.y }, { x: spot.x + across.x * (2 * lit - 1), y: spot.y + across.y * (2 * lit - 1) }];
   });
   ctx.save();
@@ -68,42 +72,51 @@ function fillThorn(ctx: CanvasRenderingContext2D, spine: Spot[], wide: number, l
 const HALO_PARTS = 22;
 /// Німб висить над головою: згори його видно вище обличчя сплющеним колом, що мерехтить і сіє світло вниз.
 const floatHalo: DrawCircles = (step, anchor, palette, random) => {
-  const wide = Math.max(anchor.radius * 0.62, step.radius * findBodyScale(anchor)), parts = Array.from({ length: HALO_PARTS }, random), hot = listHotColors(palette);
+  const wide = Math.max(anchor.radius * 0.8, step.radius * findBodyScale(anchor)), parts = Array.from({ length: HALO_PARTS }, random), hot = listHotColors(palette);
   return (ctx, ms) => {
     const shown = fadeInOut(ms, step.lasts, 260, step.lasts * 0.3), lands = easeOut(ms / 520), middle = { x: anchor.x, y: anchor.y - anchor.radius * mix(2, 1.18, lands) + Math.sin(ms / 460) * 0.03 };
     const at = (turn: number): Spot => ({ x: middle.x + Math.cos(turn) * wide, y: middle.y + Math.sin(turn) * wide * 0.36 });
     stampSprite(ctx, findSprite("glow", 0, [palette.edge, palette.edge]), { ...middle, size: wide * 3.4, stretch: 0.6, alpha: 0.5 * shown, isGlow: true });
     for (const [part, roll] of parts.entries()) {
       const turn = (part + roll * 0.7) / HALO_PARTS * FULL_TURN + ms / 2600, glint = 0.55 + 0.45 * Math.sin(ms / 140 + roll * 20);
-      stampSprite(ctx, findSprite("mist", part, hot), { ...at(turn), size: wide * (0.34 + roll * 0.26), stretch: 0.6, angle: turn + Math.PI / 2, alpha: 0.65 * glint * shown });
+      stampSprite(ctx, findSprite("mist", part, hot), { ...at(turn), size: wide * (0.26 + roll * 0.26), stretch: 0.6, angle: turn + Math.PI / 2, alpha: 0.65 * glint * shown });
     }
     for (let arc = 0; arc < 5; arc++) {
-      const from = arc / 5 * FULL_TURN + ms / 1100 + parts[arc], long = 0.7 + parts[arc + 5] * 0.6;
+      const from = arc / 5 * FULL_TURN + ms / 1100 + parts[arc], long = 1 + parts[arc + 5] * 0.5;
       drawTrail(ctx, Array.from({ length: 9 }, (_, part) => at(from - part / 8 * long)), widenThin(ctx, wide * 0.15, 2.2), "orb", palette, 0.85 * shown);
     }
   };
 };
 
-const CLIMB_PARTS = 20, CLIMB_MS = 820;
-/// Чари обвивають тіло знизу вгору: пасмо виходить з-під ніг, огинає фігуру й тане над головою.
+const CLIMB_PARTS = 26, CLIMB_MS = 900, CLIMB_TURN = 6.4;
+/// Чари обвивають тіло знизу вгору. Видно лише ту частину витка, що йде перед фігурою: цілий виток на пласкій фішці читався як закреслення.
 const climbBody: DrawCircles = (step, anchor, palette, random) => {
-  const reach = anchor.radius * 1.22, hot = listHotColors(palette), streams = Array.from({ length: step.count + 3 }, (_, index) => ({ turn: index / (step.count + 3) * FULL_TURN + random() * 0.8, late: index * 85 + random() * 60, wide: 0.92 + random() * 0.2 }));
+  const reach = anchor.radius * 1.18, hot = listHotColors(palette), amount = step.count + 1, streams = Array.from({ length: amount }, (_, index) => ({ turn: index / amount * FULL_TURN + random() * 0.6, late: index * 130 + random() * 60, wide: 0.94 + random() * 0.14 }));
   return (ctx, ms) => {
     const ends = smooth(step.lasts, step.lasts * 0.72, ms);
     for (const { turn, late, wide } of streams) {
-      const age = ms - late, head = age / CLIMB_MS;
-      if (age <= 0) continue;
-      const at = (share: number): Spot => {
-        const up = Math.min(1.25, Math.max(0, share)), slim = mix(1.18, 0.5, up) * wide;
-        return { x: anchor.x + Math.cos(turn + up * 5.2) * reach * slim, y: anchor.y + Math.sin(turn + up * 5.2) * reach * slim * 0.72 + anchor.radius * mix(0.62, -1.15, up) };
-      };
-      const stream = Array.from({ length: CLIMB_PARTS + 1 }, (_, part) => at(head - part / CLIMB_PARTS * 0.72)), left = ends * smooth(2, 1.25, head), behind = smooth(0.1, -0.5, Math.sin(turn + Math.min(1.25, head) * 5.2));
-      for (let part = 1; part <= CLIMB_PARTS; part += 3) stampSprite(ctx, findSprite("mist", part, hot), { ...stream[part], size: anchor.radius * (0.36 + part / CLIMB_PARTS * 0.5), angle: part + turn, alpha: 0.5 * left * (1 - part / CLIMB_PARTS) });
-      drawTrail(ctx, stream, widenThin(ctx, anchor.radius * 0.06, 1.5), "orb", palette, 0.8 * left * mix(1, 0.3, behind));
-      if (head < 1.25) drawGlow(ctx, stream[0], widenThin(ctx, anchor.radius * 0.36, 7), palette.core, 0.8 * left * mix(1, 0.3, behind));
+      const head = (ms - late) / CLIMB_MS;
+      if (head <= 0) continue;
+      const left = ends * smooth(2, 1.3, head);
+      const coil = Array.from({ length: CLIMB_PARTS + 1 }, (_, part) => {
+        const up = Math.min(1.3, Math.max(0, head - part / CLIMB_PARTS * 0.62)), angle = turn + up * CLIMB_TURN, slim = reach * mix(1.1, 0.86, up) * wide;
+        return { x: anchor.x + Math.cos(angle) * slim, y: anchor.y + Math.sin(angle) * slim * 0.42 + anchor.radius * mix(0.75, -1, up), front: Math.sin(angle) };
+      });
+      for (let part = 1; part <= CLIMB_PARTS; part += 3) stampSprite(ctx, findSprite("mist", part, hot), { ...coil[part], size: anchor.radius * (0.3 + part / CLIMB_PARTS * 0.4), angle: part + turn, alpha: 0.5 * left * (1 - part / CLIMB_PARTS) * smooth(-0.4, 0.4, coil[part].front) });
+      for (const run of splitFront(coil)) drawTrail(ctx, run, widenThin(ctx, anchor.radius * 0.08, 1.7), "orb", palette, 0.9 * left);
+      if (head < 1.3 && coil[0].front > 0) drawGlow(ctx, coil[0], widenThin(ctx, anchor.radius * 0.36, 7), palette.core, 0.8 * left * coil[0].front);
     }
   };
 };
+
+function splitFront<Point extends Spot & { front: number }>(coil: Point[]): Point[][] {
+  const runs: Point[][] = [[]];
+  for (const point of coil) {
+    if (point.front > -0.1) runs[0].unshift(point);
+    else if (runs[0].length) runs.unshift([]);
+  }
+  return runs.filter((run) => run.length > 2).map((run) => run.toReversed());
+}
 
 const WISP_PARTS = 18;
 const MOST_WISP_METERS = 0.2;

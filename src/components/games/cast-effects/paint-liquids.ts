@@ -47,18 +47,19 @@ const DROPS_LEAVE = 0.3;
 
 /// Вінець сплеску: стінка розходиться кільцем, з неї тягнуться пальці, і від кожного відривається крапля.
 function planCrown({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
-  const random = createRandom(seed), most = step.size * scale * CROWN_SCALE;
+  const random = createRandom(seed), lean = random() * FULL_TURN, most = step.size * scale * CROWN_SCALE;
   const crowns = Array.from({ length: step.amount }, (_, index) => ({
     ...scatter(anchor, step.radius, random), late: step.amount > 1 ? index / step.amount * 0.45 : 0,
-    fingers: Array.from({ length: LOBES }, (_, lobe) => ({ turn: (lobe + (random() - 0.5) * 0.5) / LOBES * FULL_TURN, long: 0.55 + random() * 0.75, size: 0.7 + random() * 0.6 })),
+    fingers: Array.from({ length: LOBES }, (_, lobe) => ({ turn: (lobe + (random() - 0.5) * 0.95) / LOBES * FULL_TURN, long: 0.12 + random() ** 1.6 * 1.25, size: 0.7 + random() * 0.6 })),
   }));
   return (ctx, ms) => {
     for (const { x, y, late, fingers } of crowns) {
       const share = (ms / step.lasts - late) / (1 - late);
       if (share <= 0 || share >= 1) continue;
       const reach = most * mix(0.45, 1.12, easeOut(share * 1.5)), tall = most * 0.5 * Math.sin(Math.min(1, share * 1.25) * Math.PI * 0.8), wall = most * mix(0.3, 0.07, smooth(0.05, 0.9, share)), fades = smooth(1, 0.72, share);
-      const measureFinger = (turn: number) => fingers.reduce((far, finger) => far + finger.long * Math.max(0, 1 - Math.abs(Math.atan2(Math.sin(turn - finger.turn), Math.cos(turn - finger.turn))) * LOBES / 2.1) ** 2.2, 0);
-      const outer = traceRing(CROWN_PARTS, (turn) => reach + tall * measureFinger(turn)), inner = traceRing(CROWN_PARTS / 2, (turn) => reach - wall * (0.85 + 0.15 * Math.sin(turn * 5 + seed)));
+      const measureFinger = (turn: number) => fingers.reduce((far, finger) => far + finger.long * Math.max(0, 1 - (Math.atan2(Math.sin(turn - finger.turn), Math.cos(turn - finger.turn)) * LOBES / 2.4) ** 2) ** 4, 0);
+      const sway = (turn: number) => (Math.sin(turn * 2 + lean) + 0.6 * Math.sin(turn * 3 - lean * 2)) * most * 0.07;
+      const outer = traceRing(CROWN_PARTS, (turn) => reach + sway(turn) + tall * measureFinger(turn)), inner = traceRing(CROWN_PARTS / 2, (turn) => reach + sway(turn) - wall * (0.8 + 0.3 * Math.sin(turn + lean)));
       const put = (ring: Contour) => ring.map((spot) => ({ x: x + spot.x, y: y + spot.y }));
       drawGlow(ctx, { x, y }, reach * 2.6, matter(1, 1).palette.body, 0.35 * fades);
       drawFilm(ctx, [put(outer), put(inner)], wall * 0.8 + most * 0.05, matter(fades, 1.2));

@@ -1,9 +1,9 @@
 import type { CastField, Spot } from "@/rules/cast-show";
 import { LIFT } from "./draw-solid";
-import { buildNoise, drawGlow, mixColors, smooth, tracePath, type EffectPalette } from "./effect-brushes";
+import { buildNoise, drawGlow, findSprite, mix, mixColors, smooth, stampSprite, tracePath, type EffectPalette } from "./effect-brushes";
 import { widenThin } from "./painting";
 
-const SLICES_PER_METER = 4, MOST_SLICES = 140;
+const MOST_CLOTS = 110;
 const readSway = buildNoise(71);
 
 type Line = Pick<CastField, "origin" | "angle" | "meters" | "width">;
@@ -25,20 +25,16 @@ const BEAM_FIBRES = 9;
 export function drawBeam(ctx: CanvasRenderingContext2D, ms: number, line: Line, { opensMs, lasts }: { opensMs: number; lasts: number }, palette: EffectPalette, density: number): void {
   const { origin, angle, meters, width } = line, reach = meters * smooth(0, Math.max(120, opensMs * 0.6), ms), closing = smooth(lasts - 420, lasts, ms), alpha = density * (1 - closing) * smooth(0, 70, ms);
   if (reach <= 0 || alpha <= 0) return;
-  const parts = Math.min(MOST_SLICES, Math.max(8, Math.round(reach * SLICES_PER_METER))), slim = 1 - closing * 0.75;
-  const outline = (share: number, rough: number) => {
-    const side = (way: number) => Array.from({ length: parts + 1 }, (_, part) => {
-      const along = part / parts * reach, mouth = 0.4 + 0.6 * smooth(0, 1.6, along), tip = smooth(reach + 0.05, reach - 0.8, along) ** 0.5;
-      const uneven = 1 + (readSway(along * 1.3 - ms / 90, way * 9 + 20) - 0.5) * rough + (readSway(along * 0.35 - ms / 260, 3) - 0.5) * 0.3;
-      return placeAlong(line, along, way * width / 2 * share * slim * mouth * tip * uneven);
-    });
-    return [...side(1), ...side(-1).reverse()];
-  };
-  fillSpots(ctx, outline(1.7, 0.5), palette.edge, 0.2 * alpha, true);
-  fillSpots(ctx, outline(1.25, 0.55), palette.edge, 0.4 * alpha, true);
-  fillSpots(ctx, outline(0.95, 0.5), palette.body, 0.82 * alpha, false);
-  fillSpots(ctx, outline(0.62, 0.4), mixColors(palette.body, palette.core, 0.6), 0.9 * alpha, false);
-  fillSpots(ctx, outline(0.34, 0.3), palette.core, 0.95 * alpha, false);
+  const slim = 1 - closing * 0.75;
+  /// Промінь складено з мʼяких плям уздовж дороги: залиті контури лягали пласкими смугами одна на одну.
+  for (const [wide, color, strength, isGlow] of [[2.3, palette.dark, 0.16, false], [2.5, palette.edge, 0.2, true], [1.5, palette.body, 0.55, false], [0.75, mixColors(palette.body, palette.core, 0.8), 0.7, false], [0.4, palette.core, 0.8, true]] as const) {
+    const gap = Math.max(width * Math.min(0.26, wide * 0.24), reach / MOST_CLOTS), clots = Math.ceil(reach / gap);
+    for (let clot = 0; clot <= clots; clot++) {
+      const along = Math.min(reach, clot * gap), uneven = 0.86 + 0.42 * readSway(along * 1.1 - ms / 90, wide * 7), mouth = 0.45 + 0.55 * smooth(0, 1.6, along), tip = smooth(reach + 0.2, reach - width * 1.2, along);
+      const size = width * wide * slim * uneven * mouth * mix(0.55, 1, tip);
+      stampSprite(ctx, findSprite("glow", 0, [color, color]), { ...placeAlong(line, along, (readSway(along * 0.7 - ms / 130, 5) - 0.5) * width * 0.16), size: size * 1.5, stretch: 1 / 1.5, angle, alpha: strength * alpha * mix(0.5, 1, tip), isGlow });
+    }
+  }
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";

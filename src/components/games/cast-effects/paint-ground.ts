@@ -130,7 +130,7 @@ const layFrost = (wash: Wash): WashDrawer => {
 const LIGHT_TUFTS = 9;
 const layLight = ({ field, palette, opensMs, lasts, isWall }: Wash): WashDrawer => (ctx, ms) => {
   if (isWall) return drawSheet(ctx, ms, field, { opensMs, lasts }, palette, 0.85);
-  const hot = listHotColors(palette), grown = easeOut(ms / opensMs), shown = fadeInOut(ms, lasts, opensMs * 0.6, lasts * 0.4), isBroad = field.shape === "circle" && field.meters > 2;
+  const hot = listHotColors(palette), grown = easeOut(ms / opensMs), shown = fadeInOut(ms, lasts, opensMs * 0.6, lasts * 0.4), isBroad = field.shape === "circle" && field.meters > 3.2;
   for (const { across, share, ...spot } of listLobes(field)) {
     drawGlow(ctx, spot, across * grown * 1.25, palette.edge, 0.4 * share * shown);
     /// Посередині широкого кола друга пляма робить лампу.
@@ -140,7 +140,7 @@ const layLight = ({ field, palette, opensMs, lasts, isWall }: Wash): WashDrawer 
   /// Край світла рваний і нерівний: рівний обруч читається намальованим значком.
   for (let tuft = 0; tuft < LIGHT_TUFTS; tuft++) {
     const angle = tuft * 2.4 + ms / 5200, far = field.meters * grown * (0.72 + (tuft * 0.618 % 1) * 0.24);
-    stampSprite(ctx, findSprite("mist", tuft, hot), { x: field.centre.x + Math.cos(angle) * far, y: field.centre.y + Math.sin(angle) * far, size: field.meters * (0.55 + (tuft * 0.38 % 1) * 0.5), stretch: 0.62, angle: angle + Math.PI / 2, alpha: 0.5 * shown });
+    stampSprite(ctx, findSprite("mist", tuft, hot), { x: field.centre.x + Math.cos(angle) * far, y: field.centre.y + Math.sin(angle) * far, size: field.meters * (0.55 + (tuft * 0.38 % 1) * 0.5), stretch: 0.62, angle: angle + Math.PI / 2, alpha: (isBroad ? 0.5 : 0.1) * shown });
   }
 };
 

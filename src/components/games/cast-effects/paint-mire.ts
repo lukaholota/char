@@ -5,7 +5,7 @@ import type { LiquidDrawer, Pour } from "./paint-liquids";
 import { easeOut, findStepField, widenThin } from "./painting";
 
 const CRACKS = 9, CRACKS_MS = 700;
-const MUDS = 30, BUBBLES = 9, SHINES = 9;
+const MUDS = 30, BUBBLES = 20, SHINES = 24;
 
 /// Камінь розмокає: спершу по ньому біжать тріщини, з них проступають темні плями, зливаються в грузьку твань і ліниво пухкають.
 export function planMire({ show, step, anchor, seed, matter }: Pour): LiquidDrawer {
@@ -15,7 +15,7 @@ export function planMire({ show, step, anchor, seed, matter }: Pour): LiquidDraw
     return buildBolt(spot, { x: spot.x + Math.cos(turn) * long, y: spot.y + Math.sin(turn) * long }, seed + index, 0.22, 4);
   });
   const muds = scatterField(field, MUDS, random, 0.45).map((spot) => ({ spot, size: wide * (0.3 + random() * 0.16), turn: random() * 6.28, late: random() * 0.45 }));
-  const shines = scatterField(field, SHINES, random, 0.9).map((spot) => ({ spot, size: wide * (0.09 + random() * 0.1), turn: random() * 0.7 - 0.35, pace: random() * 6.28 }));
+  const shines = scatterField(field, SHINES, random, 0.9).map((spot) => ({ spot, size: wide * (0.05 + random() * 0.09), turn: random() * 0.7 - 0.35, pace: random() * 6.28 }));
   const bubbles = scatterField(field, BUBBLES, random, 0.9).map((spot) => ({ spot, late: random(), size: 0.2 + random() * 0.26 }));
   return (ctx, ms) => {
     const { palette } = matter(1, 1), wet = mixColors(palette.edge, palette.dark, 0.45), dries = smooth(step.lasts, step.lasts * 0.78, ms), soaked = easeOut(Math.max(0, ms - CRACKS_MS * 0.5) / step.opensMs);
@@ -32,11 +32,15 @@ export function planMire({ show, step, anchor, seed, matter }: Pour): LiquidDraw
     ctx.restore();
     for (const [index, { spot, size, turn, late }] of muds.entries()) {
       const grown = smooth(late, late + 0.55, soaked);
-      stampSprite(ctx, findSprite("smoke", index, [palette.dark, wet, palette.edge]), { ...spot, size: size * mix(0.35, 1.15, grown), angle: turn, alpha: 0.85 * grown * dries });
+      stampSprite(ctx, findSprite("blot", index, [palette.dark, palette.dark]), { ...spot, size: size * mix(0.35, 1.12, grown), angle: turn, alpha: 0.9 * grown * dries });
+    }
+    for (const [index, { spot, size, turn, late }] of muds.entries()) {
+      const grown = smooth(late + 0.1, late + 0.65, soaked);
+      stampSprite(ctx, findSprite("blot", index + 1, [wet, wet]), { ...spot, size: size * mix(0.3, 0.94, grown), angle: turn, alpha: 0.8 * grown * dries });
     }
     for (const { spot, size, turn, pace } of shines) {
       const glint = 0.5 + 0.5 * Math.sin(ms / 900 + pace);
-      stampSprite(ctx, findSprite("mist", 1, [palette.core, palette.body]), { x: spot.x + Math.sin(ms / 1300 + pace) * 0.08, y: spot.y, size, stretch: 0.28, angle: turn, alpha: 0.5 * glint * smooth(0.6, 1, soaked) * dries });
+      stampSprite(ctx, findSprite("mist", 1, [palette.core, palette.body]), { x: spot.x + Math.sin(ms / 1300 + pace) * 0.08, y: spot.y, size, stretch: 0.16, angle: turn, alpha: (0.35 + 0.5 * glint) * smooth(0.6, 1, soaked) * dries });
     }
     for (const { spot, late, size } of bubbles) {
       const life = (ms / 1900 + late) % 1, swells = smooth(0, 0.6, life), bursts = smooth(0.6, 1, life), shown = smooth(0.6, 1, soaked) * dries;

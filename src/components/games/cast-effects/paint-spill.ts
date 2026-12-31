@@ -33,7 +33,7 @@ function spillMist({ presentation: { palette, recipe } }: CastShow, body: ShownT
       const lasts = SPILL_MS - late, share = (ms - late) / lasts;
       if (share <= 0 || share >= 1) continue;
       const moved = easeOut(share), reach = isPulledIn ? mix(far * 1.35, body.radius * 0.8, moved) : mix(body.radius * 0.7, far, moved), at = angle + turn * moved;
-      stampSprite(ctx, findSprite("mist", index, colors), { x: body.x + Math.cos(at) * reach, y: body.y + Math.sin(at) * reach, size: size * (isPulledIn ? 1.25 - share * 0.4 : 0.7 + share * 0.7), angle: at + index, alpha: 0.92 * fadeInOut(ms - late, lasts, 240, lasts * 0.42) });
+      stampSprite(ctx, findSprite("mist", index, colors), { x: body.x + Math.cos(at) * reach, y: body.y + Math.sin(at) * reach, size: size * (isPulledIn ? 1.25 - share * 0.4 : 0.7 + share * 0.7), angle: at + index, alpha: (isPulledIn ? 0.7 : 0.3) * fadeInOut(ms - late, lasts, 240, lasts * 0.42) });
     }
   };
 }

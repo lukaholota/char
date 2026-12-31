@@ -34,10 +34,10 @@ export const GAS_NATURES: Record<HeapedGas, GasNature> = {
     },
   },
   surge: {
-    darkens: 0.85, isWhole: true,
+    isWhole: true,
     move: ({ far, turn, late, reach, chance, opened }) => {
       const isRoll = chance > -0.28, out = reach * opened * (isRoll ? mix(0.8, 1.06, far) : far * 0.8), heave = 0.5 + 0.5 * Math.sin(late * 2.4 + turn * 5 + chance * 6);
-      return { x: Math.cos(turn) * out, y: Math.sin(turn) * out - (isRoll ? heave * LIFT * 0.5 : 0), angle: turn + Math.PI / 2 + late * 0.5, size: (isRoll ? mix(0.8, 1.2, heave) : 0.9) * mix(0.5, 1, opened), stretch: 0.8, alpha: isRoll ? 1.25 : 0.4 };
+      return { x: Math.cos(turn) * out, y: Math.sin(turn) * out - (isRoll ? heave * LIFT * 0.5 : 0), angle: turn + Math.PI / 2 + late * 0.5, size: (isRoll ? mix(0.8, 1.2, heave) : 0.9) * mix(0.5, 1, opened), stretch: 0.8, alpha: isRoll ? 0.95 : 0.35 };
     },
   },
   steam: {
