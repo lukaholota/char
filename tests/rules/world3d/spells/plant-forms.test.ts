@@ -6,8 +6,9 @@ const createRoll = (seed = 7) => () => { seed = (seed * 16807) % 2147483647; ret
 describe("plants grown by spells", () => {
   it.each(PLANT_FORMS)("%s opens every part in time and keeps it on the stem", (form) => {
     const blades = listBlades(form);
-    const stem = blades.find(({ part }) => part === "stem")!;
+    const stems = blades.filter(({ part }) => part === "stem");
     blades.forEach((blade) => {
+      const stem = stems[blade.on ?? 0];
       expect(blade.opensAt + blade.open).toBeLessThanOrEqual(1.01);
       expect(blade.root).toBeLessThanOrEqual(stem.length + 0.02);
     });

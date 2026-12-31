@@ -19,6 +19,7 @@ import { startleBody } from "./stage-reactions";
 import { inscribeSigns } from "./stage-signs";
 import { tearRift } from "./stage-rifts";
 import { changeSkin } from "./stage-skins";
+import { launchFireworks } from "./stage-fireworks";
 import { isWanted, listSpots } from "./stage-spots";
 import { releaseSwarm, windRibbons } from "./stage-swarms";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
@@ -38,7 +39,7 @@ const BUILDERS: Builders = {
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
   prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
   thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
-  breath: breathe, rift: tearRift, structure: raiseStructure, body: raiseBody,
+  breath: breathe, rift: tearRift, structure: raiseStructure, body: raiseBody, fireworks: launchFireworks,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
@@ -205,7 +206,7 @@ function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look
 const CREEP_HOPS = 3;
 function creepAlong(stage: EffectStage, show: EffectShow, step: CloudStep, { radius, tall }: { radius: number; tall: number }) {
   const [lasts, opens] = [step.lasts / 1000, show.isCalm ? 0.02 : step.opensMs / 1000];
-  const stops = (step.place === "source" ? [...listSpots(show, step), ...listSpots(show, { ...step, place: "targets" })] : listSpots(show, step)).map(({ at, when }) => ({ at: stage.findFloor(at), when }));
+  const stops = (step.place === "source" ? [...listSpots(show, step), ...listSpots(show, { ...step, place: "targets" })] : listSpots(show, step)).map(({ at, when }) => ({ at: step.on ? findBodySpot(stage, at, step.on).add({ x: 0, y: -tall / 2, z: 0 }) : stage.findFloor(at), when }));
   const [first] = stops;
   const hops = stops.length > 1 ? stops.slice(1, CREEP_HOPS + 1).map(({ at }, index) => ({ from: stops[index].at, way: at.clone().sub(stops[index].at).setY(0) })) : stops.map(({ at }) => ({ from: at, way: new Vector3() }));
   hops.forEach(({ from, way }, index) => stage.volumes.show({ look: "gas", form: "creep", at: from, axis: new Vector3(0, 1, 0), way, radius: radius + way.length(), tall, lean: 0, narrows: 1, swirl: step.swirl, strength: step.strength, glow: 0, reach: stage.flash.openReach, palette: step.palette ?? show.palette, bornAt: first.when + index * opens, lasts: lasts - index * opens, opens, seed: show.roll() }));

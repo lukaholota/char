@@ -113,4 +113,13 @@ describe("solid things put up by spells", () => {
     expect(pose({ points: "down" }, 0).pitch).toBeCloseTo(Math.PI);
     expect(pose({ points: "out" }, 0).pitch).toBe(-pose({ points: "in" }, 0).pitch);
   });
+
+  it("ends a thorn in a point at both ends, with no flat foot", () => {
+    const spots = shapeProp("thorn").getAttribute("position");
+    const all = [...Array(spots.count).keys()].map((at) => new Vector3().fromBufferAttribute(spots, at));
+    const lowest = Math.min(...all.map(({ y }) => y));
+    const foot = all.filter(({ y }) => y < lowest + 0.02);
+    const spread = Math.max(...foot.flatMap((from) => foot.map((to) => from.distanceTo(to))));
+    expect(spread).toBeLessThan(0.06);
+  });
 });

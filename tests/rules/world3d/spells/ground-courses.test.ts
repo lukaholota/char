@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { listCrackCourses, listStrikeSpots } from "@/rules/world3d/spells/ground-courses";
+import { listCrackCourses, listReachingCracks, listStrikeSpots } from "@/rules/world3d/spells/ground-courses";
 
 const roll = () => 0.5;
 const findEnds = ({ x, z, yaw }: { x: number; z: number; yaw: number }, meters: number) =>
@@ -16,6 +16,14 @@ describe("ground courses", () => {
       const [start, end] = findEnds(crack, 8);
       expect(start).toBeLessThan(1.2);
       expect(end).toBeGreaterThan(8);
+    }
+  });
+
+  test("reaching cracks run from the center to under the spot", () => {
+    for (const crack of listReachingCracks(3, 4, 3, roll)) {
+      const [start, end] = findEnds(crack, crack.meters);
+      expect(start).toBeLessThan(0.01);
+      expect(Math.abs(end - 5)).toBeLessThan(0.1);
     }
   });
 
