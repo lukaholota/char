@@ -4,7 +4,9 @@ import type { EffectClock } from "./effect-clock";
 
 /// Уночі відблиск на камені сильніший на стільки, скільки забирає крива кадру.
 const NIGHT_BOOST = 0.5;
-type Flash = { at: Vector3; color: Color; strength: number; meters: number; bornAt: number; lasts: number; reach: DataTexture };
+type Flash = { at: Vector3; color: Color; strength: number; meters: number; bornAt: number; lasts: number; reach: DataTexture; rise?: number };
+
+const RISE_SECONDS = 0.045;
 
 /// Спалах раз розгорається й рівно гасне: жодного мерехтіння.
 /// Одне тимчасове світло на сцену: світить найсильніший спалах цієї миті, без окремої лампи й тіней.
@@ -36,7 +38,7 @@ export class EffectFlash {
       const age = now - flash.bornAt;
       if (age < 0 || age > flash.lasts) continue;
       const share = age / flash.lasts;
-      const glow = flash.strength * Math.min(1, age / 0.045) * (1 - share) ** 1.7;
+      const glow = flash.strength * Math.min(1, age / (flash.rise ?? RISE_SECONDS)) * (1 - share) ** 1.7;
       if (glow > power) [best, power] = [flash, glow];
     }
     if (!best) {

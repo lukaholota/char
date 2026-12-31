@@ -66,7 +66,8 @@ export type SparksStep = Moment & Condition & Place & { kind: "sparks"; form: "b
 export type CrystalMatter = "ice" | "stone" | "molten";
 /// meters — гроно довкола цілі, а не по всій зоні; course path — хід по землі від заклинача, що кінчається гроном біля цілі.
 /// breaks — наприкінці брили розлітаються на скалки, а не просто осідають.
-export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number; meters?: number; course?: "path"; matter?: CrystalMatter; breaks?: boolean };
+/// course wall і pillar — стіна завдовжки meters або стовп із радіусом meters, заввишки size, з навалених брил у осередку.
+export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number; meters?: number; course?: "path" | "wall" | "pillar"; matter?: CrystalMatter; breaks?: boolean };
 export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick" | "dust" | "blown" | "pool" | "maze" | "cracks"; meters: number | null; opensMs?: number };
 export type FlashStep = Moment & Condition & Place & { kind: "flash"; strength: number; meters: number };
 export type VortexStep = Moment & Condition & { kind: "vortex"; place: "source" | "center" | "targets"; turn: 1 | -1 };
@@ -87,8 +88,8 @@ export type StrandsStep = Moment & { kind: "strands"; place: "center"; form: "we
 /// Річ, намальована світлом: рука над місцем, клітка чи коробка навколо нього, годинник і око над головою, крила за спиною. size — у метрах.
 /// Форма з glyphs.ts — плаский знак лицем до камери; лише для нього діють motion (типово rise) і stands (типово overhead; ground — горілиць на підлозі). shift зсуває намальоване лініями, але не руку, бочку й кинджали.
 export type FigureStep = Moment & Condition & Place & { kind: "figure"; form: "hand" | "cage" | "box" | "hourglass" | "eye" | "wings" | "bones" | "glint" | "rays" | "nerves" | "barrel" | "daggers" | GlyphName; size: number; motion?: GlyphMotion; stands?: "overhead" | "face" | "chest" | "floor" | "ground"; shift?: readonly [side: number, ahead: number, up?: number]; tint?: keyof EffectPalette };
-/// Подих із губ постаті: out — видих на meters уперед, in — вдих звідти, across — видих заклинача тягнеться до губ кожної цілі. Кілька подихів ідуть один за одним через gapMs.
-export type BreathStep = Moment & Condition & { kind: "breath"; place: "source" | "targets"; course: "out" | "in" | "across"; meters: number; breaths: number; gapMs: number };
+/// Подих із губ постаті: out — видих на meters уперед, in — вдих звідти, across — видих заклинача пливе до губ кожної цілі, snort — два струмені пари з ніздрів. glow 0–1 — тепло всередині пари. Кілька подихів ідуть один за одним через gapMs.
+export type BreathStep = Moment & Condition & { kind: "breath"; place: "source" | "targets"; course: "out" | "in" | "across" | "snort"; meters: number; breaths: number; gapMs: number; glow?: number };
 export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number; course?: "breath" };
 
 /// Напівпрозора заповнена поверхня. upright — стоїть лицем до камери, а з bend (дуга в радіанах) огортає місце; dome — півкуля на всю зону; plate — лежить на землі, bend — висота валів.
@@ -144,8 +145,8 @@ export type SkinStep = Moment & Condition & {
   kind: "skin"; place: "targets" | "source";
   /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно, blindfold — густе чорнило натікає на очі повʼязкою й повзе патьоками (course, cover і glow для нього не важать), scales — луска дракона виїжджає ряд з-під ряду від ключиць до пояса й ліктів (cover — доки донизу).
   pattern: "islands" | "veins" | "whole" | "blindfold" | "scales";
-  /// З чого суцільне: skin (типово) — воскова шкіра, крізь яку видно одяг; stone — широкі площини з тріщинами; bark — борозни вздовж тіла; metal — гладкий блиск.
-  matter?: "skin" | "stone" | "bark" | "metal";
+  /// З чого суцільне: skin (типово) — воскова шкіра, крізь яку видно одяг; stone — широкі площини з тріщинами; bark — борозни вздовж тіла; metal — гладкий блиск; aged — шкіра й одяг блякнуть, сохнуть і вкриваються дрібними тріщинами, волосся сивіє; flush — кров приливає до шкіри від грудей, а з course down — до обличчя й шиї.
+  matter?: "skin" | "stone" | "bark" | "metal" | "aged" | "flush";
   /// Звідки росте: spots — врізнобій по всьому тілу, up — від ступень, down — від голови; hand — від кривавого відбитка долоні на грудях (лише для veins).
   course: "spots" | "up" | "down" | "hand";
   /// metal — лише латний і кольчужний метал (без нього — увесь одяг), weapon — лише те, що в руках.
@@ -208,8 +209,9 @@ export type SwarmStep = Moment & Condition & Place & {
 /// Стрічки повітря довкола тіла: заломлюють те, що за ними, і ловлять світло.
 export type RibbonStep = Moment & Condition & {
   kind: "ribbon"; place: "source" | "targets" | "center";
-  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина; silk — щільні шовкові стрічки, кожна у своєму нахилі, повільно кружляють навколо.
-  course: "rings" | "spiral" | "front" | "silk";
+  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина; silk — щільні шовкові стрічки, кожна у своєму нахилі, повільно кружляють навколо;
+  /// ripple — хвилі повітря: сторчові кільця, що розходяться з однієї точки до radius і пролітають turns метрів уперед.
+  course: "rings" | "spiral" | "front" | "silk" | "ripple";
   count: number; radius: number; width: number;
   /// Докуди підіймаються: частка зросту, 0.82 — плечі, 1.1 — над головою.
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
@@ -293,13 +295,18 @@ export type LiquidStep = Moment & Condition & Place & {
   clear: number;
   /// Піна й пухирі, 0..1.
   foam: number;
+  /// Лише для pool: крізь калюжу тягнуться розводи решти барв палітри.
+  isMarbled?: boolean;
   glow: number;
+  /// Барвник, що розходиться по калюжі від середини.
+  dye?: string;
 };
 
 /// Знак на самій землі: лягає за її рельєфом і зʼявляється штрих за штрихом.
 export type SignStep = Moment & Condition & {
   kind: "sign"; place: "source" | "center" | "targets"; form: SignForm;
-  matter: "chalk" | "burnt" | "carved" | "frost" | "wax";
+  /// inlaid — глибоке різьблення, залите матерією кольору чарів.
+  matter: "chalk" | "burnt" | "carved" | "frost" | "wax" | "inlaid";
   /// Радіус одного знака.
   meters: number;
   drawMs: number;
@@ -356,7 +363,10 @@ export type BodyStep = Moment & Condition & Place & {
   palette?: EffectPalette;
 };
 
-export type EffectStep = BreathStep | PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | FireworksStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+/// Дрібне диво на самій сцені: flare — спалахують справжні вогні довкола, eyes — світяться очі заклинача, shed — бруд злітає з тіла,
+/// gust — порив бʼє в стіни й двері, steam — пара з долоні, shower — дощик іскор згори. meters — як далеко сягає.
+export type OmenStep = Moment & Condition & Place & { kind: "omen"; form: "flare" | "eyes" | "shed" | "gust" | "steam" | "shower"; meters: number };
+export type EffectStep = OmenStep | BreathStep | PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | FireworksStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };

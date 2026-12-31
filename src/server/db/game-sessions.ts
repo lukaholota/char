@@ -16,6 +16,7 @@ import { buildDrawingViews, type SceneDrawingView } from "@/rules/game-drawings"
 import { parseSceneFog, type SceneFog } from "@/rules/game-fog";
 import { parseSceneGrid, type SceneGrid } from "@/rules/game-grid";
 import { findDefaultObjectHeight } from "@/lib/refs/object-heights";
+import { dropFoggedEffects } from "@/rules/map-effects";
 import { buildSceneObjectViews, type SceneObjectView } from "@/rules/game-objects";
 import { buildSceneWallViews, type SceneWallView } from "@/rules/game-walls";
 import { joinCampaignTracks, readSceneAtmosphere, type AmbienceLayer, type OwnSoundKey, type SceneAtmosphere, type SoundEffectKey } from "@/rules/game-atmosphere";
@@ -283,6 +284,7 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkv
   const viewedMapKey = viewedScene?.world ? null : (viewedScene?.mapImageKey ?? null);
   const viewedTools = sceneTools.find((scene) => scene.id === viewedSceneId);
   const floors = readSceneFloors(viewedTools?.floors);
+  const fog = viewedTools ? parseSceneFog(viewedTools.fog) : null;
   const tokenByHeroId = new Map(heroTokens.filter((token) => token.sceneId === viewedSceneId).map((token) => [token.memberId, token]));
   return {
     id: session.id,
@@ -337,9 +339,9 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkv
       placedCreatureIds: new Set(session.mapCreatures.filter((creature) => creature.gameSceneId === combatSceneId && creature.tokenX !== null).map((creature) => creature.id)),
     }) : null,
     grid: viewedTools ? parseSceneGrid({ columns: viewedTools.gridColumns, offsetX: viewedTools.gridOffsetX, offsetY: viewedTools.gridOffsetY, isVisible: viewedTools.isGridVisible, opacity: viewedTools.gridOpacity, scale: { distance: viewedTools.cellDistance, unit: viewedTools.distanceUnit } }) : null,
-    fog: viewedTools ? parseSceneFog(viewedTools.fog) : null,
+    fog,
     areas: viewedTools ? viewedTools.areas.flatMap(buildAreaView) : [],
-    drawings: viewedTools ? buildDrawingViews(viewedTools.drawings, isGm) : [],
+    drawings: viewedTools ? dropFoggedEffects(buildDrawingViews(viewedTools.drawings, isGm), isGm ? null : fog) : [],
     objects: viewedTools ? buildSceneObjectViews(viewedTools.objects, isGm, findDefaultObjectHeight) : [],
     mapGroups: isGm && viewedTools ? collectMapGroups({ objects: viewedTools.objects, drawings: viewedTools.drawings, creatures: session.mapCreatures.filter((creature) => creature.gameSceneId === viewedSceneId) }) : [],
     walls: viewedTools ? buildSceneWallViews(viewedTools.walls, isGm) : [],

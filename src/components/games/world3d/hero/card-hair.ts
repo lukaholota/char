@@ -3,7 +3,7 @@ import type { SharedUniforms } from "../world-material";
 import type { Cage } from "./cage";
 import { HERO_PUT_FOG, HERO_PUT_LIGHT, HERO_READ_LIGHT, HERO_VERTEX_PARS, patchHeroMaterial } from "./hero-shading";
 import { layStrands, pressStrands, tuckStrands, type ClothReach, type HairPress, type Lid } from "./lay-hair";
-import { buildDyeUniforms, FIND_DYES, STRAND_FRAGMENT_PARS, STRAND_LIGHT, type StrandLook, type StrandPlace } from "./strand-hair";
+import { buildDyeUniforms, FIND_DYES, listHairTones, STRAND_FRAGMENT_PARS, STRAND_LIGHT, type StrandLook, type StrandPlace } from "./strand-hair";
 import type { HeroPack } from "./hero-pack";
 
 /// Зачіска готовими картками: сітка з текстурою пасом замість інстансованих стрічок.
@@ -50,6 +50,7 @@ export function* buildCards(shared: SharedUniforms, pack: CardPack, look: Strand
   const uniforms = { uCards: { value: pack.map }, uGain: { value: pack.gain }, uRoots: { value: pack.roots }, uRagged: { value: pack.ragged }, uHead: { value: place.head as Matrix4 }, uChest: { value: place.chest as Matrix4 }, uRoot: { value: new Color(look.root) }, uTip: { value: new Color(look.tip) }, uGloss: { value: look.gloss }, uSpread: { value: look.spread }, uLoose: { value: 0 }, uLock: { value: CARD_LOCK }, ...buildDyeUniforms(look.dyes) };
   const material = patchHeroMaterial(new MeshStandardMaterial({ alphaToCoverage: true, side: 2, roughness: 0.6 }), "card-hair", shared, uniforms, patchCard);
   const mesh = new Mesh(geometry, material);
+  mesh.userData.tones = listHairTones(uniforms);
   /// Для alphaToCoverage рендерер сам ставить тіні alphaTest 0.5; без нього тут тіньова програма збиралася б двічі.
   const shadows = [new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: 2, alphaTest: 0.5 }), new MeshDistanceMaterial({ side: 2, alphaTest: 0.5 })].map((shadow) => patchCardShadow(shadow, uniforms));
   [mesh.customDepthMaterial, mesh.customDistanceMaterial] = shadows;

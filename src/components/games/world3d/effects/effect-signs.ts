@@ -10,7 +10,7 @@ const MARGIN = 1.08;
 /// На якій відстані від штриха картинка ще пам'ятає, скільки до нього, у частках радіуса.
 const SPREAD = 0.1;
 /// Порядок збігається з номерами у FRAGMENT.
-const MATTERS: readonly SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
+const MATTERS: readonly SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax", "inlaid"];
 type Sign = Omit<GroundPlace, "reach"> & Pick<SignStep, "form" | "matter" | "glow"> & { yaw: number; lights: number; colors: Record<"core" | "body" | "edge" | "dark", Color> };
 
 export class EffectSigns extends GroundLayer {
@@ -85,27 +85,29 @@ void main(){
   /// Здалеку риска ширшає: волосину з тактичної висоти не видно.
   float gap=readGap(at)-min(pixel*.7,size*.012); if(uMatter==3) gap-=size*.03*smoothstep(.45,.8,fine.x*.6+grain.y*.5)-size*.008; else gap+=(fine.y-.5)*size*(uMatter==0?.012:.006);
   /// Різьблення кришиться по краях і зникає там, де камінь обривається сходинкою чи краєм.
-  float rough=uMatter==2?(texture(uNoise,p*11.).r-.5)*min(size*.022,.05):0.; gap+=rough;
+  bool isCut=uMatter==2||uMatter==5; float rough=isCut?(texture(uNoise,p*11.).r-.5)*min(size*.022,.05):0.; gap+=rough;
   float order=texelFetch(uDrawing,ivec2(clamp(at,0.,1.)*${(SIDE - 0.01).toFixed(2)}),0).g; float hand=age/uTimes.z*1.03; float drawn=smoothstep(order-.001,order+.012,hand); if(drawn<=0.) discard;
   float flat3=smoothstep(.3,.6,normal.y); float leaves=smoothstep(.8,1.,life); float kept=smoothstep(leaves*1.3-.25,leaves*1.3,grain.x*.6+fine.x*.4); float shown=drawn*flat3*(1.-worn)*kept;
-  float chipped=texture(uNoise,p*.9).g; if(uMatter==2) shown*=(1.-smoothstep(.04,.15,abs(o.y)+(chipped-.5)*.12))*mix(.25,1.,smoothstep(.26,.4,chipped+fine.y*.15));
+  float chipped=texture(uNoise,p*.9).g; if(isCut) shown*=(1.-smoothstep(.04,.15,abs(o.y)+(chipped-.5)*.12))*(uMatter==5?1.:mix(.25,1.,smoothstep(.26,.4,chipped+fine.y*.15)));
   float line=smoothstep(pixel*.8+.002,-pixel*.8-.002,gap); float fresh=exp(-max(hand-order,0.)*uTimes.z*4.)*step(hand,1.6);
   float relit=uSign.z>0.?(age-uTimes.z)/uSign.z:-1.; float torch=smoothstep(order-.02,order+.02,relit*1.04); float crest=torch*exp(-max(relit*1.04-order,0.)*7.);
   vec2 step2=vec2(1.5/${SIDE}.,0.); vec2 slope=vec2(readGap(at+step2)-readGap(at-step2),readGap(at+step2.yx)-readGap(at-step2.yx)); slope=length(slope)>1e-6?normalize(slope):vec2(0.); slope=vec2(uSign.x*slope.x+uSign.y*slope.y,-uSign.y*slope.x+uSign.x*slope.y);
   vec3 sun=normalize(mix(vec3(.45,.6,.3),uSunWay,uDaylight)); vec3 tone=vec3(0.), stone=vec3(0.); float cover=0., sunk=line;
   if(uMatter==0){ float rub=smoothstep(.36,.6,fine.x*.6+texture(uNoise,p*17.).g*.45); float dust=smoothstep(size*.035,0.,gap)*.14*grain.x; cover=max(line*mix(.18,.88,rub),dust); tone=uCore*air*.72*cover; }
   else if(uMatter==1){ float soot=smoothstep(size*.07,0.,gap)*smoothstep(.2,.7,grain.x+.15); cover=max(line*.95,soot*.55); tone=uDark*air*.35*cover; float heat=max(fresh,exp(-max(age-uTimes.z,0.)*1.1)*smoothstep(.35,.7,fine.y*.6+grain.x*.5)); tone+=liftGlow(mix(uEdge,uBody,heat)*heat*line*(.5+uGlow)*1.4); }
-  else if(uMatter==2){
+  else if(isCut){
     /// Борозна в камені: крізь отвір видно стінку, а дно зсунуте вглиб уздовж погляду.
-    vec2 under=turnToSign(-eye.xz/max(eye.y,.45)*min(size*.016,.035))/(size*${(2 * MARGIN).toFixed(2)}); float bed=line*smoothstep(pixel,-pixel,readGap(at+under)+rough);
+    vec2 under=turnToSign(-eye.xz/max(eye.y,.45)*(uMatter==5?min(size*.03,.075):min(size*.016,.035)))/(size*${(2 * MARGIN).toFixed(2)}); float bed=line*smoothstep(pixel,-pixel,readGap(at+under)+rough);
     float lip=smoothstep(.014+pixel,0.,gap)*(1.-line); float facing=dot(slope,sun.xz);
     stone=air*vec3(.3,.27,.23);
 #ifdef SHOWN
     stone=texture(uSceneColor,gl_FragCoord.xy*uSceneLens.zw).rgb;
 #endif
     cover=max(line*.98,lip*.65); stone*=(line-bed)*(.2+.55*max(-facing,0.))+bed*.07+lip*(.45+1.1*max(facing,0.));
-    sunk=bed*(.08+.8*smoothstep(.42,.72,grain.x))+(line-bed)*.03; }
+    sunk=bed*(.08+.8*smoothstep(.42,.72,grain.x))+(line-bed)*.03;
+    if(uMatter==5){ float flow=smoothstep(.3,.72,texture(uNoise,p*2.3+uTimes.w*.6).g*.7+fine.x*.3); vec3 ink=mix(uDark*.7,uBody,flow)*air; float gleam=pow(max(dot(reflect(-eye,normalize(normal+vec3(slope.x,0.,slope.y)*.7)),sun),0.),18.);
+      stone=mix(stone,ink+uCore*air*gleam*.7,bed); cover=max(cover,line); sunk=bed*(.25+.75*flow); } }
   else if(uMatter==3){ float bed=smoothstep(size*.05,0.,gap)*.45*smoothstep(.35,.65,fine.y); cover=max(line*(.7+.25*fine.x),bed); tone=mix(uBody,uCore,.4+.5*fine.x)*air*cover*.95; tone+=uCore*air*step(.8,fine.y)*line*.4; }
   else { float dome=smoothstep(0.,-size*.018,gap); vec3 n=normalize(vec3(slope.x,0.,slope.y)*(1.-dome)*1.2+normal); float gloss=pow(max(dot(reflect(-eye,n),sun),0.),22.); cover=line*.97; tone=(uBody*air*(.55+.5*max(dot(n,sun),0.))+air*gloss*.9)*cover; }
-  vec3 glow=mix(uBody,uCore,crest)*(torch*(.15+.7*grain.y)*uGlow+crest*1.1)*min(sunk,cover*1.3); if(uMatter!=1) glow+=uCore*fresh*sunk*uGlow*.15; glow+=uBody*smoothstep(size*.05,0.,gap)*(torch*.05*uGlow+crest*.12)*(uMatter==2?.3:1.);
+  vec3 glow=mix(uBody,uCore,crest)*(torch*(.15+.7*grain.y)*uGlow+crest*1.1)*min(sunk,cover*1.3); if(uMatter!=1) glow+=uCore*fresh*sunk*uGlow*.15; glow+=uBody*smoothstep(size*.05,0.,gap)*(torch*.05*uGlow+crest*.12)*(isCut?.3:1.);
   tone=liftShade(tone+liftGlow(glow))+stone; cover*=shown; if(cover<.004&&shown<.01) discard; gl_FragColor=vec4(tone*shown,cover); }`;
