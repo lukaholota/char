@@ -1,15 +1,16 @@
 import type { CastShow, Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { planStructure, type StructureBlock } from "@/rules/world3d/spells/structure-plans";
-import { drawSolid, traceShadow, type SolidPose, type SolidStyle } from "./draw-solid";
+import { drawSolid, LIFT, traceShadow, type SolidPose, type SolidStyle } from "./draw-solid";
 import { drawGlow, findSprite, mixColors, mix, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
 import { AIM_KEY, findAnchors, findBodyScale, type Anchor, type StepOf, type StepPainter } from "./painting";
 
 type StructureStep = StepOf<"structure">;
+type Matter = StructureStep["matter"];
 interface Seat extends Spot { yaw: number; meters: number; tall: number }
 type Mason = StructureBlock & { form?: SolidStyle["form"]; shade?: number };
 /// toss — куди камінь відкотиться, коли споруда впаде.
-interface Stone { block: StructureBlock; style: SolidStyle; seat: Spot; yaw: number; toss: Spot; tumble: number }
+interface Stone { block: StructureBlock; style: SolidStyle; seat: Spot; yaw: number; toss: Spot; tumble: number; isHeavy: boolean; clarity: number }
 
 const AIM_SCALE = 1.2;
 const FALLS_MS = 850;
@@ -34,7 +35,8 @@ export const paintStructures: StepPainter<"structure"> = (step, show, seed) => f
       posed.forEach((stone) => raiseDust(ctx, stone, palette, step, ms));
       const fallsBehind = ({ broken, toss }: Standing) => broken > 0 && toss.y < 0;
       [...posed.filter(fallsBehind), ...posed.filter((stone) => !fallsBehind(stone))].forEach(({ style, pose }) => drawSolid(ctx, style, pose, false));
-      posed.forEach((stone, index) => index % 3 === 0 && blowDebris(ctx, stone));
+      posed.filter(({ block }) => block.finish === "lit").forEach(({ pose, block, broken }) => drawGlow(ctx, { x: pose.x, y: pose.y - pose.height * LIFT }, block.size[0] * 3.4, palette.core, 0.7 * (1 - broken)));
+      posed.forEach((stone, index) => index % 2 === 0 && blowDebris(ctx, stone));
     },
   };
 });
@@ -46,13 +48,33 @@ function findSeat({ meters, tall }: StructureStep, anchor: Anchor, { isWall, fie
   return { x: anchor.x, y: anchor.y, yaw: Math.atan2(-Math.cos(towards), -Math.sin(towards)), meters: meters * scale, tall: tall * scale };
 }
 
-const STONE_TINT = "#93887a";
-function layStones({ form, matter }: StructureStep, seat: Seat, palette: EffectPalette, seed: number): Stone[] {
-  const random = createRandom(seed), [cos, sin] = [Math.cos(seat.yaw), Math.sin(seat.yaw)], isIce = matter === "ice";
+const TINTS: Record<Matter, (palette: EffectPalette, tone: number) => string> = {
+  stone: ({ body }, tone) => mixColors(mixColors("#93887a", tone > 0.5 ? "#c9bda8" : "#5c5348", Math.abs(tone - 0.5) * 1.3), body, 0.08),
+  marble: ({ body }, tone) => mixColors(mixColors("#d6d1c9", tone > 0.5 ? "#f6f3ee" : "#a9a4a6", Math.abs(tone - 0.5) * 1.3), body, 0.05),
+  ice: ({ body, edge }, tone) => mixColors(body, tone > 0.5 ? "#ffffff" : edge, 0.22),
+  force: ({ body, core }, tone) => mixColors(body, core, 0.25 + tone * 0.3),
+};
+const SOLID_MATTERS: Record<Matter, SolidStyle["matter"]> = { stone: "stone", marble: "bone", ice: "glass", force: "light" };
+const WOOD = "#5b4029";
+/// Сила майже невидима: широкі брили просвічують, а тонкі прути тримають обрис.
+const findClarity = ({ size }: StructureBlock, matter: Matter) => matter === "force" && [...size].sort((left, right) => left - right)[1] > 0.3 ? 0.3 : 1;
+
+function styleBlock(block: Mason, step: StructureStep, palette: EffectPalette, tone: number): SolidStyle {
+  const { finish, round, tint, shade } = block, plain = TINTS[step.matter](palette, tone);
+  const form = block.form ?? (round ? round < 0.3 ? "cone" : "drum" : CUT_FORMS.has(step.form) ? "block" : "slab"), colors = { form, trim: palette.edge, core: palette.core };
+  if (finish === "lit") return { ...colors, matter: "light", tint: palette.core };
+  if (finish === "wood") return { ...colors, matter: "wood", tint: mixColors(WOOD, palette[tint], 0.15) };
+  if (tint !== "body") return { ...colors, matter: SOLID_MATTERS[step.matter], tint: mixColors(palette[tint], "#3c3430", 0.45) };
+  return { ...colors, matter: SOLID_MATTERS[step.matter], tint: shade ? mixColors(plain, "#0a0810", shade) : plain };
+}
+const CUT_FORMS: ReadonlySet<StructureStep["form"]> = new Set(["cage", "temple", "keep"]);
+
+function layStones(step: StructureStep, seat: Seat, palette: EffectPalette, seed: number): Stone[] {
+  const random = createRandom(seed), [cos, sin] = [Math.cos(seat.yaw), Math.sin(seat.yaw)], { form, matter } = step, isIce = matter === "ice";
   return planStones(form, isIce, seat, random).map((block) => {
-    const [x, , z] = block.at, tone = random(), tint = isIce ? mixColors(palette.body, tone > 0.5 ? "#ffffff" : palette.edge, 0.22) : mixColors(mixColors(STONE_TINT, tone > 0.5 ? "#c9bda8" : "#5c5348", Math.abs(tone - 0.5) * 1.3), palette.body, 0.08);
+    const [x, , z] = block.at, tone = random();
     const away = form === "wall" ? { x: (random() - 0.5) * 0.6, z: random() - 0.5 } : { x: x + (random() - 0.5) * seat.meters * 0.4, z: z + (random() - 0.5) * seat.meters * 0.4 }, far = (0.5 + random() * 0.6) / (Math.hypot(away.x, away.z) || 1);
-    return { block, yaw: seat.yaw + block.yaw, toss: { x: (away.x * cos + away.z * sin) * far, y: (away.z * cos - away.x * sin) * far }, tumble: (random() - 0.5) * 3, seat: { x: seat.x + x * cos + z * sin, y: seat.y + z * cos - x * sin }, style: { form: block.form ?? "slab", matter: isIce ? "glass" as const : "stone" as const, tint: block.shade ? mixColors(tint, "#0a0810", block.shade) : tint, trim: palette.edge, core: palette.core } };
+    return { block, yaw: seat.yaw + block.yaw, toss: { x: (away.x * cos + away.z * sin) * far, y: (away.z * cos - away.x * sin) * far }, tumble: (random() - 0.5) * 3, seat: { x: seat.x + x * cos + z * sin, y: seat.y + z * cos - x * sin }, style: styleBlock(block, step, palette, tone), isHeavy: matter === "stone" || matter === "marble", clarity: findClarity(block, matter) };
   }).sort(form === "wall" && !isIce || form === "tower" ? (left, right) => left.block.at[1] - right.block.at[1] || left.seat.y - right.seat.y : (left, right) => findDepth(left) - findDepth(right));
 }
 
@@ -69,7 +91,7 @@ const WALL_DEEP = 0.62;
 /// Камені стоять впритул: темний обвід кожного лишається швом, інакше стіна злипалася б у гладку плиту.
 const JOINT = 0.98;
 
-const layBlock = (block: Pick<StructureBlock, "at" | "size" | "delay" | "rise"> & Partial<Mason>): Mason => ({ yaw: 0, lean: 0, swing: 0, isBrick: false, form: "block", ...block });
+const layBlock = (block: Pick<StructureBlock, "at" | "size" | "delay" | "rise"> & Partial<Mason>): Mason => ({ yaw: 0, lean: 0, swing: 0, finish: "plain", round: 0, tint: "body", form: "block", ...block });
 
 /// Ряди вперевʼязку на всю довжину; крайні камені обрізані рівно за торцем.
 function layWall(meters: number, tall: number, random: () => number): Mason[] {
@@ -104,7 +126,9 @@ function layTower(wide: number, tall: number, random: () => number): Mason[] {
 const layDeck = (crown: number) => [0, 1, 2, 3].flatMap((row) => [0, 1, 2, 3].map((column) => ({ across: (column - 1.5) * crown / 4, ahead: (row - 1.5) * crown / 4, isInner: row % 3 > 0 && column % 3 > 0 })));
 
 /// Далі від глядача — раніше; вища брила лягає на нижчу.
-const findDepth = ({ block, seat }: Stone) => seat.y + (block.at[1] + block.size[1] / 2) * 0.6;
+const findDepth = ({ block, seat }: Stone) => seat.y + (block.at[1] + block.size[1] / 2) * 0.6 + (block.finish === "plain" ? 0 : SET_IN);
+/// Двері й вікна сидять у мурі, тож лягають поверх каменів довкола.
+const SET_IN = 0.3;
 
 const COURSE = 0.5;
 const BRICK = 0.8;
@@ -112,11 +136,11 @@ const BRICK = 0.8;
 const TUCK = 0.4;
 /// Мурована брила — це ряди каменів у перевʼязку: суцільний брус читався коробкою.
 function splitCourses(block: StructureBlock, random: () => number): StructureBlock[] {
-  if (!block.isBrick) return [block];
+  if (block.finish !== "brick") return [block];
   const [wide, tall, deep] = block.size, courses = Math.max(2, Math.round(tall / COURSE)), high = tall / courses, count = Math.max(2, Math.round(wide / BRICK)), long = wide / count;
   return Array.from({ length: courses }, (_, course) => Array.from({ length: count }, (__, brick): StructureBlock => {
     const along = (brick - (count - 1) / 2) * long + (count > 1 ? (course % 2 ? 0.2 : -0.2) * long : 0), swell = 1 + (random() - 0.5) * 0.07;
-    return { ...block, isBrick: false, at: [block.at[0] + Math.cos(block.yaw) * along, block.at[1] + (course - TUCK) * high, block.at[2] - Math.sin(block.yaw) * along], size: [long * (count > 1 ? 1.02 : swell), high * (1 + TUCK), deep * swell], delay: block.delay + course * 0.02 };
+    return { ...block, finish: "plain", at: [block.at[0] + Math.cos(block.yaw) * along, block.at[1] + (course - TUCK) * high, block.at[2] - Math.sin(block.yaw) * along], size: [long * (count > 1 ? 1.02 : swell), high * (1 + TUCK), deep * swell], delay: block.delay + course * 0.02 };
   })).flat();
 }
 
@@ -128,10 +152,10 @@ const findRisen = ({ delay }: StructureBlock, last: number, opensMs: number, ms:
 const findBroken = ({ delay }: StructureBlock, last: number, lasts: number, ms: number) => Math.min(1, Math.max(0, (ms - lasts + FALLS_MS - (1 - delay / last) * FALLS_MS * 0.25) / (FALLS_MS * 0.75)));
 
 /// Лід колеться на скалки, а камінь падає цілим: униз, убік і лягає біля підніжжя.
-function poseStone({ block, seat, yaw, style, toss, tumble }: Stone, risen: number, broken: number): SolidPose {
-  const { at: [, low], size } = block, away = block.swing * Math.sin(risen * Math.PI), middle = low + size[1] / 2, isStone = style.matter === "stone";
-  const pose: SolidPose = { x: seat.x + Math.sin(yaw) * away, y: seat.y + Math.cos(yaw) * away, height: middle - block.rise * (1 - risen), datum: 0, yaw, pitch: -block.lean, roll: 0, size, alpha: 1, broken: isStone ? 0 : broken, isBuried: isStone || !broken };
-  if (!broken || !isStone) return pose;
+function poseStone({ block, seat, yaw, toss, tumble, isHeavy, clarity }: Stone, risen: number, broken: number): SolidPose {
+  const { at: [, low], size } = block, away = block.swing * Math.sin(risen * Math.PI), middle = low + size[1] / 2;
+  const pose: SolidPose = { x: seat.x + Math.sin(yaw) * away, y: seat.y + Math.cos(yaw) * away, height: middle - block.rise * (1 - risen), datum: 0, yaw, pitch: -block.lean, roll: 0, size, alpha: clarity, broken: isHeavy ? 0 : broken, isBuried: isHeavy || !broken };
+  if (!broken || !isHeavy) return pose;
   const fallen = Math.min(1, broken / LANDS_AT), far = fallen * (0.4 + Math.min(1.6, middle * 0.45));
   return { ...pose, x: pose.x + toss.x * far, y: pose.y + toss.y * far, height: mix(middle, Math.min(...size) * 0.45, fallen ** 2), yaw: yaw + tumble * fallen, pitch: pose.pitch + tumble * 0.6 * fallen, alpha: smooth(1, 0.72, broken) };
 }
@@ -142,15 +166,19 @@ const DUST = ["#3f352c", "#a5957f"];
 const FROST = ["#7fa3b8", "#f2fbff"];
 
 /// Поки брила лізе, земля довкола неї світиться з тріщин і курить пилом.
-function raiseDust(ctx: CanvasRenderingContext2D, { block, seat, risen }: Standing, palette: EffectPalette, { glow, matter }: StructureStep, ms: number): void {
+function raiseDust(ctx: CanvasRenderingContext2D, { block, seat, risen, broken }: Standing, palette: EffectPalette, { glow, matter }: StructureStep, ms: number): void {
+  if (matter === "force" && block.at[1] <= COURSE) drawGlow(ctx, seat, 0.7, palette.body, 0.4 * Math.min(1, risen * 1.4) * (1 - broken));
   if (risen >= 1 || block.at[1] > COURSE) return;
   const wide = Math.max(block.size[0], block.size[2]), stirred = Math.sin(risen * Math.PI);
   if (glow) drawGlow(ctx, seat, wide * 2, palette.body, glow * stirred * 0.6);
+  if (matter === "force") return;
   for (const side of [-1, 1]) stampSprite(ctx, findSprite("smoke", block.delay * 40 + side + 1, matter === "ice" ? FROST : DUST), { x: seat.x + side * wide * 0.4 * (0.6 + risen), y: seat.y + block.size[2] * 0.4, size: wide * (0.8 + risen * 0.7), angle: side * ms / 2400 + block.delay * 20, alpha: stirred * 0.6 });
 }
 
-function blowDebris(ctx: CanvasRenderingContext2D, { block, seat, broken, style, toss }: Standing): void {
-  if (broken <= 0) return;
-  const wide = Math.max(...block.size, 0.9), spread = style.matter === "stone" ? broken * 0.7 : 0;
-  stampSprite(ctx, findSprite("smoke", block.delay * 40, style.matter === "glass" ? FROST : DUST), { x: seat.x + toss.x * spread, y: seat.y + toss.y * spread - broken * 0.2, size: wide * (1.5 + broken * 1.4), angle: block.delay * 20 + broken, alpha: 0.6 * Math.sin(Math.min(1, broken * 1.15) * Math.PI) });
+/// Клуби різні завбільшки й рушають не разом: однакові зливалися в рівну круглу пляму.
+function blowDebris(ctx: CanvasRenderingContext2D, { block, seat, broken, style, toss, tumble, isHeavy }: Standing): void {
+  const chance = tumble / 3 + 0.5, [first, second] = [chance * 7.7 % 1, chance * 23.3 % 1], share = Math.max(0, (broken - first * 0.35) / (1 - first * 0.35));
+  if (share <= 0 || style.matter === "light") return;
+  const wide = Math.max(...block.size, 0.9) * (0.5 + second * second * 1.5), far = isHeavy ? share * (0.3 + first * 1.5) : first * share, isWisp = first > 0.6;
+  stampSprite(ctx, findSprite(isWisp ? "mist" : "smoke", chance * 40, isHeavy ? DUST : FROST), { x: seat.x + toss.x * far, y: seat.y + toss.y * far - share * second * 0.7, size: wide * (1.3 + share * (1 + first)), angle: chance * 20 + share * (second - 0.5) * 2, alpha: (isWisp ? 0.5 : 0.66) * Math.sin(Math.min(1, share * 1.1) * Math.PI), stretch: 0.65 + second * 0.7 });
 }
