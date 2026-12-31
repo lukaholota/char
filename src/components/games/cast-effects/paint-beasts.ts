@@ -3,7 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import { BODY_SHAPES, roughen, type BodyPose } from "./beast-molds";
 import { LIFT } from "./draw-solid";
 import { drawGlow, findSprite, mix, mixColors, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
-import { moldFigure } from "./molded";
+import { moldFigure, thinMold } from "./molded";
 import { AIM_KEY, findAnchors, findBodyScale, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
 import { drawShard, SHARD_PALETTES } from "./shards";
 
@@ -14,21 +14,22 @@ interface Body { step: BodyStep; isCreature: boolean; palette: EffectPalette; sp
 /// Мапа дивиться згори на ціле тіло, тож постать стоїть трохи більшою, ніж міряна з ока глядача.
 const AIM_SCALE = 1.2;
 const CREATURE_AIM_SCALE = 1.4;
-const FADES_MS = 620;
+const FADES_MS = 900;
+const FADES_SHARE = 0.3;
 
-/// Істота чи частина тіла, видима згори: збирається зі своєї речовини, живе й розпадається на шматки.
+/// Істота чи частина тіла, видима згори: збирається зі своєї речовини, живе й тане нею ж; на шматки колеться лише камінь.
 export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
-  const body = placeBody(step, anchor, show, seed + anchor.index * 31);
+  const body = placeBody(step, anchor, show, seed + anchor.index * 31), closesAt = step.lasts - Math.min(FADES_MS, step.lasts * FADES_SHARE), isBreaking = step.matter === "stone";
   return {
     layer: body.layer, startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
-      const loose = Math.max(1 - smooth(0, step.opensMs, ms), smooth(step.lasts - FADES_MS, step.lasts, ms)), pose = findPose(step, ms), spot = lunge(body, ms);
-      const mold = moldBody(body, pose), size = body.size * mix(1, 0.72, 1 - smooth(0, step.opensMs, ms));
+      const loose = Math.max(1 - smooth(0, step.opensMs, ms), smooth(closesAt, step.lasts, ms)), pose = findPose(step, step.form === "eye" ? ms : Math.min(ms, closesAt)), spot = lunge(body, ms);
+      const whole = moldBody(body, pose), mold = isBreaking ? whole : thinMold(whole, loose), size = body.size * mix(1, 0.72, 1 - smooth(0, step.opensMs, ms));
       castShadow(ctx, mold, { ...spot, size }, body, 1 - loose);
       if (step.glow) drawGlow(ctx, spot, size * 1.25, body.palette.body, 0.42 * step.glow * (1 - loose * 0.4));
-      drawMatter(ctx, body, spot, ms, loose);
-      if (body.isCreature) drawContour(ctx, mold, { ...spot, size }, CONTOURS[step.matter] * smooth(0.5, 0, loose));
-      drawPieces(ctx, mold, body.pieces, { ...spot, size }, loose);
+      drawMatter(ctx, body, spot, ms, loose, smooth(0, step.opensMs * 0.3, ms) * smooth(step.lasts, mix(step.lasts, closesAt, 0.45), ms));
+      if (body.isCreature) drawContour(ctx, mold, { ...spot, size }, CONTOURS[step.matter] * smooth(isBreaking ? 0.5 : 0.3, 0, loose));
+      drawPieces(ctx, mold, body.pieces, { ...spot, size }, isBreaking ? loose : 0);
       if (step.form === "eye") drawEyeball(ctx, body, spot, size, pose.open, ms, 1 - loose);
       else lightEyes(ctx, body, spot, size, 1 - loose);
     },
@@ -197,16 +198,16 @@ function castShadow(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, { x,
   ctx.restore();
 }
 
-const PUFFS = 9;
+const PUFFS = 11;
 const MOTES = 16;
 /// Речовина, з якої постать постає й у яку розпадається: дим, камʼяний пил зі скалками чи світні порошинки.
-function drawMatter(ctx: CanvasRenderingContext2D, { step: { matter }, isCreature, palette, size, seed }: Body, spot: Spot, ms: number, loose: number): void {
+function drawMatter(ctx: CanvasRenderingContext2D, { step: { matter }, isCreature, palette, size, seed }: Body, spot: Spot, ms: number, loose: number, shown: number): void {
   const random = createRandom(seed + 5), now = ms / 1000, isSmoke = matter === "smoke", tones = isSmoke ? listMatterColors("smoke", palette) : matter === "spirit" ? [palette.edge, palette.body] : ["#3a3029", "#9a8b78"];
   /// Довкола готової істоти чисто, дим лишається тільки на її появу й розпад.
-  const thick = isSmoke ? (isCreature ? loose * 0.7 : 0.28 + loose * 0.5) : loose * (matter === "spirit" ? 0.3 : 0.6);
+  const thick = shown * (isSmoke ? (isCreature ? loose * 0.7 : 0.28 + loose * 0.5) : loose * (matter === "spirit" ? 0.45 : 0.6));
   if (thick > 0.02) for (let puff = 0; puff < PUFFS; puff++) {
-    const angle = puff * 2.4 + random() + now * 0.25, far = size * (0.16 + random() * 0.24) * (1 + loose * 0.35);
-    stampSprite(ctx, findSprite("smoke", puff, tones), { x: spot.x + Math.cos(angle) * far, y: spot.y + Math.sin(angle) * far, size: size * (0.34 + random() * 0.26), angle: angle + now * 0.3, alpha: thick });
+    const angle = puff * 2.4 + random() + now * 0.25, far = size * (0.04 + random() * 0.34) * (1 + loose * 0.35);
+    stampSprite(ctx, findSprite(matter === "spirit" ? "mist" : "smoke", puff, tones), { x: spot.x + Math.cos(angle) * far, y: spot.y + Math.sin(angle) * far, size: size * (0.26 + random() * 0.38), angle: angle + now * 0.3, alpha: thick });
   }
   if (isSmoke || loose < 0.03) return;
   for (let mote = 0; mote < MOTES; mote++) {

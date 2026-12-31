@@ -52,6 +52,42 @@ function shadeMold(ctx: CanvasRenderingContext2D, colors: readonly string[], hea
   ctx.putImageData(image, 0, 0);
 }
 
+const THIN_STEPS = 12;
+const THIN_EDGE = 0.45;
+interface Thinning { depth: Float32Array; steps: Map<number, HTMLCanvasElement> }
+const thinnings = new WeakMap<HTMLCanvasElement, Thinning>();
+
+/// Тане від країв углиб мʼякими клаптями: 0 — ціла постать, 1 — нічого.
+export function thinMold(mold: HTMLCanvasElement, share: number): HTMLCanvasElement {
+  const step = Math.round(Math.min(1, Math.max(0, share)) * THIN_STEPS);
+  if (!step) return mold;
+  const known = thinnings.get(mold)?.steps.get(step);
+  if (known) return known;
+  const image = mold.getContext("2d")?.getImageData(0, 0, PX, PX), canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+  if (!image || !ctx) return mold;
+  const thinning = thinnings.get(mold) ?? { depth: measureDepth(image.data), steps: new Map<number, HTMLCanvasElement>() };
+  thinnings.set(mold, thinning);
+  canvas.width = canvas.height = PX;
+  /// Останні клапті ще й прозорішають, інакше вони лишалися б цупкими клаптиками паперу.
+  const front = step / THIN_STEPS * (1 + THIN_EDGE), veil = smooth(1, 0.45, step / THIN_STEPS);
+  for (let index = 0; index < thinning.depth.length; index++) image.data[index * 4 + 3] *= veil * smooth(front - THIN_EDGE, front, thinning.depth[index]);
+  ctx.putImageData(image, 0, 0);
+  thinning.steps.set(step, canvas);
+  return canvas;
+}
+
+function measureDepth(pixels: Uint8ClampedArray): Float32Array {
+  const cover = Float32Array.from({ length: PX * PX }, (_, index) => pixels[index * 4 + 3] / 255), tufts = findWisps();
+  return blur(cover, 9).map((value, index) => smooth(0.3, 1, value) * 0.65 + tufts[index] * 0.35);
+}
+
+let wisps: Float32Array | null = null;
+function findWisps(): Float32Array {
+  if (wisps) return wisps;
+  const noise = buildNoise(977);
+  return (wisps = Float32Array.from({ length: PX * PX }, (_, index) => smooth(0.25, 0.75, noise(index % PX / 15, Math.floor(index / PX) / 15))));
+}
+
 function blur(field: Float32Array, radius: number): Float32Array {
   const spread = (source: Float32Array, stride: number, lineStride: number) => {
     const out = new Float32Array(source.length);

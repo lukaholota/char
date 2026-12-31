@@ -106,6 +106,14 @@ describe("малювання кроків постановки на пласкі
     expect(xs).toContain(12);
   });
 
+  it.each(["tower", "wall"] as const)("камʼяна споруда %s падає вниз, а не розлітається вище, ніж стояла", (form) => {
+    const show = buildShow("RULES_2014", "fireball"), [{ paint, lasts }] = paintShow({ ...show, presentation: { ...show.presentation, steps: [build(form, "center", 2, 2.4, 5000)] } }).filter(({ lasts }) => lasts === 5000);
+    const findTop = (ms: number) => { let top = Infinity; paint(new Proxy(createCheckedContext(), { get: (own, key: string) => (key === "lineTo" ? (_: number, y: number) => { top = Math.min(top, y); } : Reflect.get(own, key)) }), ms); return top; };
+    const standing = findTop(lasts * 0.6);
+    for (const ms of [4300, 4500, 4700, 4900]) expect(findTop(ms)).toBeGreaterThan(standing - 0.35);
+    expect(findTop(4950)).toBeGreaterThan(standing + 0.8);
+  });
+
   it("знак пишеться штрих за штрихом без пропусків у часі", () => {
     const strokes = measureStrokes({ form: "circle", meters: 2 }, { x: 5, y: 5 });
     expect([strokes[0].from, strokes.at(-1)!.to]).toEqual([0, 1]);

@@ -40,6 +40,8 @@ const layPetalLight = ({ field, palette, opensMs, lasts, random }: Wash): WashDr
   return (ctx, ms) => {
     const shown = fadeInOut(ms, lasts, opensMs, lasts * 0.4) * (0.94 + 0.06 * Math.sin(ms / 900));
     for (const { across, share, ...spot } of listLobes(field)) {
+      /// На темному камені тіні не видно, а на світлій траві вона дає світлу контраст.
+      drawShade(ctx, spot, across * 1.25, palette.dark, 0.3 * share * shown);
       drawGlow(ctx, spot, across * 1.1, palette.body, 0.3 * share * shown);
       drawGlow(ctx, spot, across * 0.6, palette.core, 0.14 * share * shown);
     }
