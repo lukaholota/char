@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { steerAround } from "@/components/games/cast-effects/paint-body";
+import { listShelteredAllies } from "@/components/games/cast-effects/paint-growth";
+import { measureStrokes } from "@/components/games/cast-effects/paint-signs";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
+import { double, fly, inscribe, pour, thread } from "@/rules/world3d/spells/presentation-parts";
+import { SIGN_FORMS } from "@/rules/world3d/spells/sign-forms";
 import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/spell-presentations";
 import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import type { AreaShape } from "@/rules/game-areas";
@@ -38,6 +42,7 @@ function buildShow(ruleset: (typeof RULESETS)[number], spell: string) {
 describe("малювання кроків постановки на пласкій мапі", () => {
   beforeAll(() => {
     vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: createCheckedContext }) });
+    vi.stubGlobal("Path2D", createCheckedContext);
   });
   afterAll(() => { vi.unstubAllGlobals(); });
 
@@ -60,6 +65,34 @@ describe("малювання кроків постановки на пласкі
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  it("кожна форма ниток, двійників, рідин і знаків малюється від початку до кінця", () => {
+    const fireball = buildShow("RULES_2014", "fireball"), ctx = createCheckedContext(), show = { ...fireball, marks: [...fireball.marks, { ...fireball.marks[0], key: "creature-2", x: 9 }] };
+    const steps = [
+      ...(["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"] as const).flatMap((way) => (["grow", "pull", "tighten"] as const).map((motion) => thread(way, "targets", 3, 0.01, 1500, { motion, pulse: 1, snaps: true }))),
+      ...(["split", "join", "slice", "loom", "stand", "lie"] as const).flatMap((motion) => (["solid", "shadow", "ghost"] as const).map((look) => double(look, "source", motion, [0.8, 0.2, 0], 1500, { count: 3 }))),
+      ...(["crown", "stream", "jets", "runs", "bubble", "pool"] as const).map((form) => pour(form, "targets", 3, 0.3, 1500, { foam: 0.5 })),
+      ...SIGN_FORMS.map((form) => inscribe(form, "burnt", "center", 2, 3000, { lightsMs: 600 })),
+      fly("straight", "drops", 0.07, 100, 12),
+    ];
+    for (const step of steps) {
+      const paintings = paintShow({ ...show, presentation: { ...show.presentation, steps: [step] } });
+      expect(paintings.length, JSON.stringify(step)).toBeGreaterThan(0);
+      for (const { paint, lasts } of paintings) for (const share of [0, 0.02, 0.1, 0.3, 0.5, 0.7, 0.95, 1]) paint(ctx, lasts * share);
+    }
+  });
+
+  it("знак пишеться штрих за штрихом без пропусків у часі", () => {
+    const strokes = measureStrokes({ form: "circle", meters: 2 }, { x: 5, y: 5 });
+    expect([strokes[0].from, strokes.at(-1)!.to]).toEqual([0, 1]);
+    strokes.slice(1).forEach(({ from }, index) => expect(from).toBeCloseTo(strokes[index].to));
+  });
+
+  it("аура ховає союзників у своєму колі, але не ворогів і не далеких", () => {
+    const show = buildShow("RULES_2014", "aura-of-life"), ally = { ...TARGET, key: "hero-2", x: 3, y: 0 };
+    const figures = [CASTER, ally, { ...ally, key: "hero-3", x: 90 }, { ...TARGET, x: 2 }];
+    expect(listShelteredAllies({ place: "targets", from: "impact", at: 0 }, { ...show, isCarried: true, marks: [], figures }).map(({ key }) => key)).toEqual(["hero-2"]);
   });
 
   it("незнайомий вид кроку нічого не малює й не ламає решту закляття", () => {

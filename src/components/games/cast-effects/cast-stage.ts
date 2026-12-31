@@ -9,6 +9,7 @@ import type { PlacedToken } from "../MapTokenSlot";
 import { findAttacker } from "../world3d/staging/find-attacker";
 import { paintCalmShow } from "./paint-calm";
 import { PAINT_LAYERS, type Painting } from "./painting";
+import { readTokenFace } from "./read-token-face";
 import { createStageCanvases, findSeenPart, type StageHosts } from "./stage-canvases";
 import { paintShow } from "./step-painters";
 
@@ -125,11 +126,11 @@ function carryShow(show: Playing, scene: StageScene): void {
 }
 
 /// Без сітки масштабу немає, тож за мірку править звичайна фігура.
-function measureMap({ board, aspect, columns, plainTokenPx, tokens }: StageScene) {
-  const { width, height } = board.getBoundingClientRect(), boardPx = Math.sqrt(width * height * aspect);
+function measureMap(scene: StageScene) {
+  const { board, aspect, columns, plainTokenPx, tokens } = scene, { width, height } = board.getBoundingClientRect(), boardPx = Math.sqrt(width * height * aspect);
   const metersWide = columns ? columns * FEET_PER_CELL * METERS_PER_FOOT : boardPx / plainTokenPx * PLAIN_TOKEN_METERS;
   const toMeters = ({ x, y }: TokenPosition): Spot => ({ x: x * metersWide, y: y * metersWide / aspect });
-  const figures = tokens.map((token): ShownToken => ({ key: token.key, ...toMeters(token.position), radius: token.screenPx / 2 * metersWide / boardPx }));
+  const figures = tokens.map((token): ShownToken => ({ key: token.key, ...toMeters(token.position), radius: token.screenPx / 2 * metersWide / boardPx, findFace: () => readTokenFace(scene, token) }));
   /// Ключі світу («hero:7») і мапи («hero-7») різняться лише рискою.
   const findToken = (key: string | null): ShownToken | null => (key === null ? null : figures.find((figure) => figure.key === key.replace(":", "-")) ?? null);
   return { metersWide, toMeters, findToken, figures };

@@ -5,7 +5,11 @@ import { paintCloud } from "./paint-clouds";
 import { paintBeam, paintFlash, paintFlight, paintGather, paintSparks, paintVortex } from "./paint-energy";
 import { paintCrack, paintCrystals, paintFall, paintStrands, paintSurface, paintWash } from "./paint-ground";
 import { paintGrowth } from "./paint-growth";
+import { paintDoubles } from "./paint-doubles";
+import { paintLiquids } from "./paint-liquids";
+import { paintSigns } from "./paint-signs";
 import { paintSkin } from "./paint-skin";
+import { paintThreads } from "./paint-threads";
 import { paintTongues } from "./paint-tongues";
 import type { Painting, StepPainter } from "./painting";
 
@@ -16,11 +20,12 @@ export const STEP_PAINTERS: { [Kind in Exclude<EffectStepKind, SkippedKind>]: St
   gather: paintGather, flight: paintFlight, beam: paintBeam, cloud: paintCloud, sparks: paintSparks, crystals: paintCrystals, wash: paintWash, flash: paintFlash, vortex: paintVortex,
   facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
   surface: paintSurface, crack: paintCrack, fall: paintFall, tongues: paintTongues, growth: paintGrowth, skin: paintSkin,
+  thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns,
 };
 
 const SEED_STRIDE = 613;
 /// Слід лежить на землі, тож малюється під усім іншим, хоч би яким іде в постановці.
-const FLOOR_KINDS: readonly EffectStepKind[] = ["wash", "crack", "surface", "crystals"];
+const FLOOR_KINDS: readonly EffectStepKind[] = ["wash", "crack", "surface", "crystals", "sign"];
 
 /// Вид, якого мапа ще не вміє, просто не малюється: решта закляття від цього не страждає.
 const findPainter = (kind: string) => (Object.hasOwn(STEP_PAINTERS, kind) ? STEP_PAINTERS[kind as keyof typeof STEP_PAINTERS] as StepPainter<EffectStepKind> : null);

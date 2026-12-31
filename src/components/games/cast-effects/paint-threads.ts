@@ -1,0 +1,186 @@
+import { type CastShow, type Spot } from "@/rules/cast-show";
+import { createRandom } from "@/rules/map-effects";
+import { drawGlow, drawShade, mix, smooth, tracePath, type EffectPalette } from "./effect-brushes";
+import { easeOut, findAnchors, findBodyLayer, findHand, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
+
+type ThreadStep = StepOf<"thread">;
+interface Strand { points: Spot[]; delay: number }
+interface Loom { step: ThreadStep; show: CastShow; anchor: Anchor; random: () => number; anchors: readonly Anchor[] }
+
+const FULL_TURN = Math.PI * 2;
+const PARTS = 26;
+/// Справжня нитка завтовшки з сантиметр згори щезла б, тож тут вона грубша за постановку в просторі.
+const THREAD_SCALE = 2.4;
+const THREAD_LEAST_PX = 1.5;
+const SNAPS_SHARE = 0.86;
+
+/// Нитки з власним тілом: тінь на землі, кручене волокно й відблиск зверху.
+export const paintThreads: StepPainter<"thread"> = (step, show, seed) => {
+  const anchors = findAnchors(step, show);
+  return anchors.flatMap((anchor) => {
+    const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation;
+    const layer = step.way === "links" || step.way === "hand" ? "air" as const : findBodyLayer(anchor);
+    if (step.way === "net") return [{ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx: CanvasRenderingContext2D, ms: number) => drawNet(ctx, anchor, ms, step, palette) }];
+    const strands = WAYS[step.way]({ step, show, anchor, random, anchors });
+    if (!strands.length) return [];
+    return [{
+      layer, startsAt: anchor.startsAt, lasts: step.lasts,
+      paint: (ctx: CanvasRenderingContext2D, ms: number) => {
+        const shown = step.motion === "pull" ? 1 : smooth(step.lasts, step.lasts * 0.84, ms), squeeze = step.motion === "tighten" ? mix(1.7, 1, easeOut(ms / step.opensMs)) : 1;
+        strands.forEach((strand, index) => {
+          const [from, to] = findSpan(step, ms - strand.delay * step.opensMs);
+          if (to - from < 0.01) return;
+          const swayed = cutLine(strand.points, from, to).map((spot, part) => swayPoint(squeeze === 1 ? spot : { x: mix(anchor.x, spot.x, squeeze), y: mix(anchor.y, spot.y, squeeze) }, part, ms, index));
+          const rest = step.snaps ? smooth(step.lasts * SNAPS_SHARE, step.lasts, ms) : 0;
+          for (const line of rest > 0 ? snapLine(swayed, rest) : [swayed]) drawStrand(ctx, line, step.width, palette, shown, step.glow);
+          if (step.pulse) drawPulse(ctx, strand.points, [from, to], ms, index, step, palette, shown);
+        });
+      },
+    }];
+  });
+};
+
+/// Скільки нитки видно: вона росте від початку або відривається від цілі й уся втягується в долоню.
+function findSpan({ motion, opensMs, lasts }: ThreadStep, ms: number): [number, number] {
+  const opened = easeOut(ms / opensMs);
+  if (motion === "pull") return [1 - opened, 1 - smooth(Math.max(opensMs, lasts * 0.35), lasts * 0.97, ms)];
+  return motion === "tighten" ? [0, 1] : [0, opened];
+}
+
+function cutLine(points: readonly Spot[], from: number, to: number): Spot[] {
+  return Array.from({ length: PARTS + 1 }, (_, part) => readLine(points, mix(from, to, part / PARTS)));
+}
+
+function readLine(points: readonly Spot[], share: number): Spot {
+  const place = Math.min(1, Math.max(0, share)) * (points.length - 1), index = Math.min(points.length - 2, Math.floor(place)), next = points[index + 1];
+  return { x: mix(points[index].x, next.x, place - index), y: mix(points[index].y, next.y, place - index) };
+}
+
+const swayPoint = ({ x, y }: Spot, part: number, ms: number, index: number): Spot => {
+  const sway = Math.sin(ms / 230 + part * 0.45 + index * 2.1) * 0.025 * Math.sin(part / PARTS * Math.PI);
+  return { x: x + sway, y: y + sway };
+};
+
+const snapLine = (line: readonly Spot[], share: number): Spot[][] => {
+  const kept = Math.max(2, Math.round(line.length / 2 * (1 - share)));
+  return [line.slice(0, kept), line.slice(-kept)];
+};
+
+function drawStrand(ctx: CanvasRenderingContext2D, line: readonly Spot[], meters: number, { core, body, edge, dark }: EffectPalette, alpha: number, glow: number): void {
+  const width = widenThin(ctx, meters * THREAD_SCALE, THREAD_LEAST_PX), base = ctx.globalAlpha * alpha;
+  ctx.save();
+  for (const [scale, color, strength, shift, isGlow] of [[2.2, "#000000", 0.32, 2.2, false], [7, edge, 0.28 * glow, 0, true], [3, body, 0.4 * glow, 0, true], [1.7, dark, 0.9, 0, false], [1.15, edge, 1, 0, false], [0.75, body, 1, -0.12, false], [0.3, core, 0.95, -0.25, false]] as const) {
+    ctx.globalCompositeOperation = isGlow ? "lighter" : "source-over";
+    ctx.globalAlpha = base * strength;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width * scale;
+    ctx.beginPath();
+    tracePath(ctx, line.map(({ x, y }) => ({ x: x + shift * width, y: y + shift * width })));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/// Краплини світла, що біжать ниткою: від цілі до пальців або навпаки.
+function drawPulse(ctx: CanvasRenderingContext2D, points: readonly Spot[], [from, to]: readonly [number, number], ms: number, index: number, { pulse, width }: ThreadStep, palette: EffectPalette, alpha: number): void {
+  const size = widenThin(ctx, width * 9, 6);
+  for (const bead of [0, 1 / 2]) {
+    const run = (ms / 520 + index * 0.37 + bead) % 1, share = pulse > 0 ? run : 1 - run;
+    if (share < from || share > to) continue;
+    const spot = readLine(points, share);
+    drawGlow(ctx, spot, size * 1.8, palette.edge, 0.9 * alpha);
+    drawGlow(ctx, spot, size * 0.8, palette.core, alpha);
+  }
+}
+
+/// Нитка між двома місцями: провисання згори видно як вигин убік.
+function hangLine(from: Spot, to: Spot, sag: number, side: number): Spot[] {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  return Array.from({ length: PARTS + 1 }, (_, part) => {
+    const share = part / PARTS, bow = Math.sin(share * Math.PI) * sag * side;
+    return { x: from.x + dx * share - dy * bow, y: from.y + dy * share + dx * bow };
+  });
+}
+
+const onRing = ({ x, y }: Spot, radius: number, angle: number): Spot => ({ x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius });
+
+const layLoops = ({ step, anchor }: Loom, findRadius: (share: number, loop: number) => number): Strand[] => Array.from({ length: step.count }, (_, loop) => ({
+  delay: loop * 0.12, points: Array.from({ length: PARTS * 2 + 1 }, (_, part) => {
+    const share = part / PARTS / 2, spot = onRing({ x: 0, y: 0 }, findRadius(share, loop), share * FULL_TURN + loop * 1.9);
+    return { x: anchor.x + spot.x, y: anchor.y + spot.y * (1 - loop % 2 * 0.08) };
+  }),
+}));
+
+const peg = ({ step, anchor, random }: Loom, isRising: boolean): Strand[] => Array.from({ length: step.count }, (_, index) => {
+  const angle = (index + random() * 0.6) / step.count * FULL_TURN, body = onRing(anchor, anchor.radius * 0.94, angle), ground = onRing(anchor, anchor.radius + Math.max(0.35, step.radius) * (0.8 + random() * 0.4), angle + (random() - 0.5) * 0.3);
+  return { delay: random() * 0.25, points: hangLine(isRising ? ground : body, isRising ? body : ground, step.sag, random() < 0.5 ? -1 : 1) };
+});
+
+const WAYS: Record<Exclude<ThreadStep["way"], "net">, (loom: Loom) => Strand[]> = {
+  /// Кожен палець тримає свої нитки, а на цілі вони розходяться по ближньому боці тіла, не закриваючи обличчя.
+  hand: ({ step, show, anchor, random }) => {
+    if (!show.source) return [];
+    const hand = findHand(show, show.source), across = show.towards + Math.PI / 2;
+    return Array.from({ length: step.count }, (_, index) => {
+      const place = step.count === 1 ? 0 : index / (step.count - 1) * 2 - 1, held = onRing(hand, place * show.source!.radius * 0.3, across), caught = onRing(anchor, anchor.radius * (0.72 + random() * 0.22), show.towards + Math.PI - place * 1.25);
+      return { delay: random() * 0.35, points: hangLine(held, caught, step.sag + 0.05 + random() * 0.06, place < 0 ? -1 : 1) };
+    });
+  },
+  links: ({ step, anchor, anchors, random }) => {
+    const next = anchors[anchor.index + 1];
+    return next ? Array.from({ length: step.count }, (_, index) => ({ delay: 0, points: hangLine(anchor, next, step.sag * (0.6 + random() * 0.8) + index * 0.02, index % 2 ? -1 : 1) })) : [];
+  },
+  ground: (loom) => peg(loom, false),
+  rise: (loom) => peg(loom, true),
+  coil: (loom) => layLoops(loom, (share, loop) => loom.anchor.radius * (1.04 + (loop + share) * 0.07)),
+  rings: (loom) => layLoops(loom, (_, loop) => loom.anchor.radius * (1.06 + loop * 0.13)),
+  knot: ({ step, anchor }) => Array.from({ length: step.count }, (_, index) => ({
+    delay: index * 0.1, points: Array.from({ length: PARTS * 2 + 1 }, (_, part) => {
+      const turn = part / PARTS / 2 * FULL_TURN, reach = Math.max(0.12, step.radius) * (0.62 + index * 0.06) * (1 + 0.55 * Math.cos(turn * 3));
+      return onRing(anchor, reach, turn * 2 + index * 0.2);
+    }),
+  })),
+};
+
+const NET_LINES = 7;
+const NET_WIDE = 1.75;
+
+/// Скільки сітки сходить з голови: далі вона тримає руки й ноги, а обличчя видно.
+const NET_HOLE = 0.4;
+
+/// Сітка лягає куполом, а стягуючись, сповзає з голови на кінцівки: подол і горловину тримають шнури.
+function drawNet(ctx: CanvasRenderingContext2D, anchor: Anchor, ms: number, step: ThreadStep, palette: EffectPalette): void {
+  const { opensMs, lasts, width, glow } = step, tight = easeOut(ms / opensMs), shiver = Math.sin(ms / 45) * 0.02 * smooth(opensMs * 1.8, opensMs, ms) * tight;
+  const reach = anchor.radius * (step.motion === "tighten" ? mix(NET_WIDE, 1.03, tight) + shiver : 1.03), turn = 0.7 - tight * 0.35, shown = smooth(0, 110, ms) * smooth(lasts, lasts * 0.84, ms);
+  const drape = (u: number, v: number): Spot => {
+    const far = Math.hypot(u, v) || 0.001, swell = Math.sin(Math.min(1, far) * Math.PI / 2) / far * reach, [x, y] = [u * swell, v * swell];
+    return { x: anchor.x + x * Math.cos(turn) - y * Math.sin(turn), y: anchor.y + x * Math.sin(turn) + y * Math.cos(turn) };
+  };
+  const hole = NET_HOLE * smooth(0.7, 1, tight), rows = Array.from({ length: NET_LINES }, (_, index) => (index + 0.5) / NET_LINES * 2 - 1), cords = rows.flatMap((row) => {
+    const half = Math.sqrt(1 - row * row), gap = Math.abs(row) < hole ? Math.sqrt(hole * hole - row * row) : 0;
+    const spans = (gap ? [[-half, -gap], [gap, half]] : [[-half, half]]).map(([from, to]) => Array.from({ length: PARTS / 2 + 1 }, (_, part) => mix(from, to, part / (PARTS / 2))));
+    return spans.flatMap((line) => [line.map((along) => drape(row, along)), line.map((along) => drape(along, row))]);
+  });
+  drawShade(ctx, anchor, reach * 2.7, "#000000", 0.4 * shown * smooth(0.2, 1, tight));
+  for (const cord of cords) drawStrand(ctx, cord, width, palette, shown, glow * 0.6);
+  const knot = widenThin(ctx, width * 3, 1.5);
+  ctx.save();
+  ctx.globalAlpha *= shown;
+  for (const row of rows) for (const column of rows) {
+    if (Math.hypot(row, column) > 0.98 || Math.hypot(row, column) < hole) continue;
+    const { x, y } = drape(row, column);
+    for (const [size, color] of [[1.35, palette.dark], [1, palette.body], [0.45, palette.core]] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, knot * size, 0, FULL_TURN);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  for (const [far, thick] of [[1, 1.9], ...(hole > 0.08 ? [[Math.sin(hole * Math.PI / 2), 1.4]] : [])]) drawStrand(ctx, Array.from({ length: PARTS * 2 + 1 }, (_, part) => onRing(anchor, reach * far * (1 + Math.sin(part * 1.7) * 0.012), part / PARTS / 2 * FULL_TURN)), width * thick, palette, shown, glow);
+  /// Кінці шнура тягнуться від подолу до землі.
+  for (let tail = 0; tail < 6; tail++) {
+    const angle = tail / 6 * FULL_TURN + turn;
+    drawStrand(ctx, hangLine(onRing(anchor, reach, angle), onRing(anchor, reach + anchor.radius * 0.3, angle + 0.22), 0.25, tail % 2 ? 1 : -1), width * 1.3, palette, shown, 0);
+  }
+}
