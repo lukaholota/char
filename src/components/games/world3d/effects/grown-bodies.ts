@@ -1,29 +1,31 @@
 import { Vector3 } from "three";
 import type { CreatureFacts } from "../creatures/creature-pack";
 
-export type Corner = { spot: Vector3; normal: Vector3; dye: readonly number[]; bones: readonly number[]; weights: readonly number[] };
+export type Corner = { spot: Vector3; normal: Vector3; dye: readonly number[]; bones: readonly number[]; weights: readonly number[]; thin?: number; piece?: number };
 export type GrownBody = { bones: CreatureFacts["bones"]; corners: Corner[] };
-type Spot = readonly [x: number, y: number, z: number];
-type Ring = { at: Spot; wide: number; deep: number; bone: number; next?: number; share?: number; bump?: number; dye?: Dye };
+export type Spot = readonly [x: number, y: number, z: number];
+export type Ring = { at: Spot; wide: number; deep: number; bone: number; next?: number; share?: number; bump?: number; dye?: Dye };
 /// Як у моделей істот: світле, темне, край, тон. Тон 1..2 — мокре й слизьке, 3 — око.
-type Dye = readonly [light: number, dark: number, edge: number, tone: number];
-type LoftLook = { dye: Dye; sides?: number; across?: Spot; isFlat?: boolean };
-type BoneSeed = readonly [name: string, parent: string | null, at: Spot];
+export type Dye = readonly [light: number, dark: number, edge: number, tone: number];
+/// isBoxy — тесаний переріз зі збитими кутами замість круглого; piece — уся річ є одним шматком.
+type LoftLook = { dye: Dye; sides?: number; across?: Spot; isFlat?: boolean; isBoxy?: boolean; piece?: number };
+export type BoneSeed = readonly [name: string, parent: string | null, at: Spot];
 
 const TURN = Math.PI * 2;
-const mix = (from: number, to: number, share: number) => from + (to - from) * share;
+export const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
 /// Шкіра, натягнута на низку кілець; across — куди дивиться ширина кільця.
-function loft(rings: readonly Ring[], { dye, sides = 10, across = [1, 0, 0], isFlat = false }: LoftLook): Corner[] {
+export function loft(rings: readonly Ring[], { dye, sides = 10, across = [1, 0, 0], isFlat = false, isBoxy = false, piece }: LoftLook): Corner[] {
   const middles = rings.map(({ at }) => new Vector3(...at));
   const spots = rings.flatMap(({ wide, deep, bump = 0 }, row) => {
     const way = middles[Math.min(row + 1, rings.length - 1)].clone().sub(middles[Math.max(row - 1, 0)]).normalize();
     const side = new Vector3(...across).addScaledVector(way, -way.dot(new Vector3(...across))).normalize();
     const front = way.clone().cross(side);
     return Array.from({ length: sides }, (_, at) => {
-      const turn = (at / sides) * TURN;
+      const turn = ((at + (isBoxy ? 0.5 : 0)) / sides) * TURN;
+      const cut = (value: number) => (isBoxy ? Math.max(-1, Math.min(1, value * 1.55)) : value);
       const swell = 1 + bump * Math.max(0, Math.cos(turn));
-      return middles[row].clone().addScaledVector(side, Math.cos(turn) * wide * swell).addScaledVector(front, Math.sin(turn) * deep);
+      return middles[row].clone().addScaledVector(side, cut(Math.cos(turn)) * wide * swell).addScaledVector(front, cut(Math.sin(turn)) * deep);
     });
   });
   const faces = rings.slice(1).flatMap((_, row) => Array.from({ length: sides }, (_, at) => {
@@ -35,7 +37,7 @@ function loft(rings: readonly Ring[], { dye, sides = 10, across = [1, 0, 0], isF
     const flat = isFlat ? sumNormals([face], (vertex) => spots[vertex]) : smooth;
     return face.map((vertex): Corner => {
       const { bone, next = 0, share = 0, dye: own = dye } = rings[Math.floor(vertex / sides)];
-      return { spot: spots[vertex], normal: flat.get(vertex)!, dye: own, bones: [bone, next, 0, 0], weights: [1 - share, share, 0, 0] };
+      return { spot: spots[vertex], normal: flat.get(vertex)!, dye: own, bones: [bone, next, 0, 0], weights: [1 - share, share, 0, 0], piece };
     });
   });
 }
@@ -52,7 +54,7 @@ export function sumNormals(faces: number[][], read: (vertex: number) => Vector3)
 }
 
 /// Кістки описують у метрах, а готове тіло — одиниця заввишки.
-function finish(seeds: readonly BoneSeed[], corners: Corner[], tall: number): GrownBody {
+export function finish(seeds: readonly BoneSeed[], corners: Corner[], tall: number): GrownBody {
   const names = seeds.map(([name]) => name);
   /// Сусідні трикутники ділять ту саму точку, тож кожну міряють один раз.
   new Set(corners.map(({ spot }) => spot)).forEach((spot) => spot.divideScalar(tall));

@@ -9,9 +9,11 @@ import { listSpots } from "./stage-spots";
 const UP = new Vector3(0, 1, 0);
 const HANDS = new Set<BodyStep["form"]>(["palm", "fist", "grasp"]);
 /// Ці стоять лицем до глядача; решта — трохи боком.
-const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword"]);
+const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem"]);
 /// Ростуть із землі чи падають згори цілими, а не складаються зі шматків.
-const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword"]);
+const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame"]);
+/// Нижче цієї частки зросту тіло розходиться димом.
+const HEMS: Partial<Record<BodyStep["form"], number>> = { shade: 0.46 };
 const BEAST_TURN = 0.8;
 /// Руку збирають від кісточок пальців, решту — від землі.
 const KNUCKLES = 0.72;
@@ -58,7 +60,7 @@ function buildFigure(stage: EffectStage, { palette, isCalm }: EffectShow, step: 
   const scale = step.tall / facts.height;
   const findGround = (x: number, y: number, z: number) => stage.findFloor(new Vector3(x, y, z)).y + step.rise;
   const pose = buildPose(step.form, facts, scale, findGround, seed);
-  return new BodyFigure(shape, pose, { matter: step.matter, glow: step.glow, palette, seed, tall: step.tall, height: facts.height, startsAt: HANDS.has(step.form) ? KNUCKLES : 0, emerges: EMERGES.has(step.form), isCalm }, stage.bodyUniforms);
+  return new BodyFigure(shape, pose, { matter: step.matter, glow: step.glow, palette, seed, tall: step.tall, height: facts.height, startsAt: HANDS.has(step.form) ? KNUCKLES : 0, emerges: EMERGES.has(step.form), hem: HEMS[step.form] ?? 0, isCalm }, stage.bodyUniforms);
 }
 
 /// Усе дивиться на глядача, а звір — трохи боком: так видно і морду, і спину.

@@ -21,7 +21,7 @@ export function raiseStructure(stage: EffectStage, show: EffectShow, step: Struc
     for (const block of blocks) {
       const waits = isCalm ? 0 : (block.delay / last) * opens * (1 - TRAVEL_SHARE);
       stage.blocks.raise({
-        ...block, at: new Vector3(...block.at).applyAxisAngle(UP, turn).add(floor), yaw: block.yaw + turn, floor: floor.y, matter: step.matter, glow: step.glow, colors, seed: roll(),
+        ...block, at: new Vector3(...block.at).applyAxisAngle(UP, turn).add(floor), yaw: block.yaw + turn, floor: floor.y, matter: step.matter, glow: step.glow, colors: { core: colors.core, body: colors[block.tint] }, seed: roll(),
         bornAt: when + waits, lasts: lasts - waits, opens: isCalm ? CALM_SECONDS : opens * TRAVEL_SHARE,
       });
     }
