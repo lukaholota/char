@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { ALL_IMPACT_LAYERS, type ImpactLayers } from "@/rules/world3d/combat/impacts";
 import type { Ruleset } from "@/rules/types";
@@ -28,6 +29,9 @@ export function EffectGallery() {
   const [hour, setHour] = useState(18.4);
   const [ruleset, setRuleset] = useState<Ruleset>("RULES_2014");
   const [entry, setEntry] = useState(GALLERY_ENTRIES[0]);
+  const [query, setQuery] = useState("");
+  const wanted = query.trim().toLowerCase().replace(/[\s']+/g, "-");
+  const found = GALLERY_ENTRIES.filter((item) => item.key.includes(wanted));
   const [outcome, setOutcome] = useState<GalleryOutcome>("hit");
   const [isHidden, setHidden] = useState(false);
   const [hasLich, setLich] = useState(false);
@@ -89,6 +93,9 @@ export function EffectGallery() {
           <span ref={clockRef} className="w-16 text-right text-sm tabular-nums text-slate-400" />
         </div>
         <p ref={statsRef} className="text-sm tabular-nums text-slate-400" />
+        <Input type="search" aria-label="Пошук ефекту" placeholder="fireball, hold person…" value={query} onChange={(event) => setQuery(event.target.value)} className="h-11 shrink-0" />
+        <Choice label="Ефект" options={found.map((item) => ({ value: item, label: item.key }))} value={entry} onChange={setEntry} className="max-h-48 overflow-y-auto" />
+        {!found.length && <p className="text-sm text-slate-400">Такого ефекту немає.</p>}
         <Choice label="Швидкість" options={SPEEDS.map((value) => ({ value, label: `${value}×` }))} value={speed} onChange={setSpeed} />
         <Choice label="Відстань" options={DISTANCES.map((value) => ({ value, label: `${value} фт` }))} value={distanceFeet} onChange={setDistance} />
         <Choice label="Ціль" options={[0, 1].map((value) => ({ value, label: `Ціль ${value + 1}` }))} value={targetIndex} onChange={setTarget} />
@@ -104,18 +111,17 @@ export function EffectGallery() {
           {LAYERS.map((layer) => <SwitchRow key={layer} label={LAYER_NAMES[layer]} isChecked={layers[layer]} onChange={(isOn) => setLayers({ ...layers, [layer]: isOn })} />)}
           <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setLayers(Object.values(layers).some(Boolean) ? NO_LAYERS : ALL_IMPACT_LAYERS)}>{Object.values(layers).some(Boolean) ? "Вимкнути все" : "Увімкнути все"}</Button>
         </fieldset>
-        <Choice label="Ефект" options={GALLERY_ENTRIES.map((item) => ({ value: item, label: item.key }))} value={entry} onChange={setEntry} />
         <SoundPanel onClose={() => {}} />
       </aside>
     </main>
   );
 }
 
-function Choice<Value>({ label, options, value, onChange }: { label: string; options: { value: Value; label: string }[]; value: Value; onChange: (value: Value) => void }) {
+function Choice<Value>({ label, options, value, onChange, className }: { label: string; options: { value: Value; label: string }[]; value: Value; onChange: (value: Value) => void; className?: string }) {
   return (
-    <fieldset>
+    <fieldset className="shrink-0">
       <legend className="mb-1 text-sm text-slate-400">{label}</legend>
-      <div className="flex flex-wrap gap-1">
+      <div className={cn("flex flex-wrap gap-1", className)}>
         {options.map((option) => (
           <button key={option.label} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)} className={cn("min-h-11 rounded-xl border px-3 text-sm", option.value === value ? "border-arcane-300/60 bg-arcane-300/15 text-arcane-100" : "border-white/10 text-slate-300 hover:bg-white/10")}>{option.label}</button>
         ))}
