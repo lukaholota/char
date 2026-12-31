@@ -59,12 +59,12 @@ const writeGlyph = (cell: number): PropStep[] => SCRIPT_PHASES.map((phase) => {
 });
 
 const FEAST = [
-  { form: "coin", matter: "wood", size: 0.55, at: 300, turn: -1.5, radius: 0.8, lift: 0, points: "out", tint: "edge" },
-  { form: "snowball", matter: "cloth", size: 0.34, at: 700, turn: -1.66, radius: 0.88, lift: -0.08, points: "up", tint: "body" },
-  { form: "snowball", matter: "cloth", size: 0.27, at: 1000, turn: -1.3, radius: 0.72, lift: -0.04, points: "up", tint: "body" },
-  { form: "bell", matter: "wood", size: 0.34, at: 1400, turn: 0.3, radius: 0.55, lift: 0, points: "down", tint: "edge" },
-  { form: "snowball", matter: "cloth", size: 0.22, at: 1700, turn: 0.3, radius: 0.55, lift: 0.2, points: "up", tint: "body" },
-  { form: "jug", matter: "stone", size: 0.66, at: 2000, turn: 1.5, radius: 0, lift: 0, points: "up", tint: "edge" },
+  { form: "coin", matter: "wood", size: 0.55, at: 300, turn: -1.5, radius: 0.8, lift: 0, points: "out", tint: "dark" },
+  { form: "snowball", matter: "cloth", size: 0.34, at: 700, turn: -1.66, radius: 0.88, lift: -0.08, points: "up", tint: "edge" },
+  { form: "snowball", matter: "cloth", size: 0.27, at: 1000, turn: -1.3, radius: 0.72, lift: -0.04, points: "up", tint: "edge" },
+  { form: "bell", matter: "wood", size: 0.34, at: 1400, turn: 0.3, radius: 0.55, lift: 0, points: "down", tint: "dark" },
+  { form: "snowball", matter: "cloth", size: 0.22, at: 1700, turn: 0.3, radius: 0.55, lift: 0.2, points: "up", tint: "edge" },
+  { form: "jug", matter: "stone", size: 0.66, at: 2000, turn: 1.5, radius: 0, lift: 0, points: "up", tint: "dark" },
 ] as const;
 const setDown = ({ form, matter, size, at, turn, radius, lift, points, tint }: (typeof FEAST)[number]): EffectStep[] => [
   prop(form, matter, "center", "ground", size, 5600 - at, { at, turn, radius, lift, points, motion: "fall", opensMs: 350, tint, trim: tint }),
@@ -140,7 +140,7 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     { ...leave("dust", "center", 1.5, 3600, 300), at: 320 },
   ], [hear("arrow-loose", 0.5), hear("pierce-hit", 0.55, 340)]),
 
-  "create-food-and-water": stage("zone", paint("#5c88a0", "#a87846", "#74502e", "#3a2816"), [
+  "create-food-and-water": stage("zone", paint("#c4e4f4", "#4c84a8", "#a87846", "#62442a"), [
     ...FEAST.flatMap(setDown),
     pour("globe", "center", 1, 0.24, 1500, { at: 2500, opensMs: 800, lift: 0.8, clear: 0.6, foam: 0.25, breaks: true }),
     pour("pool", "center", 1, 0.45, 1700, { at: 3850, opensMs: 300, clear: 0.7 }),

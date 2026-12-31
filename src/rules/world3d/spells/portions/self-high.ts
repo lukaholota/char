@@ -83,9 +83,9 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(300, burst("source", "fan", 50, 3.2, { lasts: 1600, pull: 0, size: 0.03, tint: "core" })),
     later(600, lightUp("source", 2, 5, 2600)),
   ]),
-  "glibness": stage("aura", paint("#b4c4dc", "#dce6f4", "#96a8c4", "#283040"), [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
-    breath("source", "out", 1.3, 1400, { breaths: 3, gapMs: 900 }),
-    later(700, puff("mist", "source", 0.6, 3000, 900, { swirl: 0.4, strength: 0.2 })),
+  "glibness": stage("aura", paint("#8494b4", "#dce6f4", "#96a8c4", "#283040"), [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
+    breath("source", "out", 0.7, 1400, { breaths: 3, gapMs: 900 }),
+    later(700, puff("mist", "source", 0.4, 3000, 900, { swirl: 0.4, strength: 0.05 })),
     later(300, lightUp("source", 1.4, 3, 2600)),
   ]),
   "investiture-of-stone": stage("ward", paint("#ece4d2", "#96928a", "#625c52", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45), say("heavy-thump", "source", 0.5, { at: 1300 })], [
