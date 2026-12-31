@@ -116,7 +116,7 @@ const growAntler = (find: (name: string) => number, side: number, dye: Dye): Cor
   [[0.1, 1.98, -0.03, 0.022], [0.14, 2.1, 0.12, 0.016], [0.12, 2.26, 0.2, 0.002]],
   [[0.24, 2.17, -0.08, 0.022], [0.39, 2.22, 0.04, 0.015], [0.48, 2.36, 0.1, 0.002]],
   [[0.36, 2.37, -0.1, 0.02], [0.49, 2.48, -0.06, 0.013], [0.54, 2.63, 0, 0.002]],
-] as const).flatMap((branch) => loft(stretch(find, branch.map(([x, y, z, wide]): Key => ["head", flip([x, y, z], side), wide]), 3), { dye, sides: 6 }));
+] as const).flatMap((branch) => loft(stretch(find, branch.map(([x, y, z, wide]: readonly [number, number, number, number]): Key => ["head", flip([x, y, z], side), wide]), 3), { dye, sides: 6 }));
 
 const GOLEM_TALL = 2.2;
 /// Велет з окремих тесаних плит каменю й металу на темному остові: у стиках лишаються щілини.
