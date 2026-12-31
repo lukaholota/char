@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, rift, say, thread, toss, drape, pour, prop } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, puff, rift, say, thread, toss, drape, pour, prop } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
@@ -18,6 +18,8 @@ const SKY = paint("#ffffff", "#cfe6ff", "#86b6ee", "#41597c");
 const FILAMENT = paint("#ffffff", "#d6f4ea", "#8fd3bd", "#24443a");
 const DISK = paint("#f4f8ff", "#86a8ff", "#4a5fe0", "#172048");
 const SURF = paint("#ffffff", "#8fe0dc", "#2e96a8", "#10353c");
+
+const HELD_PEBBLES = [{ turn: 0.4, size: 0.072 }, { turn: 2.5, size: 0.062 }, { turn: 4.6, size: 0.082 }] as const;
 
 const raise = (form: FigureStep["form"], size: number, lasts: number, motion: FigureStep["motion"] = "rise", more: Partial<FigureStep> = {}) =>
   figure(form, "center", size, lasts, { stands: "floor", motion, ...more });
@@ -49,29 +51,32 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
     pulse("source", 1150, 1600),
     pulse("center", 1500, 1600),
   ], [say("weave-hum", "source", 0.6), say("weave-hold", "center", 0.6, { at: 550 })]),
+  // needs form: lips
   "magic-mouth": present("cast", LIPS, [
     gather(0.12, 10),
-    raise("lips", 0.75, 3600, "close"),
-    leave("ring", "center", 1.8, 900),
-    { ...leave("ring", "center", 2.4, 900), at: 900 },
-    burst("center", "ball", 24, 2.4, { at: 700, lasts: 900, pull: 0, size: 0.018, tint: "core" }),
+    limb("jaw", "stone", "center", 0.55, 4200, { rise: 0.7, opensMs: 900 }),
+    toss("grain", "center", "ball", 30, 1.6, 0.03, { at: 500, lasts: 1100, pull: 5, tint: "dark" }),
+    { ...leave("dust", "center", 1, 3000, 400), at: 500 },
+    ...[1400, 2100, 2800].map((at) => ({ ...lightUp("center", 1.2, 2.5, 240), at })),
   ], [say("mock-voice", "center", 0.6, { at: 500 }), say("step-stone", "center", 0.5)]),
-  "magic-stone": present("touch", PEBBLE, [
+  "magic-stone": { ...present("touch", PEBBLE, [
     gather(0.1, 10),
-    ...[200, 750, 1300].flatMap((at) => [
-      toss("grain", "center", "ball", 2, 1.5, 0.3, { at, lasts: 3200, pull: 0 }),
-      figure("glint", "center", 0.35, 500, { at }),
-      { ...circle("palm", "center", 0.2, 0, 1, 450), at },
-      burst("center", "ball", 16, 1.8, { at, lasts: 600, pull: 0, size: 0.07, tint: "core" }),
-      { ...lightUp("center", 4, 4, 350), at },
-    ]),
-    puff("glow", "center", 0.45, 3400, 600, { strength: 0.45, swirl: 0 }),
-  ], [200, 750, 1300].map((at) => say("force-hit", "source", 0.3, { at }))),
+    ...HELD_PEBBLES.flatMap(({ turn, size }, index) => {
+      const at = 700 + index * 650;
+      return [
+        prop("orb", "stone", "hand", "palm", size, 4400, { turn, radius: 0.055, tint: "edge", motion: "open", opensMs: 250 }),
+        prop("orb", "light", "hand", "palm", size * 1.15, 3600 - index * 650, { at, turn, radius: 0.055, tint: "body", trim: "core", glow: 1, motion: "open", opensMs: 200 }),
+        burst("hand", "ball", 16, 0.9, { at, lasts: 500, pull: 0, size: 0.012, tint: "core" }),
+        { ...lightUp("hand", 3, 3, 350), at },
+      ];
+    }),
+  ], [700, 1350, 2000].map((at) => say("force-hit", "source", 0.3, { at }))), castFrom: "palm" },
   "magic-weapon": present("touch", TEMPERED, [
     gather(0.12, 12),
-    raise("sword", 0.8, 3600),
-    burst("center", "rise", 34, 1.8, { at: 400, lasts: 1600, pull: -0.4, size: 0.022, tint: "core" }),
-    leave("light", "center", 1.3, 2600),
+    prop("sword", "metal", "hand", "palm", 1, 4400, { tint: "dark", trim: "edge" }),
+    ...[0.24, 0.33, 0.42, 0.51, 0.6, 0.69, 0.78, 0.87].flatMap((height, step) => [-1, 1].map((edge) =>
+      prop("shard", "light", "hand", "palm", 0.11, 3400 - step * 110, { at: 700 + step * 110, turn: (edge * Math.PI) / 2, radius: 0.035, lift: height - 0.055, tint: "body", trim: "core", glow: 1, motion: "open", opensMs: 120 }))),
+    { ...lightUp("hand", 2.6, 3.5, 2400), at: 900 },
   ], [say("blade-swing", "center", 0.5), say("shield-glass", "center", 0.35, { at: 400 })]),
   "major-image": present("cast", PAINTED, [
     gather(0.16, 14),
