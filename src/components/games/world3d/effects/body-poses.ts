@@ -7,6 +7,7 @@ import { CreatureWings } from "../creatures/creature-wings";
 import type { FindGround, Stand } from "../motion/foot-planter";
 import { GROWN_BENDS } from "./grown-poses";
 import { RISEN_BENDS } from "./risen-poses";
+import { WORM_BENDS } from "./worm-body";
 
 /// age — секунди від появи, opens — скільки збирається, left — скільки лишилося. Повертає місце постаті у світі.
 export type BodyMoment = { age: number; opens: number; left: number; seconds: number; stand: Stand };
@@ -62,6 +63,7 @@ function buildLimbPose(form: LimbForm, facts: CreatureFacts, scale: number): Bod
 const LIMB_BENDS: Record<LimbForm, (rig: CreatureRig) => Bend> = {
   ...GROWN_BENDS,
   ...RISEN_BENDS,
+  ...WORM_BENDS,
   palm: () => (rig, { age, opens, left }) => {
     bendHand(rig, (finger) => 1 - settle((age - opens * 0.72 - finger * FINGER_LAG) / 0.7) * (1 - 0.35 * ease(1 - left / 0.9)));
     rig.bend(0, 14 * (1 - ease((age - opens * 0.6) / 0.5)) - 6, Math.sin(age * 1.3) * 3, Math.sin(age * 1.7) * 2);
