@@ -250,9 +250,10 @@ def sculpt_butt(f):
     s = Shape(f)
     s.swell_limb("thigh", [0, .25, .55, 1], [1.8, 1.6, 1.22, 1.0])
     rise = f.y - (f.hip - .13)
-    dome = np.where(rise > 0, 1 - ease(0, .23, rise), np.sqrt(np.clip(1 - (rise / .19) ** 2, 0, 1)))
+    slope = np.interp(rise, [0, .04, .07, .10, .13, .16, .19, .22, .25, .28, .31, .34, .38], [1, .94, .78, .66, .55, .49, .45, .42, .37, .27, .17, .07, 0])
+    dome = np.where(rise > 0, slope, np.sqrt(np.clip(1 - (rise / .19) ** 2, 0, 1)))
     behind = ease(-.1, .07, f.axis - f.z)
-    share = np.clip(f.share_of("pelvis", "spine_01", "thigh_l", "thigh_r"), 0, 1)
+    share = np.clip(f.share_of("pelvis", "spine_01", "spine_02", "thigh_l", "thigh_r"), 0, 1)
     cheeks = bell(np.abs(f.x), .11, .15)
     s.moves[:, 2] -= .35 * dome * behind * cheeks * share
     s.moves[:, 0] += np.sign(f.x) * .13 * dome * ease(0, .1, np.abs(f.x)) * bell(f.x, 0, .25) * share

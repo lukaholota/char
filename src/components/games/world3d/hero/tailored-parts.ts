@@ -10,7 +10,7 @@ import type { HeroPack } from "./hero-pack";
 import { layStrands, pressStrands, tuckStrands, type HairPress } from "./lay-hair";
 import { applyMorphs, type HeroBody } from "./shape-body";
 import { tuckSkin } from "./skin-under-cloth";
-import { liftOverlays, spreadSkirt } from "./spread-skirt";
+import { drapeBack, findStuds, hangBook, liftOverlays, spreadSkirt } from "./spread-skirt";
 import { paintStrandSpots, type Strands } from "./strand-hair";
 
 type LookFacts = { uvLow: [number, number]; uvSpan: [number, number] };
@@ -40,7 +40,7 @@ export function listSways(packs: readonly WearPack[], cage: Cage): Sway[] {
 }
 
 /// author — місце голови на зразковому тілі: за ним власна шия нелюда лягає на тіло героя.
-type WearCages = { body: Cage; head: Cage | null; chest?: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number; isGirthy?: boolean; butt?: number };
+type WearCages = { body: Cage; head: Cage | null; chest?: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number; isGirthy?: boolean; butt?: number; skin?: Float32Array; plainSkin?: Float32Array };
 
 /// Увесь одяг — одна сітка з одним матеріалом: герой у шести шарах малюється за один виклик. yield — після кожної припасованої речі.
 export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: WearCages, headPlace: Matrix4): Generator<void, BufferGeometry> {
@@ -74,7 +74,9 @@ export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: We
     yield;
   }
   if (cages.isGirthy) spreadSkirts(whole.spots, packs, counts);
+  if (cages.skin && cages.plainSkin && (cages.isGirthy || cages.butt)) drapeAll(whole.spots, packs, counts, [cages.skin, cages.plainSkin].map((spots) => spots.subarray(0, core.body * 3)));
   if (cages.butt) liftAllOverlays(whole.spots, packs, counts, cages.butt);
+  if (cages.isGirthy || cages.butt) hangBooks(whole.spots, packs, counts);
   const geometry = putCloth(new BufferGeometry(), whole).setAttribute("position", new BufferAttribute(whole.spots, 3)).setIndex(new BufferAttribute(Uint32Array.from(index), 1));
   geometry.setAttribute("skinIndex", new BufferAttribute(whole.bones, 4));
   geometry.setAttribute("skinWeight", new BufferAttribute(whole.shares, 4, true));
@@ -92,8 +94,25 @@ function spreadSkirts(spots: Float32Array, packs: readonly WearPack[], counts: r
   for (const [at, pack] of packs.entries()) if (pack.slot === "torso" && readRests(pack, null).some((value, axis) => axis % 3 === 1 && value < SKIRT_HEM)) spreadSkirt(cutPack(spots, counts, at), under);
 }
 
+const studsByPack = new WeakMap<WearPack, ReadonlySet<number>>();
+
 function liftAllOverlays(spots: Float32Array, packs: readonly WearPack[], counts: readonly number[], butt: number) {
-  for (const [at, pack] of packs.entries()) if (pack.slot === "torso") liftOverlays(cutPack(spots, counts, at), readRests(pack, null), pack.read("kinds"), butt);
+  for (const [at, pack] of packs.entries()) {
+    if (pack.slot !== "torso") continue;
+    const [rests, kinds] = [readRests(pack, null), pack.read("kinds")];
+    const studs = studsByPack.get(pack) ?? findStuds(rests, kinds, pack.read("index"));
+    studsByPack.set(pack, studs);
+    liftOverlays(cutPack(spots, counts, at), rests, kinds, studs, butt);
+  }
+}
+
+function hangBooks(spots: Float32Array, packs: readonly WearPack[], counts: readonly number[]) {
+  for (const [at, pack] of packs.entries()) if (pack.slot === "torso") hangBook(cutPack(spots, counts, at), readRests(pack, null), pack.read("kinds"));
+}
+
+/// Плащ звисає з плечей, тому його не чіпаємо.
+function drapeAll(spots: Float32Array, packs: readonly WearPack[], counts: readonly number[], [skin, plain]: readonly Float32Array[]) {
+  for (const [at, pack] of packs.entries()) if (pack.slot === "torso" || pack.slot === "legs") drapeBack(cutPack(spots, counts, at), readRests(pack, null), skin, plain);
 }
 
 function cutPack(spots: Float32Array, counts: readonly number[], at: number): Float32Array {
