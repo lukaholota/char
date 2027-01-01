@@ -23,6 +23,7 @@ mend_wear() {
     bard-doublet) py mend_doublet.py "$out/wear" ;;
     dragon-head|kobold-head) py mend_dragon.py "$out" "$1" ;;
     wizard-robe) py mend_robe.py "$out/wear" ;;
+    bard-trousers|knight-greaves) py mend_trousers.py "$out/wear" "$1" ;;
   esac
 }
 

@@ -1816,23 +1816,23 @@
   },
   {
    "file": "wear/bard-trousers-0.bin",
-   "bytes": 394376,
-   "sha256": "b84d48491279a16b67c1c4e922dde6892dae09d15e00ac58f0c764deb8fc3989"
+   "bytes": 394677,
+   "sha256": "4485d5660bf05f57ff62715dfd08b274793fa8f37491411ab5b8bd9ee86c04f6"
   },
   {
    "file": "wear/bard-trousers-1.bin",
-   "bytes": 40516,
-   "sha256": "1c286ce245ade1854f55dd747b6236298fe6ec8c5b9e9ce4a3e76bf3e05f4ecf"
+   "bytes": 40517,
+   "sha256": "33b3a3277895d858a51db5d90b9f7324f97ec19903d1e34b8b50228943a4c434"
   },
   {
    "file": "wear/bard-trousers-2.bin",
    "bytes": 11672,
-   "sha256": "c6b4eb3d5ebc258465f72248fec395f9d8743757b812783d7776677021ecc48e"
+   "sha256": "2d9d0c24c1920ae5460a457db0490a93a211023662da41203fd456278477b167"
   },
   {
    "file": "wear/bard-trousers-3.bin",
-   "bytes": 4009,
-   "sha256": "19fbce7d392c820b799f42331dc5f4760d0c784ff9a866f646862ce57b0b8ac1"
+   "bytes": 4010,
+   "sha256": "59438612b399e08b21a7d839875cde597eb97d558c9012f0304c9370338eef99"
   },
   {
    "file": "wear/cat-ears-large-0.bin",
@@ -3176,23 +3176,23 @@
   },
   {
    "file": "wear/knight-greaves-0.bin",
-   "bytes": 1113933,
-   "sha256": "fddfdec45d80809298d2ce83200cbe0e6fe3ebb4ba78e1d530ae37b84831049b"
+   "bytes": 1114307,
+   "sha256": "f565b85fbe5aa2b1a484103b799563fb787e782f728c48633f45a99fa0df6094"
   },
   {
    "file": "wear/knight-greaves-1.bin",
-   "bytes": 90847,
-   "sha256": "9ae84798b4f8c5411b825606c580677b4a203ebe74388cfb75c3736ed52944ea"
+   "bytes": 90857,
+   "sha256": "62247e47d48010ea9b738e127a88ae3d864dd0c5bb9c1b83d808cc4999a6dc16"
   },
   {
    "file": "wear/knight-greaves-2.bin",
-   "bytes": 32470,
-   "sha256": "0707ce8e823ba36954a540743b6be5fe529fdf6304f807cae8924c7da55f4cb5"
+   "bytes": 35916,
+   "sha256": "c5325ac126b5181edc43aa2e64adc00fce470cbbc571a3d46befb68f57b1c7c6"
   },
   {
    "file": "wear/knight-greaves-3.bin",
-   "bytes": 13198,
-   "sha256": "55c9d9b96ca735d3fe736a1d238fa16dba2a75648566f57272c772d1791030ba"
+   "bytes": 14772,
+   "sha256": "2ae583538eb1c839553f54118a73db1386770eb362459d5f15ff173eab1fec99"
   },
   {
    "file": "wear/knight-helm-0.bin",
