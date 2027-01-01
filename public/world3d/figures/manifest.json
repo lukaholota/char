@@ -616,13 +616,13 @@
   },
   {
    "file": "motion-acts.bin",
-   "bytes": 173888,
-   "sha256": "babb065f1613b73b39bd0b9a9a0a4026db735c64f3067606b535855c19ede896"
+   "bytes": 177724,
+   "sha256": "5cb0d025842f58c2f1c93fad6383b06557247d8c2c6c9cfdee45cb207c0b4a85"
   },
   {
    "file": "motion.bin",
-   "bytes": 109163,
-   "sha256": "cf5383773bf906944db85a102cfb9e9fdb08da19e19bd018e81932ad2b33b778"
+   "bytes": 109160,
+   "sha256": "36cfda80c874f3d781da8eb01f3eaf3e3d86a7845d5e39f9b3890006cc1c2464"
   },
   {
    "file": "pictures/beard.webp",

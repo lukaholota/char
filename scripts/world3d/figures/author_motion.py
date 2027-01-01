@@ -218,12 +218,13 @@ THUMBS_UP = [
     (0, EASY), (0.22, EASY.but(chest=(6, 5, -3), arm_l=Arm(upper=(22, 6), lower=(-6, 96), palm=(1, 0, 0), wrist=(0, 0), grip=1.2))), (0.46, LIKE.but(arm_l=dict(upper=(84, 30), lower=(134, 32)), head=(6, 6, 10))),
     (0.62, LIKE), (0.84, LIKE.but(head=(6, 8, 10), arm_l=dict(upper=(81, 30), lower=(129, 33)))), (1.04, LIKE), (1.6, LIKE.but(head=(8, -1, 11))), (2.1, EASY),
 ]
-MENACE = Key(
-    pelvis=(-14, 10, 0), move=(0.02, -0.1, 0.2), chest=(-26, 20, 0), head=(18, 0, 0), foot_l=Foot((0.15, 0.52), 8), foot_r=Foot((0.15, -0.26), 40, 0, 14),
-    arm_l=Arm(upper=(46, 34), lower=(20, 78), palm=(0.7, 0, -0.7), wrist=(0, 0), grip=1), arm_r=Arm(upper=(104, -8), lower=(168, 14), palm=(0.4, 0, 0.9), wrist=(0, 0), grip=1, shoulder=(12, 0)),
+LOOM_ARM = Arm(upper=(22, -4), lower=(10, 26), palm=(1, 0, 0), wrist=(0, 0), grip=1, shoulder=(8, 6))
+LOOM = Key(
+    pelvis=(-10, 7, 0), move=(0, -0.06, 0.08), chest=(-14, 14, 0), head=(0, 12, 0), foot_l=Foot((0.15, 0.28), 10), foot_r=Foot((0.15, -0.14), 34), arm_l=LOOM_ARM, arm_r=LOOM_ARM,
 )
-SHAKEN = MENACE.but(pelvis=(6, 14, 0), move=(0.02, -0.12, 0.24), chest=(16, 32, 0), head=(-6, -14, 0), arm_r=dict(upper=(56, 74), lower=(24, 112)))
-THREATEN = [(0, EASY), (0.4, MENACE), (0.6, SHAKEN), (0.84, MENACE), (1.04, SHAKEN), (1.28, MENACE), (1.48, SHAKEN), (1.85, SHAKEN.but(chest=(12, 28, 0))), (2.4, EASY)]
+LEAN_IN = LOOM.but(pelvis=(-10, 12, 0), move=(0, -0.08, 0.13), chest=(-16, 25, 0), head=(-2, 10, 9))
+SHOWN_FIST = LEAN_IN.but(chest=(-8, 22, 0), head=(0, 11, 10), arm_r=dict(upper=(13, 6), lower=(-30, 108)))
+THREATEN = [(0, EASY), (0.55, LOOM), (1.05, SHOWN_FIST), (1.55, SHOWN_FIST.but(chest=(-8, 25, 0), head=(2, 14, 11), arm_r=dict(lower=(-34, 114)))), (2.0, LEAN_IN), (2.5, EASY)]
 
 BOTH_KNEES = dict(foot_l=Foot((0.13, -0.56), 6, 0, -98), foot_r=Foot((0.13, -0.56), 6, 0, -98))
 PLEAD_ARM = Arm(upper=(48, 74), lower=(-34, 142), palm=(0.3, 0.5, -0.6), wrist=(-14, 0), grip=0.3, shoulder=(8, 2))
@@ -255,23 +256,30 @@ RAGE = [
 ]
 RAGE.sort(key=lambda step: step[0])
 
-def dance_key(side: str) -> Key:
-    """side — нога, на якій стоять; рука над нею йде вгору, друга нога викидається вбік."""
+AKIMBO = HIP.arm_l
+DIP = Key(pelvis=(0, 3, 0), move=(0, -0.13, 0), chest=(0, 5, 0), head=(0, 4, 0), arm_l=AKIMBO, arm_r=AKIMBO, foot_l=Foot((0.12, 0.02), 20), foot_r=Foot((0.12, 0.02), 20))
+
+
+def heel_key(side: str) -> Key:
+    """side — нога, що вистрибує пʼятою вперед; руки в боки."""
     way = 1 if side == "l" else -1
     other = "r" if side == "l" else "l"
-    up = Arm(upper=(96, 24), lower=(158, 16), palm=(0.3, 0, 0.9), wrist=(-10, 0), grip=0.25, shoulder=(10, 2))
-    low = Arm(upper=(42, 2), lower=(24, 58), palm=(0.2, -0.9, 0.3), wrist=(-22, 0), grip=0.2)
-    return Key(pelvis=(-16 * way, 2, 9 * way), move=(0.13 * way, -0.045, 0), chest=(12 * way, -3, -11 * way), head=(10 * way, -5, 9 * way),
-               **{f"foot_{side}": Foot((0.13, 0), 16), f"foot_{other}": Foot((0.3, 0.2), 28, 0.13, 16), f"arm_{side}": up, f"arm_{other}": low})
+    return Key(pelvis=(12 * way, -2, -8 * way), move=(-0.07 * way, -0.02, -0.03), chest=(6 * way, -5, 11 * way), head=(18 * way, -6, 13 * way),
+               arm_l=AKIMBO, arm_r=AKIMBO, **{f"foot_{side}": Foot((0.24, 0.36), 34, 0.02, 30), f"foot_{other}": Foot((0.09, -0.02), 18)})
 
 
-DIP_ARM = Arm(upper=(34, 34), lower=(6, 104), palm=(0.7, 0, 0.4), grip=0.3)
-DIP = Key(pelvis=(0, 6, 0), move=(0, -0.12, 0), chest=(0, 9, 0), head=(0, 4, 0), arm_l=DIP_ARM, arm_r=DIP_ARM, foot_l=Foot((0.15, 0.02), 16), foot_r=Foot((0.15, 0.02), 16))
-BEAT = 0.5
-DANCE = [(0, EASY)]
-for beat in range(7):
-    DANCE += [(0.2 + BEAT * beat, DIP), (0.2 + BEAT * (beat + 0.5), dance_key("lr"[beat % 2]))]
-DANCE += [(0.2 + BEAT * 7, DIP), (4.1, EASY)]
+def sway_key(side: str) -> Key:
+    """Обидві руки над головою гойдаються в бік side, стегна — навпаки, друга нога торкає підлогу носком."""
+    way = 1 if side == "l" else -1
+    other = "r" if side == "l" else "l"
+    raised = {name: Arm(upper=(146 - 16 * way * out, 16), lower=(178 - 34 * way * out, 12), palm=(0.4, 0, 0.9), wrist=(0, 0), grip=0.2, shoulder=(8, 0)) for name, out in (("arm_l", 1), ("arm_r", -1))}
+    return Key(pelvis=(-6 * way, 0, -13 * way), move=(0.11 * way, -0.07, 0), chest=(6 * way, -2, 12 * way), head=(8 * way, -3, 14 * way),
+               **raised, **{f"foot_{side}": Foot((0.15, 0), 18), f"foot_{other}": Foot((0.11, 0.08), 22, 0.05, -34)})
+
+
+FLOURISH = heel_key("l").but(chest=(12, -8, -6), head=(24, -10, -6), arm_l=Arm(upper=(106, 24), lower=(136, 26), palm=(0.2, 0.7, 0.7), wrist=(-12, 0), grip=0.15, shoulder=(6, 4)))
+DANCE = [(0, EASY), (0.3, DIP), (0.55, heel_key("l")), (0.8, DIP), (1.05, heel_key("r")), (1.3, DIP), (1.55, heel_key("l")), (1.8, DIP),
+         (2.2, sway_key("l")), (2.65, sway_key("r")), (3.1, sway_key("l")), (3.5, FLOURISH), (3.75, FLOURISH.but(head=(24, 6, -6))), (4.3, EASY)]
 
 BOWED = Key(
     pelvis=(0, 26, 0), move=(0, -0.06, -0.16), chest=(0, 52, 0), head=(0, 58, 0), foot_l=Foot((0.11, 0.2), 10), foot_r=Foot((0.13, -0.16), 34),
