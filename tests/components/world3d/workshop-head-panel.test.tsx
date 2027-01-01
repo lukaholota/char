@@ -126,7 +126,9 @@ it("кішка має котячі барви шерсті й очей", () => {
   expect(seen.at(-1)?.body.skin).toBe(CAT_COATS[0]);
   cleanup();
   openPanel({ cat: bred.cat }, "tabaxi");
-  expect(within(screen.getByRole("group", { name: "Колір очей" })).getAllByRole("button")).toHaveLength(CAT_EYES.length);
+  const eyes = within(screen.getByRole("group", { name: "Колір очей" }));
+  const others = within(eyes.getByRole("group", { name: "Колір очей: інші кольори" })).getAllByRole("button");
+  expect(eyes.getAllByRole("button")).toHaveLength(CAT_EYES.length + others.length);
 });
 
 it("іншій расі порід не показує, навіть якщо кішка лишилася в рецепті", () => {

@@ -135,3 +135,14 @@ it("автори моделей завантажуються з маніфест
   expect(screen.getByRole("link", { name: "MIT" }).getAttribute("href")).toBe("/world3d/figures/head/LICENSE.txt");
   expect(readManifest).toHaveBeenCalledTimes(2);
 });
+
+it("будь-який колір береться з видимої палітри чи з підписаної кнопки власного", async () => {
+  await openWorkshop();
+  pickTab("Шкіра");
+  const colors = screen.getByRole("group", { name: "Колір шкіри" });
+  expect(within(colors).getByText("Свій колір: відкрити палітру")).toBeTruthy();
+  fireEvent.click(within(colors).getByRole("button", { name: "Синій" }));
+  await waitFor(() => expect(shown.at(-1)?.body.skin).toBe("#26395a"));
+  fireEvent.change(within(colors).getByLabelText("Колір шкіри: свій колір"), { target: { value: "#12ab34" } });
+  await waitFor(() => expect(shown.at(-1)?.body.skin).toBe("#12ab34"));
+});
