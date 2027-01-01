@@ -18,6 +18,23 @@ it.each(["male", "female"] as Figure[])("%s: спина найважчого т�
   expect(findBackHollow({ ...PLAIN_BUILD, weight: 2.5, feminine: figure === "female" ? 1 : 0 })).toBeLessThan(0.02);
 });
 
+it.each(["male", "female"] as Figure[])("%s: на поясі найважчого тіла ніщо не стирчить за спину", (figure) => {
+  expect(findWaistJut({ ...PLAIN_BUILD, weight: 2.5, feminine: figure === "female" ? 1 : 0 })).toBeLessThan(0.03);
+});
+
+/// Наскільки далі за середню лінію спини випинається найдальша вершина пояса, у метрах.
+function findWaistJut(build: HeroBuild) {
+  const { spots } = shapeBody(library, build, HEIGHT);
+  let middle = 0;
+  let anywhere = 0;
+  for (let at = 0; at < library.core.body * 3; at += 3) {
+    if (Math.abs(spots[at + 1] - HEIGHT * 0.585) > 0.027 || Math.abs(spots[at]) > 0.3) continue;
+    anywhere = Math.max(anywhere, -spots[at + 2]);
+    if (Math.abs(spots[at]) < 0.03) middle = Math.max(middle, -spots[at + 2]);
+  }
+  return anywhere - middle;
+}
+
 /// Найглибша западина середньої лінії спини від крижів до лопаток, у метрах.
 function findBackHollow(build: HeroBuild) {
   const { spots } = shapeBody(library, build, HEIGHT);

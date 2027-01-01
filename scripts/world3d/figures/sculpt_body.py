@@ -87,9 +87,9 @@ class Shape:
         spots = f.spots + self.moves
         share = np.clip(f.share_of(*TORSO, "clavicle_l", "clavicle_r", "thigh_l", "thigh_r"), 0, 1)
         behind = f.axis - spots[:, 2]
-        middle = (np.arange(len(spots)) < BODY_VERTICES) & (np.abs(spots[:, 0]) < 0.035) & (share > 0.5)
-        heights = np.arange(f.hip - 0.05, f.shoulder, 0.015)
-        out = np.array([behind[middle & (np.abs(spots[:, 1] - height) < 0.015)].max() for height in heights])
+        middle = (np.arange(len(spots)) < BODY_VERTICES) & (np.abs(spots[:, 0]) < 0.035) & (f.spots[:, 2] < f.axis) & (share > 0.5)
+        bands = [(height, behind[middle & (np.abs(spots[:, 1] - height) < 0.015)]) for height in np.arange(f.hip - 0.05, f.shoulder, 0.015)]
+        heights, out = np.array([(height, band.max()) for height, band in bands if band.size]).T
         lack = stretch_over(heights, out) - out
         self.moves[:, 2] -= np.interp(spots[:, 1], heights, lack, 0, 0) * ease(0, 0.05, behind) * bell(f.x, 0, 0.16) * share
 
