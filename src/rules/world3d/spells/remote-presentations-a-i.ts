@@ -20,7 +20,7 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   ], [say("acid-hit", "targets", 0.8)]),
   "animal-friendship": enchant(paint("#fff0c4", "#ffb04a", "#7cc24a", "#2a2410"), [say("step-grass", "targets", 0.5), say("heal-breath", "targets", 0.4, { at: 250 })], [
     fly("arc", "dart", 0.08, 320, 9, { minMs: 350 }), flyBack("arc", "dart", 0.08, 320, 7, 3, { at: 220, gapMs: 260, minMs: 600 }),
-    leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2, tint: "edge" }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
+    leave("roots", "targets", 1.8, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.24, { lasts: 2900, pull: 0.2, tint: "edge" }), toss("petal", "targets", "ball", 18, 0.9, 0.19, { lasts: 2600, pull: -0.15, tint: "core" }),
   ]),
   /// Образа долітає: тіло сіпається, кров приливає до голови й шиї, ніздрі пирхають парою, а нога гупає об землю.
   "antagonize": present("voice", paint("#fff0e8", "#9a5a44", "#b02a18", "#4a3a30"), [

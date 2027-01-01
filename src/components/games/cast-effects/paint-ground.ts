@@ -673,12 +673,24 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
       const middle = { x: anchor.x + Math.cos(angle) * away, y: anchor.y + Math.sin(angle) * away };
       const width = step.width * scale * opened, along = angle + Math.PI / 2, start = { x: middle.x - Math.cos(along) * width / 2, y: middle.y - Math.sin(along) * width / 2 };
       if (step.form === "plate" && (step.look === "rock" || step.look === "crater")) { drawTornSoil(ctx, anchor, { across: width, deep: step.height * scale, turn: line?.angle ?? along }, palette, shown); continue; }
+      if (step.form === "upright" && step.look === "murk" && step.bend > CLOSED_BEND) { drawWallRing(ctx, middle, { ...step, width }, palette, shown, ms, variant); continue; }
       if (step.form === "plate" && line) { drawWallStrip(ctx, line.origin, { ...step, width: line.meters * opened, height: 0 }, line.angle, palette, shown, ms, variant, step.height * scale); continue; }
       drawWallStrip(ctx, start, { ...step, width, height: step.form === "plate" ? 0 : step.height * scale }, along, palette, shown, ms, variant, step.form === "plate" ? step.height * scale : undefined);
     }
   };
   return [{ layer: isBody ? findBodyLayer(anchor) : "ground", startsAt: anchor.startsAt, lasts: step.lasts, paint }];
 });
+
+const CLOSED_BEND = 6;
+const RING_PARTS = 12;
+/// Замкнена завіса згори — коло довкола місця, а не смуга впоперек нього.
+function drawWallRing(ctx: CanvasRenderingContext2D, middle: Spot, step: SurfaceStep, palette: EffectPalette, alpha: number, ms: number, variant: number): void {
+  const radius = step.width / step.bend, part = Math.PI * 2 / RING_PARTS;
+  for (let index = 0; index < RING_PARTS; index++) {
+    const start = { x: middle.x + Math.cos(index * part) * radius, y: middle.y + Math.sin(index * part) * radius };
+    drawWallStrip(ctx, start, { ...step, width: 2 * radius * Math.sin(part / 2) }, (index + 0.5) * part + Math.PI / 2, palette, alpha, ms, variant + index);
+  }
+}
 
 const SOIL_CLODS = 34;
 /// Зрушений ґрунт має рваний край і грудки: рівна плита читалася килимом.
