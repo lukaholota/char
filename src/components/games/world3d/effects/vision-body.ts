@@ -5,7 +5,7 @@ import { finish, loft, type BoneSeed, type Dye, type GrownBody, type Ring, type 
 import { findIn, stretch, type Key } from "./risen-bodies";
 
 const TALL = 2.1;
-const [SMOKE, STONE, SHADOW, ROOF, LIGHT]: Dye[] = [[0, 0, 0, 0.8], [0.3, 0, 0.1, 1], [0, 1, 0, 0.15], [0, 0.6, 0.2, 0.6], [0, 0, 0, 3]];
+const [SMOKE, STONE, SHADOW, ROOF, LIGHT, EARTH]: Dye[] = [[0, 0, 0, 0.4], [0.3, 0, 0.1, 1], [0, 1, 0, 0.05], [0, 0.6, 0.2, 0.05], [0, 0, 0, 3], [0, 0, 0, 0.3]];
 const STALKS = 3;
 const HILL = 0.92;
 
@@ -19,8 +19,8 @@ export function growVision(): GrownBody {
     const away = 0.03 + 0.13 * share * share + 0.03 * Math.sin(row * 1.7 + at);
     return [row < 4 ? "root" : "hill", [Math.cos(turn) * away, share * HILL, Math.sin(turn) * away], 0.028 + 0.075 * share * share, 0.022 + 0.06 * share];
   }))).flat();
-  const cloud = Array.from({ length: 11 }, (_, at) => { const turn = (at / 11) * Math.PI * 2; const away = 0.33 + 0.07 * Math.sin(at * 2.4); return growBall(find("hill"), [Math.cos(turn) * away, HILL - 0.05 + 0.025 * Math.sin(at * 1.9), Math.sin(turn) * away * 0.72], 0.13 + 0.03 * Math.sin(at * 3.1), 0.075, 0.11, SMOKE, 9); }).flat();
-  const hill = loft([[0.02, -0.14, 0], [0.24, -0.09, 0], [0.42, 0, 0], [0.36, 0.05, 0.02], [0.24, 0.095, 0.06], [0.15, 0.115, 0.1], [0.002, 0.12, 0.12]].map(([wide, up, x]): Ring => ({ at: [x, HILL + up, 0], wide, deep: wide * 0.72, bone: find("hill"), bump: 0.12 })), { dye: STONE, sides: 14 });
+  const cloud = Array.from({ length: 11 }, (_, at) => { const turn = (at / 11) * Math.PI * 2; const away = 0.33 + 0.07 * Math.sin(at * 2.4); return growBall(find("hill"), [Math.cos(turn) * away, HILL - 0.05 + 0.025 * Math.sin(at * 1.9), Math.sin(turn) * away * 0.72], 0.09 + 0.03 * Math.sin(at * 3.1), 0.05, 0.08, SMOKE, 9); }).flat();
+  const hill = loft([[0.02, -0.14, 0], [0.24, -0.09, 0], [0.42, 0, 0], [0.36, 0.05, 0.02], [0.24, 0.095, 0.06], [0.15, 0.115, 0.1], [0.002, 0.12, 0.12]].map(([wide, up, x]): Ring => ({ at: [x, HILL + up, 0], wide, deep: wide * 0.72, bone: find("hill"), bump: 0.12 })), { dye: EARTH, sides: 14 });
   const round = (y: number, wide: number): Ring => ({ at: [0.12, HILL + 0.1 + y, -0.04], wide, deep: wide, bone: find("tower") });
   const place = (turn: number, away: number, y: number): Spot => [0.12 + Math.sin(turn) * away, HILL + 0.1 + y, -0.04 + Math.cos(turn) * away];
   const slab = (turn: number, away: number, low: number, high: number, wide: number, deep: number, dye: Dye) => loft([[0, 0.01], [0.001, 1], [0.999, 1], [1, 0.01]].map(([share, size]): Ring => ({ at: place(turn, away, low + (high - low) * share), wide: wide * size, deep: deep * size, bone: find("tower") })), { dye, sides: 8, isFlat: true, isBoxy: true, across: [Math.cos(turn), 0, -Math.sin(turn)] });
@@ -36,8 +36,8 @@ export function growVision(): GrownBody {
     ...wrap(SHADOW, 9, 2, ["walker", [-0.3, HILL + 0.055, 0.16], 0.042, 0.036], ["walker", [-0.3, HILL + 0.12, 0.16], 0.03, 0.026], ["walker", [-0.297, HILL + 0.17, 0.16], 0.02], ["walker", [-0.294, HILL + 0.2, 0.16], 0.021], ["walker", [-0.292, HILL + 0.225, 0.158], 0.003]),
     ...wrap(SHADOW, 5, 1, ["staff", [-0.258, HILL + 0.055, 0.178], 0.005], ["staff", [-0.262, HILL + 0.22, 0.178], 0.005]), ...growBall(find("staff"), [-0.262, HILL + 0.225, 0.178], 0.011, 0.012, 0.011, LIGHT, 7),
   ];
-  const rays = Array.from({ length: 4 }, (_, at) => { const turn = (at / 4) * Math.PI * 2; const long = at % 2 ? 0.075 : 0.12; return wrap(LIGHT, 5, 1, ["star", [0.12, 1.98, -0.04], 0.016], ["star", [0.12 + Math.sin(turn) * long, 1.98 + Math.cos(turn) * long, -0.04], 0.001]); }).flat();
-  return finish(seeds, [...stalks, ...cloud, ...hill, ...tower, ...trees, ...stones, ...walker, ...rays, ...growBall(find("star"), [0.12, 1.98, -0.04], 0.026, 0.026, 0.026, LIGHT, 8)], TALL);
+  const rays = Array.from({ length: 8 }, (_, at) => { const turn = (at / 8) * Math.PI * 2; const long = at % 2 ? 0.08 : at % 4 ? 0.13 : 0.21; return loft(stretch(find, [["star", [0.12, 1.98, -0.04], 0.024], ["star", [0.12 + Math.sin(turn) * long, 1.98 + Math.cos(turn) * long, -0.04], 0.001]], 1), { dye: LIGHT, sides: 5, across: [0, 0, 1] }); }).flat();
+  return finish(seeds, [...stalks, ...cloud, ...hill, ...tower, ...trees, ...stones, ...walker, ...rays, ...growBall(find("star"), [0.12, 1.98, -0.04], 0.038, 0.038, 0.038, LIGHT, 8)], TALL);
 }
 
 const SCENE = { rises: track([0.1, -0.24], [0.8, 0]), raises: track([0.45, -0.7], [1.05, 0]), walks: track([0.95, 0], [2.6, 1]), shines: track([1.2, 0.01], [1.5, 1.35], [1.7, 1]) };

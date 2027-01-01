@@ -18,7 +18,7 @@ const VITRIOL = paint("#f4ffc0", "#5c8212", "#2c400c", "#141e06");
 const SEAL = paint("#fff1c2", "#ffb040", "#6a7bff", "#141a38");
 const BOND = paint("#ffffff", "#d6dee8", "#9aa8bc", "#2a3240");
 const GLAMOUR = paint("#fff2d8", "#2f6a7a", "#c9a25a", "#142830");
-const CLOCK = paint("#fbf6e6", "#dcd2b4", "#c6c2b6", "#8a887e");
+const CLOCK = paint("#fff0c0", "#d9a24a", "#a4702c", "#4a3014");
 const PHANTOM = paint("#f6eedc", "#b8a888", "#8a7c66", "#2c2620");
 const SLIP = paint("#eaffff", "#54e0e0", "#7a8aa0", "#14242c");
 
@@ -204,10 +204,11 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
   ]),
   "siphon-time": enchant(CLOCK, [say("weave-cut", "targets", 0.7), say("arcane-hit", "source", 0.6, { at: 1500 })], [
     react("freeze", 1, 2900),
-    overgrow("whole", "body", 1, 3000, { at: 200, matter: "stone", opensMs: 1200, glow: 0 }),
-    ...[0, 600, 1200].map((at) => toss("grain", "targets", "fan", 55, -2.4, 0.04, { at, lasts: 1200, pull: -0.3, tint: "body" })),
-    toss("grain", "source", "inward", 90, 1.6, 0.045, { at: 1300, lasts: 1600, pull: 0, tint: "body" }),
-    wind("spiral", "source", 2, 0.6, 0.12, 2000, { at: 1500, tint: "body", turns: 1, opensMs: 500 }),
+    overgrow("whole", "body", 0.6, 3200, { at: 200, opensMs: 900, glow: 0 }),
+    thread("hand", "targets", 5, 0.014, 2800, { at: 300, sag: 0.14, motion: "pull", opensMs: 600, glow: 0.6, pulse: -1 }),
+    ...[600, 1500].map((at) => double("ghost", "targets", "split", [0, 2, 0.3], 1500, { at, opensMs: 1300, spirit: "echo", glow: 0.9 })),
+    ...[0, 600, 1200].map((at) => toss("grain", "targets", "fan", 45, -2.4, 0.035, { at, lasts: 1200, pull: -0.3, tint: "body" })),
+    overgrow("veins", "body", 0.8, 2000, { place: "source", at: 1200, opensMs: 800, glow: 1 }),
     lightUp("source", 1.2, 4, 600, { at: 1700 }),
   ], "curse"),
   telekinesis: enchant(PHANTOM, [say("weave-hold", "targets", 0.7), say("force-hit", "targets", 0.4, { at: 300 })], [

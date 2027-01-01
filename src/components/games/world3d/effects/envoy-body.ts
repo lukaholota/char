@@ -5,7 +5,7 @@ import { finish, loft, mix, type BoneSeed, type Dye, type GrownBody, type Ring, 
 import { findIn, flip, SIDES, stretch, type Key } from "./risen-bodies";
 
 const TALL = 2.7;
-const [PLATE, TRIM, CLOTH, LINING, GAP, STEEL, SHAFT]: Dye[] = [[0.05, 0, 0, 1.8], [0, 0, 1.15, 1.9], [0, 0.88, 0, 0.75], [0, 0.6, 0.35, 0.6], [0, 1, 0, 0.1], [0.75, 0, 0, 1.95], [0, 0.8, 0.5, 0.5]];
+const [PLATE, TRIM, CLOTH, LINING, GAP, STEEL, SHAFT]: Dye[] = [[0.05, 0, 0, 0.85], [0, 0, 1.15, 1.9], [0, 0.88, 0, 0.75], [0, 0.6, 0.35, 0.6], [0, 1, 0, 0.1], [0.75, 0, 0, 1.95], [0, 0.8, 0.5, 0.5]];
 const FOLDS = 9;
 
 /// Посланець іншого плану: високий, у синіх латах із бронзовими краями, глухий шолом із гребенем, плащ до землі й спис із кільцем-знаком.

@@ -5,7 +5,7 @@ import { finish, loft, type BoneSeed, type Dye, type GrownBody, type Ring, type 
 import { findIn, flip, growEyes, SIDES, stretch, type Key } from "./risen-bodies";
 
 const TALL = 0.8;
-const [CLAY, FOLD, BLOOD, WEB, CLAW, MOUTH]: Dye[] = [[0, 0, 0, 1.75], [0, 0.6, 0, 1.4], [0, 0, 1.15, 1.95], [0, 0.25, 0.75, 1.55], [0.7, 0, 0, 1.5], [0, 1, 0.3, 1.1]];
+const [CLAY, FOLD, BLOOD, WEB, CLAW, MOUTH]: Dye[] = [[0, 0, 0, 0.75], [0, 0.6, 0, 0.5], [0, 0, 1.15, 1.7], [0, 0.25, 0.75, 0.55], [0.7, 0, 0, 0.6], [0, 1, 0.3, 0.3]];
 
 /// Чоловічок із мокрої глини й крові: завеликі голова й вуха, черевце, короткі перетинчасті крила; під ним — та сама грудка, з якої він виліз.
 export function growHomunculus(): GrownBody {
@@ -73,16 +73,19 @@ function growWing(find: (name: string) => number, name: string, side: number) {
 
 /// Грудка з відбитками пальців, обмотана кривавою жилкою.
 function growLump(bone: number) {
-  const rows = [[0.3, -0.03], [0.31, 0.03], [0.25, 0.1], [0.22, 0.13], [0.225, 0.17], [0.16, 0.22], [0.1, 0.24], [0.002, 0.235]];
-  const heap = loft(rows.map(([wide, y], at): Ring => ({ at: [0.02 * Math.sin(at * 2.1), y, 0.02 * Math.cos(at * 1.7)], wide, deep: wide * (0.86 + 0.1 * (at % 2)), bone, bump: 0.12 * Math.sin(at * 1.4), dye: at % 3 === 2 ? FOLD : CLAY })), { dye: CLAY, sides: 13 });
-  const thumbs = [0.4, 1.5, 2.6].flatMap((turn, at) => growBall(bone, [Math.cos(turn) * 0.235, 0.1 + at * 0.02, Math.sin(turn) * 0.21], 0.035, 0.045, 0.03, FOLD, 8));
-  const vein = loft(Array.from({ length: 17 }, (_, at): Ring => {
-    const [turn, y] = [at * 0.62, 0.03 + at * 0.0115];
-    const away = 0.31 - Math.max(0, y - 0.03) * 0.72;
-    return { at: [Math.cos(turn) * away, y, Math.sin(turn) * away * 0.93], wide: 0.012 + 0.006 * Math.sin(at * 2.3), deep: 0.012, bone };
+  const rows = [[0.27, -0.03], [0.3, 0.03], [0.23, 0.09], [0.2, 0.15], [0.13, 0.21], [0.002, 0.22]];
+  const heap = loft(rows.map(([wide, y], at): Ring => ({ at: [0.045 * Math.sin(at * 2.1), y, 0.045 * Math.cos(at * 1.7)], wide, deep: wide * (0.86 + 0.1 * (at % 2)), bone, bump: 0.22 * Math.sin(at * 1.4), dye: at % 3 === 2 ? FOLD : CLAY })), { dye: CLAY, sides: 13 });
+  const thumbs = [0.4, 1.5, 2.6].flatMap((turn, at) => growBall(bone, [Math.cos(turn) * 0.21, 0.09 + at * 0.02, Math.sin(turn) * 0.19], 0.035, 0.045, 0.03, FOLD, 8));
+  const vein = loft(Array.from({ length: 11 }, (_, at): Ring => {
+    const [turn, y] = [0.8 + at * 0.47 + 0.12 * Math.sin(at * 2.6), 0.03 + at * 0.017 + 0.018 * Math.sin(at * 1.9)];
+    const away = 0.3 - Math.max(0, y - 0.03) * 0.85;
+    return { at: [Math.cos(turn) * away, y, Math.sin(turn) * away * 0.93], wide: (0.012 + 0.006 * Math.sin(at * 2.3)) * (at === 10 ? 0.25 : 1), deep: 0.012, bone };
   }), { dye: BLOOD, sides: 5, across: [0, 1, 0] });
-  const puddles = [0.9, 2.2, 3.7, 5.3].flatMap((turn, at) => growBall(bone, [Math.cos(turn) * (0.36 + at * 0.03), 0.004, Math.sin(turn) * 0.36], 0.05 + 0.02 * (at % 2), 0.012, 0.045, at % 2 ? BLOOD : CLAY, 9));
-  return [...heap, ...thumbs, ...vein, ...puddles];
+  const crumbs = [0.5, 0.95, 2.4, 3.9, 4.2, 5.6].flatMap((turn, at) => {
+    const [away, size] = [0.33 + ((at * 5) % 4) * 0.035, 0.022 + ((at * 7) % 5) * 0.009];
+    return growBall(bone, [Math.cos(turn) * away, size * 0.5, Math.sin(turn) * away], size * 1.3, size, size, at % 3 ? CLAY : FOLD, 6);
+  });
+  return [...heap, ...thumbs, ...vein, ...crumbs];
 }
 
 const MOLD = {

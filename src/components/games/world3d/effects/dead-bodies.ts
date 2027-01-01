@@ -7,7 +7,8 @@ import { findIn, flip, growEyes, SIDES, stretch, type Key } from "./risen-bodies
 const TALL = 1.75;
 const CLODS = 7;
 const [SKIN, HOLLOW, BONE, PIT, HAIR, SHROUD, NAIL, SOIL]: Dye[] = [[0, 0.05, 0, 0.8], [0, 0.45, 0.1, 0.55], [0.4, 0, 0, 0.9], [0, 1, 0, 0.02], [0, 0.85, 0, 0.35], [0, 0.15, 1, 0.65], [0, 0.75, 0, 0.6], [0, 1, 0.1, 0.85]];
-const findClodTurn = (at: number) => (at / CLODS) * Math.PI * 2 + (at % 2) * 0.25;
+const findClodTurn = (at: number) => (at / CLODS) * Math.PI * 2 + ((at * 3) % 4) * 0.17;
+const findClodAway = (at: number) => 0.34 + ((at * 5) % 4) * 0.06;
 
 /// Висохлий мрець у зітлілому савані: ребра, вузлуваті суглоби, порожні очниці, пазурі. У ґуля навколо ніг ще й вивернута земля.
 export function growDead(isBuried: boolean): GrownBody {
@@ -17,7 +18,7 @@ export function growDead(isBuried: boolean): GrownBody {
       [`arm${name}`, "chest", [side * 0.19, 1.44, -0.01]], [`fore${name}`, `arm${name}`, [side * 0.25, 1.14, -0.02]], [`hand${name}`, `fore${name}`, [side * 0.27, 0.86, 0.02]],
       [`thigh${name}`, "root", [side * 0.095, 0.92, 0]], [`shin${name}`, `thigh${name}`, [side * 0.11, 0.5, 0.02]], [`foot${name}`, `shin${name}`, [side * 0.11, 0.08, -0.01]],
     ]),
-    ...Array.from({ length: isBuried ? CLODS : 0 }, (_, at): BoneSeed => [`clod${at}`, "ground", [Math.sin(findClodTurn(at)) * 0.42, 0, Math.cos(findClodTurn(at)) * 0.42]]),
+    ...Array.from({ length: isBuried ? CLODS : 0 }, (_, at): BoneSeed => [`clod${at}`, "ground", [Math.sin(findClodTurn(at)) * findClodAway(at), 0, Math.cos(findClodTurn(at)) * findClodAway(at)]]),
   ];
   const find = findIn(seeds);
   const wrap = (dye: Dye, sides: number, steps: number, ...keys: Key[]) => loft(stretch(find, keys, steps), { dye, sides });
@@ -92,8 +93,8 @@ function growClods(find: (name: string) => number): Corner[] {
     return loft([[-0.5, -0.4, 0.5], [-0.35, 0.3, 0.95], [0.1, 0.62, 1], [0.5, 0.75 + tilt, 0.62], [0.72, 0.7 + tilt, 0.05]].map(([out, up, wide], at): Ring => ({ at: place(out * size, up * size), wide: size * wide, deep: size * wide * 0.62, bone: find(bone), dye: [0, 1 - (at % 2) * 0.2, 0.15, 0.7 + (at % 3) * 0.15] })), { dye: SOIL, sides: 6, isFlat: true, across: [Math.cos(turn), 0, -Math.sin(turn)] });
   };
   return Array.from({ length: CLODS }, (_, at) => {
-    const turn = findClodTurn(at);
-    return [...lump(`clod${at}`, turn, 0.4, 0.17 + (at % 3) * 0.035, 0.2), ...lump(`clod${at}`, turn + 0.42, 0.55, 0.1 + (at % 2) * 0.03, 0), ...lump(`clod${at}`, turn - 0.3, 0.7, 0.06, 0.1)];
+    const [turn, away, size] = [findClodTurn(at), findClodAway(at), [0.21, 0.13, 0.25, 0.14, 0.19, 0.11, 0.23][at]];
+    return [...lump(`clod${at}`, turn, away - 0.02, size, 0.2), ...lump(`clod${at}`, turn + 0.42, away + 0.16, 0.28 - size * 0.8, 0), ...lump(`clod${at}`, turn - 0.3, away + 0.3 - (at % 3) * 0.04, 0.05 + (at % 3) * 0.015, 0.1)];
   }).flat();
 }
 
@@ -135,16 +136,16 @@ export const DEAD_BENDS: Record<"ghoul" | "corpse", (rig: CreatureRig) => Bend> 
       const lean = CLIMB.lean(p) + strain * 0.5;
       const curl = CLIMB.curl(p);
       rig.bend(root, lean, 0, strain * 0.4);
-      rig.bend(spine, 8 + curl - 18 * roars, 5 * Math.sin(p * 9) * (1 - Math.min(1, p)));
-      rig.bend(chest, 10 + curl - 16 * roars + breath * 1.5, 8 * Math.sin(p * 8) * Math.max(0, 1 - p));
+      rig.bend(spine, 8 + curl - 4 * roars, 5 * Math.sin(p * 9) * (1 - Math.min(1, p)));
+      rig.bend(chest, 10 + curl - 4 * roars + breath * 1.5, 8 * Math.sin(p * 8) * Math.max(0, 1 - p));
       rig.bend(head, -lean * 0.5 - curl - 12 - 14 * roars + strain, 14 * Math.sin(after * 1.3) * Math.min(1, Math.max(0, after - 1.4)), 9 * Math.sin(age * 0.9));
       rig.bend(jaw, 6 + 32 * roars + 14 * findPush(p, 0.3, 0.3));
       limbs.forEach(({ side, joints: [arm, fore, hand, thigh, shin, foot] }, at) => {
         const swing = at ? CLIMB.second(p) : CLIMB.first(p);
         const isUp = Math.max(0, Math.min(1, (-swing - 95) / 60));
         const holds = Math.max(0, 1 - Math.abs(p - 0.55) / 0.3);
-        rig.bend(arm, swing - (lean + 18 + 2 * curl) * (1 - isUp) * Math.min(1, p * 2) - 34 * roars, 0, side * (12 + 14 * holds + 42 * roars));
-        rig.bend(fore, -10 - 26 * (1 - isUp) * (1 - holds * 0.5) - 18 * roars + strain);
+        rig.bend(arm, swing - (lean + 18 + 2 * curl) * (1 - isUp) * Math.min(1, p * 2) - (at ? 40 : 28) * roars, 0, side * (12 + 14 * holds + (at ? 10 : 2) * roars));
+        rig.bend(fore, -10 - 26 * (1 - isUp) * (1 - holds * 0.5) - (at ? 34 : 22) * roars + strain);
         rig.bend(hand, -62 * holds + 18 * roars + isUp * 26 * Math.sin(age * 9), 0, 0);
         const step = at ? CLIMB.drag(p) : CLIMB.knee(p);
         rig.bend(thigh, step - lean * Math.min(1, p) * (p > 0.9 ? 0.75 : 0.9), 0, side * 6);

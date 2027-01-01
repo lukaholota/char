@@ -3,7 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import type { BeastForm, LimbForm } from "@/rules/world3d/spells/effect-steps";
 import { bendPath, carveMound, carveSpike, carveTube, mixAt, pressDark, SIDES, type At, type BodyPose, type BodyShape, type Ctx } from "./carving";
 import { mix } from "./effect-brushes";
-import { carveDryad, carveFey, carveFlame, carveGolem, carveHorse, carveShade, carveSkeleton, carveSword, carveTentacles, carveWorm } from "./figure-molds";
+import { carveDryad, carveFey, carveFlame, carveGolem, carveHorse, carveShade, carveSkeleton, carveSword, carveTentacles, carveVision, carveWorm } from "./figure-molds";
 import { carveDisc, grey } from "./molded";
 
 /// Лапа з кігтями, що виступає з-під тулуба.
@@ -287,6 +287,13 @@ const carveWings = (ctx: Ctx, { stir, open }: BodyPose) => {
   }
 };
 
+const carveEnvoy = (ctx: Ctx, pose: BodyPose) => {
+  carveWings(ctx, pose);
+  carveTube(ctx, [[0.1, 0], [-0.3, 0], [-0.72, 0]], [0.32, 0.16], 0.72);
+  carveMound(ctx, [0.08, 0], [0.17, 0.28], 0.9);
+  carveMound(ctx, [0.28, 0], [0.14, 0.13], 1);
+};
+
 const TEETH = 8;
 /// Дві щелепи, розтулені в боки: зуби дивляться одне на одного й заходять у проміжки.
 const carveJaws = (ctx: Ctx, { open }: BodyPose) => {
@@ -321,6 +328,8 @@ export const BODY_SHAPES: Record<BeastForm | LimbForm, BodyShape> = {
   claw: { span: 1.5, eyes: [], carve: carveClaw }, tentacles: { span: 1.6, eyes: [], carve: carveTentacles }, sword: { span: 1.35, eyes: [], carve: carveSword }, worm: { span: 1.55, eyes: [], carve: carveWorm }, dryad: { span: 1.9, eyes: [], carve: carveDryad }, fey: { span: 1.45, eyes: [[0.35, -0.05], [0.35, 0.05]], carve: carveFey },
   horse: { span: 1.7, eyes: [[0.63, -0.02], [0.66, 0.12]], carve: carveHorse }, skeleton: { span: 1.15, eyes: [[0.5, -0.07], [0.5, 0.07]], carve: carveSkeleton },
   golem: { span: 1.25, eyes: [[0.41, -0.05], [0.41, 0.05]], carve: carveGolem }, flame: { span: 1.35, eyes: [[0.34, -0.06], [0.34, 0.06]], carve: carveFlame }, shade: { span: 1.35, eyes: [[0.36, -0.05], [0.36, 0.05]], carve: carveShade },
+  ghoul: { span: 1.15, eyes: [[0.5, -0.07], [0.5, 0.07]], carve: carveSkeleton }, corpse: { span: 1.15, eyes: [], carve: carveSkeleton }, homunculus: { span: 1.9, eyes: [[0.3, -0.06], [0.3, 0.06]], carve: carveImp },
+  envoy: { span: 1.25, eyes: [[0.33, -0.045], [0.33, 0.045]], carve: carveEnvoy }, vision: { span: 1, eyes: [], carve: carveVision },
 };
 
 const HAIRS = 420;
