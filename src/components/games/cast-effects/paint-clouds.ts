@@ -3,6 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
 import { drawBeam, drawSheet } from "./light-shapes";
 import type { LoneGas } from "./gas-forms";
+import { LIFT } from "./draw-solid";
 import { drawFire, drawGlow, drawShade, findSprite, mix, mixColors, smooth, SPRITE_VARIANTS, stampSprite, type EffectPalette } from "./effect-brushes";
 import { LONE_GASES } from "./paint-lone-gases";
 import { drawShaft } from "./paint-shafts";
@@ -11,7 +12,7 @@ import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotC
 
 type CloudStep = StepOf<"cloud">;
 interface Puff extends Spot { share: number; bornAt: number; size: number; turn: number; drift: number; variant: number }
-export interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean; isOver: boolean; towards: number; anchor: Anchor }
+export interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean; isSun: boolean; isOver: boolean; towards: number; anchor: Anchor }
 export type CloudDrawer = (ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud) => void;
 
 const MOST_PUFFS = 96;
@@ -33,8 +34,10 @@ const paintZone: StepPainter<"cloud"> = (step, show, seed) => findAnchors(step, 
   /// Вогонь на самому заклиначі — щит довкола фігури, а не спалах на обличчі.
   const isAround = step.place === "source" && step.look === "fire" && field !== show.field;
   const puffs = scatterPuffs(step, field, seed + anchor.index * 37).map((puff, index, all) => (isAround ? seatAround(puff, anchor, index / all.length) : isBody ? clearFace(puff, anchor) : puff));
-  const cloud: Cloud = { anchor, towards: show.towards, isOver: false, isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
-  const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: field === show.field ? "air" : findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }, ...listVolumeTop(step.look)] as const;
+  /// Сяйво на повну силу, що заливає всю місцевість, має джерело: сонце над центром.
+  const isSun = step.look === "glow" && step.strength >= 1 && show.presentation.steps.some((other) => other.kind === "wash" && other.look === "light" && other.meters === null);
+  const cloud: Cloud = { anchor, towards: show.towards, isOver: false, isSun, isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
+  const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: field === show.field ? "air" : findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }, ...listVolumeTop(step.look), ...(isSun ? [{ layer: "air" as const, density: 1 }] : [])] as const;
   return layers.map(({ layer, density }) => ({ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => (isPocketed ? drawPockets : CLOUDS[step.look])(ctx, ms, { ...cloud, density: cloud.density * density, isOver: layer !== "ground" }) }));
 });
 
@@ -166,12 +169,27 @@ const drawMurk: CloudDrawer = (ctx, ms, cloud) => {
   /// Подих рветься на освітлені клуби: суцільний конус читався пласкою плямою. Ледь помітний серпанок не густішає до білої завіси.
   const isBreath = field.shape === "cone", thickness = Math.min(1, step.strength * 10) ** 2;
   for (const lobe of listLobes(field)) drawShade(ctx, lobe, lobe.across * 1.1, palette.dark, (isBreath ? 0.14 : 0.36) * lobe.share * fadeInOut(ms, step.lasts, step.opensMs, step.lasts * 0.4) * density * thickness);
-  drawVapour(ctx, ms, cloud, "smoke", [palette.dark, mixColors(palette.dark, palette.edge, 0.45), mixColors(palette.edge, palette.body, 0.35)], mix(0.5, 0.78, density) * thickness);
+  const smoke = [palette.dark, mixColors(palette.dark, palette.edge, 0.45), mixColors(palette.edge, palette.body, 0.35)];
+  drawVapour(ctx, ms, cloud, "smoke", smoke, mix(0.5, 0.78, density) * thickness * (isBreath ? 0.4 : 1));
+  if (isBreath) return drawBillows(ctx, ms, cloud, [smoke, lit]);
   for (const puff of puffs) {
     const age = ms - puff.bornAt, { x, y } = carryPuff(puff, ms, cloud, 420);
-    if (age > 0) stampSprite(ctx, findSprite("smoke", puff.variant + 1, lit), { x: x - puff.size * 0.13, y: y - puff.size * 0.17, size: puff.size * 0.62, angle: puff.turn * 2 - puff.drift * ms / 900, alpha: fadeInOut(age, step.lasts - puff.bornAt, 400, step.lasts * 0.45) * density * thickness * (isBreath ? 0.75 : 0.34) });
+    if (age > 0) stampSprite(ctx, findSprite("smoke", puff.variant + 1, lit), { x: x - puff.size * 0.13, y: y - puff.size * 0.17, size: puff.size * 0.62, angle: puff.turn * 2 - puff.drift * ms / 900, alpha: fadeInOut(age, step.lasts - puff.bornAt, 400, step.lasts * 0.45) * density * thickness * 0.34 });
   }
 };
+/// Подих — окремі клуби з тінню знизу й світлом зверху, між якими видно землю: суцільний конус читався пласкою плямою.
+function drawBillows(ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud, [smoke, lit]: readonly (readonly string[])[]): void {
+  const { step: { lasts }, puffs, palette, density } = cloud;
+  for (const puff of puffs.filter((_, index) => index % 3 === 0).sort((left, right) => left.y - right.y)) {
+    const age = ms - puff.bornAt;
+    if (age <= 0) continue;
+    const { x, y } = carryPuff(puff, ms, cloud, 420), size = puff.size * (0.45 + 0.35 * easeOut(age / 900)), alpha = fadeInOut(age, lasts - puff.bornAt, 260, lasts * 0.4) * Math.min(1, density * 1.6), angle = puff.turn + puff.drift * ms / 500;
+    drawShade(ctx, { x: x + size * 0.22, y: y + size * 0.28 }, size * 1.1, palette.dark, 0.6 * alpha);
+    stampSprite(ctx, findSprite("smoke", puff.variant, smoke), { x, y, size, angle, alpha });
+    stampSprite(ctx, findSprite("smoke", puff.variant + 2, lit), { x: x - size * 0.14, y: y - size * 0.18, size: size * 0.62, angle: -angle, alpha: alpha * 0.9 });
+  }
+}
+
 const drawFrostBreath: CloudDrawer = (ctx, ms, cloud) => {
   const { palette, field, step: { opensMs, lasts } } = cloud;
   drawVapour(ctx, ms, cloud, "mist", [palette.edge, palette.body, palette.core], 0.85);
@@ -193,7 +211,9 @@ const drawChill: CloudDrawer = (ctx, ms, cloud) => {
 
 /// Широке сяйво без куль: у середині воно не яскравіше, ніж деінде, інакше читається лампою.
 const BROAD_GLOW_METERS = 2;
-const drawRadiance: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, puffs, palette, density, isWall }) => {
+const drawRadiance: CloudDrawer = (ctx, ms, cloud) => {
+  const { step: { lasts, opensMs }, field, puffs, palette, density, isWall } = cloud;
+  if (cloud.isSun && cloud.isOver) return drawSun(ctx, ms, cloud);
   const shown = fadeInOut(ms, lasts, Math.min(300, opensMs + 60), lasts * 0.55) * density, isBroad = field.shape === "circle" && field.meters > BROAD_GLOW_METERS;
   if (isWall) return drawSheet(ctx, ms, field, { opensMs, lasts }, palette, Math.min(1, density * 1.6));
   for (const lobe of listLobes(field)) {
@@ -209,6 +229,34 @@ const drawRadiance: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, p
     if (age > 0) drawGlow(ctx, { x: puff.x, y: puff.y - age / 1000 * 0.4 }, puff.size * 0.8, puff.variant % 2 ? palette.body : palette.core, 0.42 * shown * twinkle);
   }
 };
+
+const SUN_METERS = 1;
+const SUN_HEIGHT = 2;
+const SUN_TONGUES = 17;
+/// Куля з киплячим боком і нерівною короною, піднята над землею.
+function drawSun(ctx: CanvasRenderingContext2D, ms: number, { step: { lasts, opensMs }, field: { centre }, palette }: Cloud): void {
+  const risen = easeOut(ms / opensMs), shown = smooth(0, opensMs * 0.6, ms) * smooth(lasts, lasts * 0.65, ms), hot = listHotColors(palette), flames = [palette.dark, mixColors(palette.edge, "#ff8a1c", 0.6), palette.body];
+  const sun = { x: centre.x, y: centre.y - SUN_HEIGHT * LIFT * risen }, across = SUN_METERS * (0.4 + 0.6 * risen);
+  drawGlow(ctx, sun, across * 4.5, palette.edge, 0.55 * shown);
+  for (let tongue = 0; tongue < SUN_TONGUES; tongue++) {
+    const angle = (tongue + 0.4 * Math.sin(tongue * 4.7)) / SUN_TONGUES * Math.PI * 2 + ms / 4200, long = across * (0.75 + 0.5 * Math.abs(Math.sin(tongue * 2.9 + ms / 380)));
+    stampSprite(ctx, findSprite("tongue", tongue, flames), { x: sun.x + Math.cos(angle) * (across * 0.45 + long * 0.28), y: sun.y + Math.sin(angle) * (across * 0.45 + long * 0.28), size: long, stretch: 0.5, angle, alpha: 0.9 * shown });
+  }
+  /// Світла пляма вгорі ліворуч і темний жар по краю: без них на освітленій мапі куля губилася.
+  const radius = across * 0.6, skin = ctx.createRadialGradient(sun.x - radius * 0.3, sun.y - radius * 0.35, 0, sun.x, sun.y, radius);
+  for (const [stop, color] of [[0, "#ffffff"], [0.5, "#fff3a8"], [0.85, "#ffc63a"], [1, "#d4780f"]] as const) skin.addColorStop(stop, color);
+  ctx.save();
+  ctx.globalAlpha *= shown;
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(sun.x, sun.y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  for (let boil = 0; boil < 7; boil++) {
+    const angle = boil * 2.4 + ms / 900 * (boil % 2 ? 1 : -1), far = radius * 0.65 * Math.sqrt(boil / 7);
+    stampSprite(ctx, findSprite("flame", boil, hot), { x: sun.x + Math.cos(angle) * far, y: sun.y + Math.sin(angle) * far, size: radius * 0.8, angle, alpha: 0.4 * shown });
+  }
+}
 
 const PILLAR_LICKS = 23;
 /// Стовп згори — це колодязь: світло чи вогонь падає в нього клубами, а край лиже нерівними язиками, а не обручем.

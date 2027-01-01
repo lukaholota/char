@@ -120,8 +120,8 @@ function burst(role: SolidRole, rays: number, long: number, short: number, deep:
   const rim = Array.from({ length: rays * 2 }, (_, at): Point => { const reach = at % 2 ? short : long; return [Math.sin(at / rays * Math.PI) * reach, Math.cos(at / rays * Math.PI) * reach, 0]; });
   return [role, rim.flatMap((from, at) => { const to = rim[(at + 1) % rim.length]; return [[[0, 0, deep], from, to], [[0, 0, -deep], to, from]] as Point[][]; })];
 }
-function tube(role: SolidRole, points: readonly Point[], thick: number, isTapered = false): Part {
-  const along = points.length > 2 ? thin(9, 4) : 1, sides = thin(6, 4);
+function tube(role: SolidRole, points: readonly Point[], thick: number, isTapered = false, [rows, around] = [9, 6]): Part {
+  const along = points.length > 2 ? thin(rows, 4) : 1, sides = thin(around, 4);
   return [role, joinRings(Array.from({ length: along + 1 }, (_, step) => {
     const share = step / along, middle = followCurve(points, share), radius = isTapered ? thick * (1 - share) ** 0.8 : thick, before = followCurve(points, Math.max(0, share - 0.02)), after = followCurve(points, Math.min(1, share + 0.02));
     const [dx, dy, dz] = [0, 1, 2].map((axis) => after[axis] - before[axis]), long = Math.hypot(dx, dy, dz) || 1, flat = Math.hypot(dx, dy) || 1;
@@ -206,7 +206,7 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   ray: () => [splinter("main", [[-0.5, 0.003], [0.18, 0.042], [0.5, 0.001]], 5)],
   shard: () => [splinter("main", [[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0.001]], 5)],
   star: () => [burst("main", 4, 0.5, 0.115, 0.1), twist(burst("main", 4, 0.34, 0.08, 0.07), Math.PI / 2)],
-  thorn: () => [tube("main", [[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.085, true), splinter("trim", [[-0.05, 0.13], [0.02, 0.12], [0.09, 0.07]], 7)],
+  thorn: () => [tube("main", [[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.085, true, [4, 4]), splinter("trim", [[-0.05, 0.13], [0.02, 0.12], [0.09, 0.07]], 5)],
   orb: () => [ball("main", 0.5, [8, 16])],
   /// Зліплена руками: куля з кількома пласкішими грудками збоку.
   snowball: () => [ball("main", 0.44, [6, 11]), move(ball("main", 0.27, [5, 8]), [0.2, 0.16, 0.12]), move(ball("main", 0.24, [5, 8]), [-0.2, -0.08, 0.2]), move(ball("main", 0.25, [5, 8]), [-0.08, 0.2, -0.18])],
@@ -237,7 +237,11 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   "lower-lip": () => [shapeLip(false)],
   loaf: () => [bend(ball("main", 1, [6, 14]), ([x, y, z]) => [x * LOAF.half[0], Math.max(LOAF.floor, y * LOAF.half[1]), z * LOAF.half[2]]), ...LOAF.slashes.map((middle) => tube("trim", traceSlash(middle), 0.026))],
   scroll: () => [sheet("main", 6, 8, (u, v) => [(u - 0.5) * 0.68, (v - 0.5) * 0.92, Math.sin(u * 2.6 + 0.2) * 0.05]), ...[-0.47, 0.47].flatMap((up) => [move(lean(rod("grip", 0.86, 0.06), Math.PI / 2), [0, up, 0]), move(ball("trim", 0.075), [-0.45, up, 0]), move(ball("trim", 0.075), [0.45, up, 0])])],
-  bramble: () => [...BRAMBLE_CANES.map((cane) => tube("main", cane, 0.045, true)), ...BRAMBLE_SPIKES.map((spike) => tube("trim", spike, 0.024, true))],
+  /// Шпичак — один клинець: трубками кущ коштував кілька мілісекунд на кадр.
+  bramble: () => [...BRAMBLE_CANES.map((cane) => tube("main", cane, 0.07, true, [5, 4])), ["trim", BRAMBLE_SPIKES.map(([root, [x, y, z]]): Point[] => {
+    const [across, up] = [x - root[0], y - root[1]];
+    return [[root[0] - up * 0.28, root[1] + across * 0.28, root[2]], [root[0] + up * 0.28, root[1] - across * 0.28, root[2]], [x + across * 0.3, y + up * 0.3, z]];
+  }), true]],
   plate: () => [sheet("main", 10, 8, placeBreast)],
   block: () => [cutBlock()],
   drum: () => [turnProfile("main", [[0.5, -0.5], [0.45, 0.5]], 14)],

@@ -337,7 +337,7 @@ export const BODY_SHAPES: Record<BeastForm | LimbForm, BodyShape> = {
   horse: { span: 1.7, eyes: [[0.63, -0.02], [0.66, 0.12]], carve: carveHorse }, skeleton: { span: 1.15, eyes: [[0.5, -0.07], [0.5, 0.07]], carve: carveSkeleton },
   golem: { span: 1.25, eyes: [[0.41, -0.05], [0.41, 0.05]], carve: carveGolem }, flame: { span: 1.35, eyes: [[0.34, -0.06], [0.34, 0.06]], carve: carveFlame }, shade: { span: 1.35, eyes: [[0.36, -0.05], [0.36, 0.05]], carve: carveShade },
   ghoul: { span: 1.15, eyes: [[0.5, -0.07], [0.5, 0.07]], carve: carveSkeleton }, corpse: { span: 1.15, eyes: [], carve: carveSkeleton }, homunculus: { span: 1.9, eyes: [[0.3, -0.06], [0.3, 0.06]], carve: carveImp },
-  envoy: { span: 1.25, eyes: [[0.33, -0.045], [0.33, 0.045]], carve: carveEnvoy }, vision: { span: 1, eyes: [], carve: carveVision }, bird: { span: 1.5, eyes: [[0.3, -0.04], [0.3, 0.04]], carve: carveBird },
+  envoy: { span: 1.25, eyes: [[0.33, -0.045], [0.33, 0.045]], carve: carveEnvoy }, vision: { span: 1, eyes: [], carve: carveVision }, bird: { span: 2.3, eyes: [[0.3, -0.04], [0.3, 0.04]], carve: carveBird },
 };
 
 const HAIRS = 420;

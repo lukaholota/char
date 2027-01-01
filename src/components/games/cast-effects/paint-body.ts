@@ -4,6 +4,7 @@ import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprit
 import { AIM_KEY, easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
 import { carveGuardian, moldFigure } from "./molded";
 import { drawPalm } from "./palm";
+import { drawSolid } from "./draw-solid";
 import { paintSpeech } from "./paint-breaths";
 
 const FULL_TURN = Math.PI * 2;
@@ -357,9 +358,22 @@ const SLASHES: Record<StepOf<"slash">["form"], (ctx: CanvasRenderingContext2D, b
   },
 };
 
+const ARROWS = 9;
+const ARROW_FALL_METERS = 7;
+/// Залп: стріли падають довкола цілі одна за одною й лишаються стирчати в землі.
+function drawVolley(ctx: CanvasRenderingContext2D, { anchor, share, size, palette }: Blow): void {
+  const style = { form: "arrow", matter: "wood", tint: palette.edge, trim: palette.core, core: palette.core } as const;
+  for (let arrow = 0; arrow < ARROWS; arrow++) {
+    const spot = onArc(anchor, size * (0.5 + 1.8 * ((arrow * 0.618) % 1)), arrow * 2.4 + size * 5), fallen = (share - arrow * 0.035) / 0.22;
+    if (fallen > 0) drawSolid(ctx, style, { ...spot, height: ARROW_FALL_METERS * Math.max(0, 1 - fallen) ** 2 + 0.35, datum: 0, yaw: 0, pitch: -0.35, roll: Math.PI + 0.45 + 0.25 * Math.sin(arrow * 3), size: [1, 1, 1], alpha: smooth(0, 0.3, fallen) * smooth(1, 0.8, share), broken: 0 });
+  }
+}
+
 export const paintSlash: StepPainter<"slash"> = (step, show) => findAnchors({ ...step, place: "targets" }, show).map((anchor) => {
   const size = Math.max(step.size * findBodyScale(anchor), anchor.radius * 1.15);
-  return { layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => SLASHES[step.form](ctx, { anchor, ms, share: ms / step.lasts, size, towards: show.towards, palette: show.presentation.palette }) };
+  const isVolley = step.form === "shaft" && show.presentation.steps.some((other) => other.kind === "sparks" && other.form === "rise" && other.chip === "blade");
+  const draw = isVolley ? drawVolley : SLASHES[step.form];
+  return { layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => draw(ctx, { anchor, ms, share: ms / step.lasts, size, towards: show.towards, palette: show.presentation.palette }) };
 });
 
 const VOICE_PARTS = 26;
@@ -399,11 +413,12 @@ export const paintSyllables: StepPainter<"syllables"> = (step, show, seed) => st
       const flightMs = step.lasts * 0.62, gap = (step.lasts - flightMs) / Math.max(1, step.count);
       for (let word = 0; word < step.count; word++) {
         const share = (ms - word * gap) / flightMs;
-        if (share <= 0 || share >= 1) continue;
+        /// Навсібіч чотирнадцять слів разом злипалися в білу квітку: лунає кожне третє.
+        if (share <= 0 || share >= 1 || (!isAimed && word % 3)) continue;
         const reach = mix(anchor.radius, far, easeOut(share)), alpha = fadeInOut(share, 1, 0.15, 0.45), open = 0.5 * (1 - share * 0.35);
         if (isAimed) drawVoice(ctx, anchor, reach, { from: show.towards - open, to: show.towards + open, word, alpha }, palette);
         /// Голос навсібіч — рвані хвилі різної довжини: замкнені кола читалися б мішенню.
-        else for (const [turn, long, ahead] of LOOSE_WAVES) drawVoice(ctx, anchor, reach * ahead, { from: turn + word * 2.1, to: turn + word * 2.1 + long, word, alpha: alpha * 0.85 }, palette);
+        else for (const [turn, long, ahead] of LOOSE_WAVES) drawVoice(ctx, anchor, reach * ahead, { from: turn + word * 2.1, to: turn + word * 2.1 + long, word, alpha: alpha * 0.55 }, palette);
       }
     },
   };

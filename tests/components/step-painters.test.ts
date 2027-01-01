@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { steerAround } from "@/components/games/cast-effects/paint-body";
 import { listShelteredAllies } from "@/components/games/cast-effects/paint-growth";
+import { findLegibleGrowth } from "@/components/games/cast-effects/paint-props";
 import { measureStrokes } from "@/components/games/cast-effects/paint-signs";
 import { spillFromBodies } from "@/components/games/cast-effects/paint-spill";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
@@ -167,6 +168,12 @@ describe("малювання кроків постановки на пласкі
     const show = buildShow("RULES_2014", "aura-of-life"), ally = { ...TARGET, key: "hero-2", x: 3, y: 0 };
     const figures = [CASTER, ally, { ...ally, key: "hero-3", x: 90 }, { ...TARGET, x: 2 }];
     expect(listShelteredAllies({ place: "targets", from: "impact", at: 0 }, { ...show, isCarried: true, marks: [], figures }).map(({ key }) => key)).toEqual(["hero-2"]);
+  });
+
+  it("дрібна одинока річ у руці росте до читаної, а гурт, річ на землі й велика — ні", () => {
+    expect(findLegibleGrowth({ count: 1, stands: "palm", size: 0.1 }, 1)).toBe(2.2);
+    expect(findLegibleGrowth({ count: 1, stands: "face", size: 0.4 }, 1)).toBeCloseTo(1.5);
+    for (const [count, stands, size] of [[3, "palm", 0.1], [1, "ground", 0.1], [1, "palm", 2]] as const) expect(findLegibleGrowth({ count, stands, size }, 1)).toBe(1);
   });
 
   it("незнайомий вид кроку нічого не малює й не ламає решту закляття", () => {
