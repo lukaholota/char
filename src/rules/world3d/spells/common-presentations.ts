@@ -121,7 +121,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit(overgrow("islands", "clothes", 0.5, 1100, { opensMs: 60, glow: 0 })), react("shake", 0.45, 750, { at: 450 }),
     ...[450, 620, 820].map((at) => onHit(toss("grain", "targets", "ball", 13, 1.1, 0.06, { at, lasts: 1300, pull: 6, tint: "edge" }))),
     onHit(toss("grain", "targets", "ball", 30, 1, 0.03, { at: 500, lasts: 1300, pull: 6, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.5, 1300, 300), at: 950 }),
-    onHit(lightUp("targets", 0.45, 2.4, 900, { at: 200 })),
+    onHit(lightUp("targets", 0.8, 2.4, 1700, { at: 200 })),
   ], [say("heal-breath", "source", 0.5, { from: "start", at: 40 }), say("heal-breath", "targets", 0.6)], 850),
   "mass-cure-wounds": buildHealing([leave("light", "center", null, 1700, 600)]),
 };

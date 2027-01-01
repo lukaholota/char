@@ -147,7 +147,7 @@ export function copyBody(body: Mesh, material: ShaderMaterial, renderOrder: numb
 /// Для тіл без вирізу: білий піксель нічого не відкидає, а порожня текстура three прозора.
 export const paintWhitePixel = () => Object.assign(new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), { needsUpdate: true });
 
-const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" || pattern === "blindfold" || pattern === "scales" ? pattern : on === "body" ? "sores" : "rust";
+const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" || pattern === "blindfold" || pattern === "scales" ? pattern : on === "metal" || on === "weapon" ? "rust" : "sores";
 const hasMetal = ({ geometry }: Mesh) => {
   const kinds = geometry.getAttribute("kind");
   return Boolean(kinds) && Array.prototype.some.call(kinds.array, (kind: number) => METALS.includes(kind));

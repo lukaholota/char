@@ -1,4 +1,4 @@
-import { BoxGeometry, Camera, Color, Group, InstancedBufferGeometry, Mesh, MeshBasicMaterial, Scene, ShaderMaterial, SkinnedMesh, Texture, type Object3D } from "three";
+import { BoxGeometry, Camera, Color, Float32BufferAttribute, Group, InstancedBufferGeometry, Mesh, MeshBasicMaterial, Scene, ShaderMaterial, SkinnedMesh, Texture, type Object3D } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EffectBase } from "@/components/games/world3d/effects/effect-stage";
 import { openEffects } from "@/components/games/world3d/effects/open-effects";
@@ -95,6 +95,22 @@ describe("зміна на поверхні тіла", () => {
     const paints: number[] = [];
     root.traverse((part) => { if (part instanceof Mesh && part.material instanceof ShaderMaterial) paints.push(part.material.uniforms.uShape.value.x); });
     expect(paints).toEqual([paint]);
+    skin.dispose();
+  });
+
+  it.each([
+    ["skin", true, ["bare"]],
+    ["clothes", true, ["cloth"]],
+    ["skin", false, ["cloth"]],
+  ] as const)("на %s лягає накладка (гола шкіра окремо: %s) лише на свої меші, і це бруд, а не іржа", (on, hasBareMesh, changed) => {
+    const [bare, cloth] = [new SkinnedMesh(new BoxGeometry(), new MeshBasicMaterial()), new SkinnedMesh(new BoxGeometry(), new MeshBasicMaterial())];
+    cloth.geometry.setAttribute("kind", new Float32BufferAttribute(new Float32Array(cloth.geometry.getAttribute("position").count), 1));
+    const root = new Group().add(cloth, ...(hasBareMesh ? [bare] : []));
+    const skin = new VeilFigure(root, 0, 1.8, PALETTE, undefined, { step: { pattern: "islands", on, course: "spots", cover: 1, glow: 0 }, seed: 0, isCalm: false, uniforms: {} });
+    skin.wear(1, 1);
+    const overlaid = Object.entries({ bare, cloth }).filter(([, part]) => root.children.some((one) => one !== part && (one as Mesh).geometry === part.geometry)).map(([name]) => name);
+    expect(overlaid).toEqual(changed);
+    expect(root.children.flatMap((one) => one instanceof Mesh && one.material instanceof ShaderMaterial ? [one.material.uniforms.uShape.value.x] : [])).toEqual([6]);
     skin.dispose();
   });
 
