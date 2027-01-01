@@ -293,7 +293,7 @@ export class TailoredHero {
     const { wear } = coarse ?? own;
     if (this.reach?.wear === wear) return this.reach.reach;
     const cloth = coarse
-      ? yield* buildWear(this.assets.library.core, wear.filter(({ space, slot }) => space !== "head" && slot !== "wings"), { body: this.cage, chest: this.chest, head: null, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build) }, this.headPlace)
+      ? yield* buildWear(this.assets.library.core, wear.filter(({ space, slot }) => space !== "head" && slot !== "wings"), { body: this.cage, chest: this.chest, head: null, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build), skin: this.body.spots, plainSkin: this.assets.library.author.spots }, this.headPlace)
       : new BufferGeometry().setAttribute("position", sewn.getAttribute("position")).setIndex(sewn.userData.drape as number[]);
     const hasCards = [...own.strands.keys()].some(findCardHair);
     const reach = yield* measureCloth(cloth, this.headPlace, hasCards ? COLLAR_TOP : undefined);
@@ -381,7 +381,7 @@ export class TailoredHero {
     const cages = { head: links && new Cage(links.wide, head.rests), lids: links && new Cage(links.lids, head.rests) };
     const ownHead = grade.wear.find((pack) => pack.eyes?.length);
     yield;
-    const cloth = yield* buildWear(core, grade.wear, { body: this.cage, chest: this.chest, head: cages.head, author: grade.head, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build) }, this.headPlace);
+    const cloth = yield* buildWear(core, grade.wear, { body: this.cage, chest: this.chest, head: cages.head, author: grade.head, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build), skin: this.body.spots, plainSkin: this.assets.library.author.spots }, this.headPlace);
     yield;
     /// До dropUnusedCorners: він перенумеровує точки.
     const reach = yield* this.measureClothes(grade, cloth);

@@ -1,4 +1,5 @@
 import { listBodyMorphs, listTraitMorphs, type HeroBuild, type MorphShare } from "@/rules/world3d/hero-build";
+import { fillBack } from "./fill-back";
 import type { Figure, HeroCore, HeroLibrary, OpenMorphs } from "./hero-library";
 
 export type Joint = { head: readonly [number, number, number]; tail: readonly [number, number, number] };
@@ -21,7 +22,9 @@ export function shapeBody(library: HeroLibrary, build: HeroBuild, height: number
   applyMorphs(spots, library.traits, listTraitMorphs(build.traits));
   stretchBones(spots, core, scales);
   standOnGround(spots, core, height);
-  return { spots, joints: findJoints(spots, core), height };
+  const joints = findJoints(spots, core);
+  fillBack(spots, core, build, joints[core.bones.findIndex(({ name }) => name === "neck_01")].head[1]);
+  return { spots, joints, height };
 }
 
 export function applyMorphs(spots: Float32Array, pack: OpenMorphs, morphs: readonly MorphShare[], scale = 1) {
