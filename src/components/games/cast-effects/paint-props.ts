@@ -81,7 +81,7 @@ const turnRing = (pieces: ReturnType<typeof listPropPieces>, turn: number | unde
 
 function findPresence({ ends, opensMs, lasts }: Fading, ms: number): { alpha: number; broken: number } {
   const shown = smooth(0, Math.max(90, Math.min(260, opensMs * 0.5)), ms);
-  return ends === "break" ? { alpha: shown, broken: Math.min(1, Math.max(0, (ms - lasts + BREAKS_MS) / BREAKS_MS)) } : { alpha: shown * smooth(lasts, lasts - MELTS_MS, ms), broken: 0 };
+  return ends === "break" ? { alpha: shown, broken: Math.min(1, Math.max(0, (ms - lasts + BREAKS_MS) / BREAKS_MS)) } : { alpha: shown * smooth(lasts, lasts - Math.min(MELTS_MS, lasts / 2), ms), broken: 0 };
 }
 
 const BODY_METERS = 1.8;
