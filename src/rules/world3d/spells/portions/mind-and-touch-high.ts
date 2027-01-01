@@ -193,9 +193,9 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     react("lift", 0.7, 1200, { at: 1900 }),
     lightUp("targets", 3.4, 4, 800, { at: 2200 }),
   ]),
-  "true-seeing": enchant(paint("#ffffff", "#bfefff", "#e0b040", "#0c2a38"), [say("weave-hum", "targets", 0.4), say("arcane-hit", "targets", 0.5, { at: 700 })], [
-    prop("lens", "glass", "targets", "face", 0.46, 3000, { motion: "open", opensMs: 500, tint: "core", trim: "edge", glow: 0.7 }),
-    prop("orb", "shadow", "targets", "face", 0.11, 2700, { at: 300, motion: "open", opensMs: 400, tint: "dark", trim: "edge", glow: 0.4 }),
+  "true-seeing": enchant(paint("#ffffff", "#f0c050", "#8fdcff", "#2a1c06"), [say("spirits-rise", "targets", 0.4), say("radiant-hit", "targets", 0.4, { at: 700 })], [
+    prop("lens", "glass", "targets", "face", 0.46, 3000, { motion: "open", opensMs: 500, tint: "core", trim: "body", glow: 0.7 }),
+    prop("orb", "shadow", "targets", "face", 0.11, 2700, { at: 300, motion: "open", opensMs: 400, tint: "dark", trim: "body", glow: 0.4 }),
     double("ghost", "targets", "join", [0.75, 0, 0], 2100, { at: 700, opensMs: 900, glow: 1 }),
     react("flinch", 0.3, 250, { at: 800 }),
     lightUp("targets", 2.2, 3.5, 700, { at: 800 }),
