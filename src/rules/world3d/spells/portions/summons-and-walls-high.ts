@@ -1,11 +1,11 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe, overgrow } from "../presentation-parts";
+import { fume, buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe, overgrow } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffe8b4", "#d99a18", "#5c4410");
-const CLAY = paint("#f3c9a0", "#c47a4a", "#8a4a2c", "#3a2014");
+const CLAY = paint("#e8c9a4", "#84563e", "#7a1410", "#2c140c");
 const QUICKSILVER = paint("#f4f8fc", "#8e9cac", "#56667a", "#1c242e");
-const UNNAMED = paint("#dcdacf", "#9a968a", "#6a5034", "#2a1c10");
-const EMBASSY = paint("#fffdf4", "#fff0cc", "#d8c690", "#2a2048");
+const UNNAMED = paint("#cfc6b2", "#7d766a", "#5a4430", "#241a10");
+const EMBASSY = paint("#fff4d8", "#62646e", "#a8853c", "#181a2c");
 const HOARFROST = paint("#ffffff", "#d4f0ff", "#f0f9ff", "#c4dcea");
 const BRIMSTONE = paint("#ffcf9a", "#a8301a", "#64140c", "#1c0604");
 const WHETTED = paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a");
@@ -45,10 +45,9 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
   ]),
   "create-homunculus": present("touch", CLAY, [
     gather(0.14, 12),
-    prop("orb", "stone", "center", "ground", 0.75, 1700, { radius: 1, turn: Math.PI / 2, opensMs: 1500, motion: "open", ends: "break", tint: "dark", trim: "edge" }),
-    toss("shard", "center", "ball", 30, 3, 0.1, { at: 1600, lasts: 900, pull: 9, tint: "edge" }),
-    summon("imp", "hide", "center", 0.8, 2800, { at: 1600, opensMs: 900, glow: 0, aside: 1 }),
-    { ...lightUp("center", 1, 3, 500), at: 1600 },
+    toss("grain", "hand", "ball", 14, 0.3, 0.03, { lasts: 900, pull: 9, tint: "edge" }),
+    limb("homunculus", "hide", "center", 0.8, 4600, { at: 300, opensMs: 1700, aside: 0.8, glow: 0.4 }),
+    { ...lightUp("center", 0.8, 3, 500), at: 1500 },
   ], [say("heal-breath", "center", 0.5), say("ice-settle", "center", 0.4, { at: 800 })]),
   "create-magen": present("touch", QUICKSILVER, [
     gather(0.14, 14),
@@ -61,19 +60,17 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
   ], [say("shield-glass", "center", 0.55), say("arcane-hit", "center", 0.45, { at: 1100 })]),
   "create-undead": present("summon", UNNAMED, [
     gather(0.18, 18),
-    leave("cracks", "center", 1.5, 3600, 900),
-    ...[0, 450, 900].flatMap((at) => [toss("shard", "center", "ball", 14, 3, 0.24, { at, lasts: 900, pull: 10, tint: "edge" }), toss("grain", "center", "rise", 40, 3, 0.16, { at, lasts: 900, pull: 10, tint: "dark" })]),
-    ...([[-0.55, 0.3], [0.5, -0.25], [0.15, 0.65]] as const).map(([aside, ahead], index) => limb("grasp", "hide", "center", 1, 2400 - index * 200, { at: 500 + index * 200, aside, ahead, rise: -0.15, turn: index * 2.1, opensMs: 600, glow: 0 })),
-    double("shadow", "center", "stand", [1.05, 0.25, 0], 3400, { at: 1200, count: 3, opensMs: 1500, glow: 0.5 }),
-    puff("murk", "center", 0.8, 2800, 1100, { at: 700, strength: 0.16, swirl: 1.6 }),
-    { ...lightUp("center", 0.9, 5, 900), at: 500 },
+    ...([[0, -0.9, 0.1, 0.85], [450, 0.15, 0.55, -0.7], [900, 1.05, -0.15, -0.95]] as const).flatMap(([at, aside, ahead, turn]) => [
+      limb("corpse", "hide", "center", 1.75, 4800 - at, { at, aside, ahead, turn, opensMs: 2200, glow: 0 }),
+      toss("grain", "center", "rise", 24, 1.6, 0.04, { at: at + 300, lasts: 1300, pull: 6, tint: "dark" }),
+    ]),
+    fume("center", 1.7, 0.35, 4600, { form: "creep" }),
   ], [say("veil-fall", "center", 0.6), say("mock-voice", "center", 0.45, { at: 500 })]),
   "planar-ally": buildArrival(EMBASSY, "weave-hum", [
-    rift("slit", "void", "center", 0.9, 2.9, 3800, { opensMs: 900 }),
-    double("solid", "center", "split", [0, -1.1, 0], 2900, { at: 1000, opensMs: 1100, glow: 0 }),
-    limb("wings", "spirit", "center", 2.4, 2500, { at: 1400, rise: 0.7, ahead: -1.1, opensMs: 900, glow: 0.3 }),
-    leave("light", "center", 1.8, 3400, 700),
-    { ...lightUp("center", 1.8, 6, 700), at: 900 },
+    rift("slit", "light", "center", 1.5, 2.9, 3000, { opensMs: 700, glow: 1.2, turn: 0 }),
+    limb("envoy", "hide", "center", 2.5, 5000, { at: 500, opensMs: 1900, turn: 0, glow: 0.7 }),
+    toss("grain", "center", "ball", 36, 2.8, 0.05, { at: 2300, lasts: 900, pull: 8, tint: "edge" }),
+    { ...lightUp("center", 1.8, 6, 700), at: 2300 },
   ]),
   simulacrum: present("touch", HOARFROST, [
     gather(0.16, 16),

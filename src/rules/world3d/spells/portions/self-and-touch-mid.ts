@@ -1,16 +1,16 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep } from "../effect-steps";
-import { burst, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, lick, overgrow, react, double, grow, prop, rift, thread, plate, pour, wind, inscribe, limb } from "../presentation-parts";
+import { burst, fume, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, lick, overgrow, react, double, grow, prop, rift, thread, plate, pour, wind, inscribe, limb } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 
 export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "banishing-smite": stage("aura", paint("#f0ecff", "#8c86c0", "#3c3468", "#0a0814"), [say("blade-swing", "source", 0.45), say("mist-in", "targets", 0.55, { at: 800 })], [
+  "banishing-smite": stage("aura", paint("#fff8e0", "#e6cc94", "#b08c40", "#2c2210"), [say("blade-swing", "source", 0.45), say("mist-in", "targets", 0.55, { at: 800 })], [
     prop("sword", "metal", "targets", "chest", 1.2, 1300, { motion: "swing", opensMs: 200, tint: "body", trim: "dark", glow: 0.1 }),
-    { ...rift("slit", "void", "targets", 0.9, 2.4, 2600, { at: 500, opensMs: 350, glow: 1.1 }), onWall: -0.7 },
-    react("vanish", 1, 2200, { at: 900, course: "up" }),
-    burst("targets", "inward", 40, 2, { at: 800, lasts: 1200, pull: 0, size: 0.035, tint: "core" }),
     react("flinch", 0.6, 300, { at: 600 }),
+    { ...rift("slit", "light", "targets", 0.9, 2.4, 2600, { at: 500, opensMs: 350, glow: 1.3 }), onWall: -0.7 },
+    react("vanish", 1, 2200, { at: 900, course: "up" }),
+    toss("grain", "targets", "rise", 34, 1.1, 0.028, { at: 900, lasts: 1300, tint: "body" }),
   ]),
   commune: stage("aura", paint("#fffaf0", "#ffd878", "#e0a03c", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
     puff("shaft", "source", 1.4, 4400, 300, { form: "triad", tall: 7, strength: 3.6, swirl: 0 }),
@@ -38,16 +38,11 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     lightUp("source", 1.6, 4, 700, { at: 500 }),
     burst("source", "ball", 30, 2.6, { at: 700, tint: "body" }),
   ]),
-  divination: stage("aura", paint("#ffa850", "#c4c0bc", "#86828e", "#2c2a32"), [say("step-gravel", "source", 0.5), say("arcane-gather", "source", 0.4, { at: 600 })], [
-    prop("jug", "metal", "source", "ground", 0.3, 4000, { radius: 0.9, turn: Math.PI, tint: "edge", trim: "dark" }),
-    prop("orb", "light", "source", "ground", 0.07, 3700, { radius: 0.9, turn: Math.PI, lift: 0.3, tint: "core", glow: 1 }),
-    toss("grain", "source", "fan", 16, 0.9, 0.05, { lasts: 900, pull: 7, tint: "edge" }),
-    puff("mist", "source", 1.1, 3400, 1500, { at: 300, strength: 0.35, swirl: 0.5 }),
-    double("shadow", "source", "split", [-0.6, 1, 0], 2700, { at: 900, pose: "still", size: 0.75, opensMs: 500, glow: 0.7 }),
-    double("shadow", "source", "split", [0.5, 1, 0], 1300, { at: 900, pose: "still", size: 0.75, opensMs: 500, glow: 0.7 }),
-    double("shadow", "source", "lie", [0.5, 1, 0], 1500, { at: 2000, pose: "still", size: 0.75, opensMs: 600, glow: 0.7 }),
-    burst("source", "inward", 50, 1.2, { at: 3400, lasts: 800, pull: 0, size: 0.022, tint: "edge" }),
-    lightUp("source", 0.8, 2, 900, { at: 1300 }),
+  divination: stage("aura", paint("#ffe9c0", "#f4deb0", "#c8a870", "#7a6448"), [say("step-gravel", "source", 0.5), say("arcane-gather", "source", 0.4, { at: 600 })], [
+    prop("jug", "metal", "center", "ground", 0.3, 5200, { radius: 1.4, turn: 2.19, tint: "edge", trim: "dark" }),
+    limb("vision", "smoke", "center", 3, 5000, { at: 300, opensMs: 1900, aside: 1.15, ahead: -0.8, glow: 0.9 }),
+    fume("center", 1.3, 0.3, 4600, { form: "creep", strength: 0.5 }),
+    lightUp("center", 0.8, 2, 900, { at: 1500 }),
   ]),
   "fire-shield": stage("ward", paint("#fff0c2", "#ff7a1c", "#c22a06", "#1b1512"), [say("fire-gather", "source", 0.6)], [
     burst("source", "inward", 40, 2, { lasts: 600, pull: 0, size: 0.05 }),

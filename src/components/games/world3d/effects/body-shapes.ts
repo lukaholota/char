@@ -3,7 +3,11 @@ import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
 import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack";
 import { loadHeroCore, type HeroCore } from "../hero/hero-library";
 import { growHorse, growSkeleton, growSword, growTentacles, growWings, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
+import { growDead } from "./dead-bodies";
+import { growEnvoy } from "./envoy-body";
+import { growHomunculus } from "./homunculus-body";
 import { growDryad, growFlame, growGolem, growShade } from "./risen-bodies";
+import { growVision } from "./vision-body";
 import { growWorm } from "./worm-body";
 
 /// Тіло, порізане на шматки: aPiece — осередок шматка в позі спокою та його випадкове число.
@@ -43,7 +47,7 @@ export class BodyShapes {
   }
 }
 
-const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, fey: () => growDryad(true), worm: growWorm, wings: growWings };
+const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, fey: () => growDryad(true), worm: growWorm, ghoul: () => growDead(true), corpse: () => growDead(false), homunculus: growHomunculus, envoy: growEnvoy, vision: growVision, wings: growWings };
 
 async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
   const grown = GROWN[form]?.();

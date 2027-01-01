@@ -190,6 +190,22 @@ export const carveShade = (ctx: Ctx, { stir }: BodyPose) => {
   pressDark(ctx, () => carveMound(ctx, [0.36, stir * 0.03], [0.1, 0.11], 0.08));
 };
 
+/// Пагорб із вежею, а над дахом зоря: видіння, якого нема з чого зліпити серед істот.
+export const carveVision = (ctx: Ctx, { stir }: BodyPose) => {
+  for (const [x, reach] of [[-0.3, 0.86], [0.02, 0.99], [0.32, 0.8]] as const) carveSpike(ctx, [x, 0.5], [x * 0.7, reach], 0.4, 0.34);
+  carveMound(ctx, [0, 0.46], [0.74, 0.22], 0.56);
+  carveTube(ctx, [[0, 0.4], [0, 0.05], [0, -0.28]], [0.42, 0.34], 0.82);
+  for (const side of [-0.18, 0, 0.18]) carveMound(ctx, [side, -0.3], [0.075, 0.1], 0.96);
+  carveSpike(ctx, [0, -0.34], [0, -0.62], 0.3, 0.9);
+  pressDark(ctx, () => {
+    carveTube(ctx, [[-0.5, 0.42], [0, 0.36], [0.5, 0.42]], [0.05, 0.05], 0.12);
+    carveTube(ctx, [[-0.2, -0.24], [0, -0.23], [0.2, -0.24]], [0.035, 0.035], 0.12);
+    carveTube(ctx, [[0, 0.4], [0, 0.3], [0, 0.2]], [0.13, 0.11], 0.04);
+    carveMound(ctx, [0, -0.06], [0.05, 0.08], 0.04);
+  });
+  for (let ray = 0; ray < 8; ray++) carveSpike(ctx, [0, -0.82], [Math.cos(ray * Math.PI / 4 + stir * 0.1) * (ray % 2 ? 0.1 : 0.22), -0.82 + Math.sin(ray * Math.PI / 4 + stir * 0.1) * (ray % 2 ? 0.1 : 0.22)], 0.07, 1);
+};
+
 function carveLeaf(ctx: Ctx, root: At, angle: number, long: number, height: number): void {
   const tip: At = [root[0] + Math.cos(angle) * long, root[1] + Math.sin(angle) * long], middle = mixAt(root, tip, 0.5);
   carveMound(ctx, middle, [long * 0.52, long * 0.2], height, angle);

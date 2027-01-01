@@ -1,12 +1,12 @@
 import { finish, loft, mix, type BoneSeed, type Corner, type Dye, type GrownBody, type Ring, type Spot } from "./grown-bodies";
 
-type Key = readonly [bone: string, at: Spot, wide: number, deep?: number];
-const SIDES = [["L", 1], ["R", -1]] as const;
+export type Key = readonly [bone: string, at: Spot, wide: number, deep?: number];
+export const SIDES = [["L", 1], ["R", -1]] as const;
 const EYE: Dye = [0, 0, 0, 3];
-const flip = ([x, y, z]: Spot, side: number): Spot => [x * side, y, z];
+export const flip = ([x, y, z]: Spot, side: number): Spot => [x * side, y, z];
 
 /// Кільця між опорними точками; кістка плавно передає шкіру наступній.
-function stretch(find: (name: string) => number, keys: readonly Key[], steps: number): Ring[] {
+export function stretch(find: (name: string) => number, keys: readonly Key[], steps: number): Ring[] {
   const between = keys.slice(1).flatMap(([nextBone, nextAt, nextWide, nextDeep = nextWide], row) => {
     const [bone, at, wide, deep = wide] = keys[row];
     return Array.from({ length: steps }, (_, step): Ring => {
@@ -19,8 +19,8 @@ function stretch(find: (name: string) => number, keys: readonly Key[], steps: nu
   return [...between, { at, wide, deep, bone: find(bone) }];
 }
 
-const findIn = (seeds: readonly BoneSeed[]) => (name: string) => seeds.findIndex(([own]) => own === name);
-const growEyes = (bone: number, x: number, y: number, z: number, size: number): Corner[] => SIDES.flatMap(([, side]) =>
+export const findIn = (seeds: readonly BoneSeed[]) => (name: string) => seeds.findIndex(([own]) => own === name);
+export const growEyes = (bone: number, x: number, y: number, z: number, size: number): Corner[] => SIDES.flatMap(([, side]) =>
   loft([-1, -0.6, 0, 0.6, 1].map((up): Ring => ({ at: [side * x, y + up * size * 0.6, z], wide: size * Math.sqrt(1.01 - up * up), deep: size * 0.6 * Math.sqrt(1.01 - up * up), bone })), { dye: EYE, sides: 7 }));
 
 const FLAME_TALL = 2.35;
