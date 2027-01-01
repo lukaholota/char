@@ -21,7 +21,7 @@ export const paintDoubles: StepPainter<"double"> = (step, show) => {
     const away = show.source && show.source.key !== anchor.key ? Math.atan2(anchor.y - show.source.y, anchor.x - show.source.x) : -Math.PI / 2;
     const shifts = Array.from({ length: step.count }, (_, index) => turnShift(step.shift, index, step.count)), drawCopy = copyToken(anchor);
     return {
-      layer: step.motion === "resize" ? "top" as const : "ground" as const, startsAt: anchor.startsAt, lasts: step.lasts,
+      layer: step.motion === "resize" || step.motion === "rise" ? "top" as const : "ground" as const, startsAt: anchor.startsAt, lasts: step.lasts,
       paint: (ctx, ms) => {
         const { grown, shown } = findProgress(step, ms);
         for (const [index, [aside, ahead]] of shifts.entries()) {
@@ -32,6 +32,10 @@ export const paintDoubles: StepPainter<"double"> = (step, show) => {
           }
           if (step.motion === "resize") {
             drawResized(ctx, drawCopy, anchor, step, grown, palette);
+            continue;
+          }
+          if (step.motion === "rise") {
+            drawRising(ctx, drawCopy, anchor, grown, shown, palette);
             continue;
           }
           if (isShadowOnGround(step)) {
@@ -71,6 +75,24 @@ function drawResized(ctx: CanvasRenderingContext2D, drawCopy: ReturnType<typeof 
   ctx.restore();
 }
 
+/// Згори лежачий — блідий жетон, повернутий набік; підводячись, він обертається на місце й набуває кольору.
+function drawRising(ctx: CanvasRenderingContext2D, drawCopy: DrawCopy, { x, y, radius }: ShownToken, grown: number, shown: number, palette: EffectPalette): void {
+  const lifted = smooth(0.45, 1, grown), reach = radius * (1 + 0.25 * Math.sin(lifted * Math.PI));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha *= shown;
+  drawShade(ctx, { x: reach * 0.12, y: reach * 0.16 }, reach * 2.7, "#000000", 0.55);
+  drawGlow(ctx, { x: 0, y: 0 }, radius * 3.6, palette.body, 0.3 + 0.5 * Math.sin(lifted * Math.PI));
+  ctx.rotate((lifted - 1) * (Math.PI / 2));
+  drawCopy(ctx, reach, palette);
+  ctx.beginPath();
+  ctx.arc(0, 0, reach, 0, FULL_TURN);
+  ctx.fillStyle = "#1a2226";
+  ctx.globalAlpha *= 0.62 * (1 - lifted);
+  ctx.fill();
+  ctx.restore();
+}
+
 /// Решта двійників стають дугою за спиною, останній — навпроти першого.
 export function turnShift([side, ahead]: DoubleStep["shift"], index: number, count: number): [side: number, ahead: number] {
   if (!index) return [side, ahead];
@@ -81,7 +103,7 @@ export function turnShift([side, ahead]: DoubleStep["shift"], index: number, cou
 /// Справжній одяг не тане, тож суцільний двійник зникає тим самим рухом назад.
 function findProgress({ look, opensMs, motion, lasts }: DoubleStep, ms: number): { grown: number; shown: number } {
   const closing = smooth(0, CLOSES_SHARE, 1 - ms / lasts), opened = smooth(0, 1, ms / opensMs);
-  return look === "solid" && motion !== "join" ? { grown: Math.min(opened, closing), shown: 1 } : { grown: opened, shown: smooth(0, APPEARS_MS, ms) * closing };
+  return look === "solid" && motion !== "join" && motion !== "rise" ? { grown: Math.min(opened, closing), shown: 1 } : { grown: opened, shown: smooth(0, APPEARS_MS, ms) * closing };
 }
 
 /// Слід тягнеться туди, звідки привид вийшов.

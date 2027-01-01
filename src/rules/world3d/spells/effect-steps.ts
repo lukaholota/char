@@ -261,8 +261,8 @@ export type DoubleStep = Moment & Condition & {
   look: "solid" | "shadow" | "ghost";
   /// live — рухається разом із тілом, still — завмер у позі першої миті, lag — повторює її із запізненням.
   pose: "live" | "still" | "lag";
-  /// split — виходить із тіла, join — вертається в нього; slice — виступає з пласкої скибки; loom — виростає зі спини; stand — тінь на землі підводиться, lie — лишається лежати.
-  motion: "split" | "join" | "slice" | "loom" | "stand" | "lie" | "resize";
+  /// split — виходить із тіла, join — вертається в нього; slice — виступає з пласкої скибки; loom — виростає зі спини; stand — тінь на землі підводиться, lie — лишається лежати, rise — обʼємне тіло лежить горілиць і підводиться на своє місце (shift — куди від стоп лежить).
+  motion: "split" | "join" | "slice" | "loom" | "stand" | "lie" | "rise" | "resize";
   count: number;
   /// Куди зсунуто першого відносно погляду тіла, у метрах; решта стають дугою за спиною на іншому боці.
   shift: readonly [side: number, ahead: number, up: number];

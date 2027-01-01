@@ -20,6 +20,8 @@ const GROUND_LIGHT = { strength: 0.5, meters: 2.2 };
 /// Пласка скибка й тінь на землі: зовсім нульова товщина зіпсувала б нормалі.
 const FLAT = 0.02;
 const LOOM_LEAN = 0.2;
+/// Пів товщини тіла, щоб лежачий не тонув у землі, і наскільки його підносить, поки він встає.
+const [BACK_METERS, HOVER_METERS] = [0.14, 0.35];
 /// Скільки метрів двійник проходить від дзеркала і скільки часу зрізу дзеркало ще стоїть.
 const STEP_OUT = 0.45;
 const PANE_SHARE = 1.5;
@@ -83,7 +85,7 @@ function raisePane(stage: EffectStage, { colors, roll }: EffectShow, step: Doubl
 /// Справжній одяг не тане, тож суцільний двійник зникає тим самим рухом назад.
 function findProgress({ look, opensMs, motion, spirit }: DoubleStep, age: number, lasts: number, isCalm: boolean) {
   const closing = Math.min(1, (1 - age / lasts) / CLOSES_SHARE);
-  if (look === "solid" && motion !== "join") return { grown: ease(isCalm ? 1 : Math.min(age / (opensMs / 1000), closing)), shown: 1 };
+  if (look === "solid" && motion !== "join" && motion !== "rise") return { grown: ease(isCalm ? 1 : Math.min(age / (opensMs / 1000), closing)), shown: 1 };
   /// У спокої привид, що вертається, стоїть там, звідки прийшов: на тілі його не видно.
   const grown = isCalm ? Number(look !== "ghost" || motion !== "join") : ease(age / (opensMs / 1000));
   if (look !== "ghost") return { grown, shown: Math.min(1, age / APPEARS_SECONDS) * ease(closing) };
@@ -93,6 +95,8 @@ function findProgress({ look, opensMs, motion, spirit }: DoubleStep, age: number
 }
 
 const ease = (share: number) => { const held = Math.min(1, Math.max(0, share)); return held * held * (3 - 2 * held); };
+
+const findLift = (grown: number) => ease((grown - 0.45) / 0.55);
 
 /// Решта двійників стають дугою за спиною, останній — навпроти першого.
 function turnShift([side, ahead, up]: DoubleStep["shift"], index: number, count: number): DoubleStep["shift"] {
@@ -131,6 +135,11 @@ function buildFrame(step: DoubleStep, yaw: number, shift: DoubleStep["shift"], g
   if (step.motion === "resize") {
     const now = 1 + (size - 1) * grown;
     return put(now, now, now, away);
+  }
+  if (step.motion === "rise") {
+    const lifted = findLift(grown), lean = (1 - lifted) * (Math.PI / 2);
+    const offset = away.multiplyScalar(1 - lifted).addScaledVector(UP, BACK_METERS * Math.sin(lean) + HOVER_METERS * Math.sin(lifted * Math.PI));
+    return { side: side.clone().multiplyScalar(size), up: UP.clone().multiplyScalar(Math.cos(lean)).addScaledVector(ahead, -Math.sin(lean)).multiplyScalar(size), ahead: ahead.clone().multiplyScalar(Math.cos(lean)).addScaledVector(UP, Math.sin(lean)).multiplyScalar(size), offset };
   }
   if (step.motion === "slice") return put(size * Math.min(1, grown * 4), size * Math.max(FLAT, (grown - 0.3) / 0.7), size, away.addScaledVector(pointAhead(yaw), (Math.max(0, grown - 0.3) / 0.7 - 1) * STEP_OUT));
   if (step.motion === "loom") {
