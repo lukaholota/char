@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findAttacker } from "@/components/games/world3d/staging/find-attacker";
+import { findAttacker } from "@/components/games/cast-effects/find-attacker";
 import { EMPTY_GAME_ROLL } from "@/rules/game-roll";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionView } from "@/server/db/game-sessions";

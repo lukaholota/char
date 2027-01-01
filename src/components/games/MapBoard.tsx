@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { cancelAreaCast, castOnArea, placeAreaCast, registerReadyMapBoard, useAreaCastStore } from "@/lib/components/game/area-cast";
+import { cancelAreaCast } from "@/lib/components/game/area-cast";
 import { markOpenMapScene } from "@/lib/components/game/open-room-roll";
-import { describeTargetSave, findPressedTargetSave } from "@/lib/components/dice/roll-contexts";
 import { cancelMapTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { cn } from "@/lib/utils";
@@ -31,6 +30,7 @@ import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 import { CompactCombatContext } from "./CombatTracker";
 import { useMapCombat } from "./use-map-combat";
+import { useMapAreaCast } from "./use-map-area-cast";
 import { ChosenDrawingPanel, MapDrawingEditingLayer } from "./MapDrawingEditing";
 import { DrawPanel, MapDrawingsLayer, TextPanel } from "./MapDrawings";
 import { LightPanel, MapLightMarkers, MapSight, TokenLightRows } from "./MapLighting";
@@ -97,7 +97,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const boardRef = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState<number | null>(null);
   const [isBroken, setIsBroken] = useState(false);
-  const { tool, setTool, ruler, setRuler, area: areaStore, skippedKeys, setSkippedKeys, replacedAreaId } = useSharedBoard();
+  const { tool, setTool, ruler, setRuler, area: areaStore } = useSharedBoard();
   const [isFogPreview, setIsFogPreview] = useState(false);
   const targeting = useMapTargetingStore((state) => (state.targeting?.sessionId === view.id ? state.targeting : null));
   const canEditScene = view.myRole === "GM" && !view.isArchived;
@@ -223,23 +223,8 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     if (areaId === null || areaId === area.draft?.id) area.close();
   };
 
-  const castState = useAreaCastStore((state) => state.cast);
   const isDiceTrayOpen = useDiceUIStore((state) => state.isOpen);
-  const cast = castState?.isPlaced && castState.sessionId === view.id && tool === "area" && area.draft?.id === null ? castState : null;
-  const [hasFrame, hasImage] = [frame !== null, aspect !== null];
-  useEffect(() => (hasImage ? registerReadyMapBoard(view.id, hasFrame) : undefined), [hasImage, hasFrame, view.id]);
-  useEffect(() => (hasImage && view.viewedSceneId ? markOpenMapScene(view.viewedSceneId) : undefined), [hasImage, view.viewedSceneId]);
-  useEffect(() => {
-    const placed = hasFrame && castState && !castState.isPlaced ? placeAreaCast(view.id) : null;
-    if (!placed) return;
-    setSkippedKeys([]);
-    changeTool("area");
-    const start = { shape: placed.area.shape, sizeFeet: placed.area.sizeFeet, label: placed.area.name };
-    const earlier = findMyEarlierArea(start);
-    replacedAreaId.current = earlier?.id ?? null;
-    startArea(start, earlier?.placement);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- зону ставить лише новий каст, а не кожен рендер мапи
-  }, [castState, hasFrame, view.id]);
+  useEffect(() => (aspect !== null && view.viewedSceneId ? markOpenMapScene(view.viewedSceneId) : undefined), [aspect, view.viewedSceneId]);
   useSummonCastTool(view.id, tool, changeTool);
   const isTargeting = targeting !== null;
   useEffect(() => {
@@ -251,20 +236,12 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const drag = heroes.drag ?? creatures.drag;
   const move = frame && drag?.from && drag.to ? { from: drag.from, to: drag.to, sizeCells: drag.cells } : null;
   const tokensInArea = [...visibleHeroes, ...creatures.placed].filter((token) => layout.isHighlighted(token.position, token.cells));
-  const castSave = cast ? findPressedTargetSave(cast.roll) : undefined;
-  const castTokens = tokensInArea.filter((token) => !skippedKeys.includes(token.key));
-  const castTargets = { creatureIds: castTokens.flatMap((token) => (token.creatureId === undefined ? [] : [token.creatureId])), persIds: castTokens.flatMap((token) => (token.persId === undefined ? [] : [token.persId])) };
-  const toggleCastTarget = (key: string) => setSkippedKeys((keys) => (keys.includes(key) ? keys.filter((skipped) => skipped !== key) : [...keys, key]));
-  const castSpell = () => {
-    if (!cast) return;
-    /// Поки зону ставили, кінець концентрації міг уже прибрати давню зону.
-    if (scene.areas.some((saved) => saved.id === replacedAreaId.current)) void scene.removeAreas(replacedAreaId.current);
-    replacedAreaId.current = null;
-    void area.share();
-    castOnArea(cast, castTargets, area.draft?.placement);
-    setTool(null);
-    area.close();
-  };
+  const { castState, cast, castPanel, toggleCastTarget } = useMapAreaCast({
+    sessionId: view.id, isNewDraftOpen: tool === "area" && area.draft?.id === null, draftPlacement: area.draft?.placement, hasImage: aspect !== null, hasFrame: frame !== null,
+    tokensInArea, savedAreas: scene.areas, removeSavedArea: (id) => void scene.removeAreas(id),
+    openPlacedCast: (start) => { changeTool("area"); const earlier = findMyEarlierArea(start); startArea(start, earlier?.placement); return earlier?.id ?? null; },
+    finishCast: () => { void area.share(); setTool(null); area.close(); },
+  });
   const isShiftingGrid = tool === "grid" && gridTool.mode === "shift";
   const areTokensBlocked = (gesture !== null && !isShiftingGrid) || placement.isAiming;
   const leaveGridOnToken = isShiftingGrid ? () => changeTool(null) : undefined;
@@ -292,7 +269,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
         onRemove={removeArea}
         onDone={() => changeTool(null)}
         onClose={() => changeTool(null)}
-        cast={castSave || cast?.show ? { save: castSave ? describeTargetSave(castSave) : null, skippedKeys, onToggle: toggleCastTarget, onCast: castSpell } : undefined}
+        cast={castPanel}
       />
     )
     : isEditingWalls ? <WallsPanel walls={walls} history={history} onClose={() => changeTool(null)} />

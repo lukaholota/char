@@ -4,7 +4,7 @@ import { findBeat, isAddedStrike, isAfterAttack, isFollowUp, type Beat, type Bea
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import { isWorldHeld, watchWorldHold } from "../../world-hold";
 import type { WorldContext, WorldExtension } from "../session/world-extension";
-import { findAttacker } from "./find-attacker";
+import { findAttacker } from "../../cast-effects/find-attacker";
 import { FloatText } from "./float-text";
 import { buildCue, keepWeaponSounds, StageShow, type Aimed, type Plan } from "./stage-show";
 

@@ -5,7 +5,7 @@ import { chooseSteps } from "@/rules/world3d/spells/find-presentation";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import type { PlacedToken } from "../MapTokenSlot";
-import { findAttacker } from "../world3d/staging/find-attacker";
+import { findAttacker } from "./find-attacker";
 import { paintCalmShow } from "./paint-calm";
 import { PAINT_LAYERS, type Painting } from "./painting";
 import { readTokenFace } from "./read-token-face";
