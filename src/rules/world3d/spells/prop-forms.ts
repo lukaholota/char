@@ -2,7 +2,7 @@
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
   "shard", "star", "thorn", "orb", "snowball",
-  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log", "quiver", "ray", "clod", "parcel", "chain", "padlock", "cloud-a", "cloud-be", "cloud-ve",
+  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log", "quiver", "ray", "clod", "parcel", "chain", "padlock", "cloud-a", "cloud-be", "cloud-ve", "cage", "sunder",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
 

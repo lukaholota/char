@@ -20,12 +20,11 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     pour("bubble", "targets", 1, 0.32, 3200, { on: "head", clear: 0.98, foam: 0, glow: 0.35, opensMs: 750 }),
     lightUp("targets", 1.2, 2, 500, { at: 450 }),
   ]),
-  "animal-messenger": enchant(paint("#fff4e0", "#a87848", "#6b4426", "#2a180a"), [say("spell-pass", "targets", 0.45), say("weave-hum", "targets", 0.3, { at: 600 }), say("spell-pass", "targets", 0.45, { at: 1900 })], [
-    limb("wings", "hide", "targets", 0.65, 1900, { rise: 1.15, aside: 0.35, ahead: 0.25, opensMs: 500, glow: 0.2 }),
-    prop("page", "paper", "targets", "wrist", 0.16, 1500, { at: 500, motion: "close", opensMs: 400, tint: "core" }),
-    toss("feather", "targets", "ball", 7, 0.8, 0.1, { at: 500, lasts: 1300, pull: 2.4, tint: "dark" }),
-    limb("wings", "hide", "targets", 0.65, 1700, { at: 1900, rise: 2, aside: 0.7, opensMs: 300, glow: 0.2 }),
-    toss("feather", "targets", "ball", 6, 1, 0.1, { at: 1900, lasts: 1400, pull: 2, tint: "body" }),
+  "animal-messenger": enchant(paint("#fff4e0", "#a87848", "#a8321e", "#2a180a"), [say("spell-pass", "targets", 0.45), say("weave-hum", "targets", 0.3, { at: 600 }), say("spell-pass", "targets", 0.45, { at: 2600 })], [
+    prop("seal", "wood", "targets", "body", 0.2, 900, { lift: 0.7, turn: Math.PI / 2, radius: 0.38, motion: "spin", opensMs: 250, ends: "break", tint: "edge", trim: "core", glow: 0.4 }),
+    limb("bird", "hide", "targets", 0.8, 3200, { at: 500, rise: 1.45, aside: 0.5, turn: -Math.PI / 2, opensMs: 250, glow: 0.35 }),
+    toss("feather", "targets", "ball", 6, 0.8, 0.09, { at: 700, lasts: 1300, pull: 2.4, tint: "core" }),
+    toss("feather", "targets", "ball", 5, 1, 0.09, { at: 2700, lasts: 1200, pull: 2, tint: "body" }),
   ]),
   "bane": afflict(paint("#c4b4e8", "#6c50a0", "#40306a", "#100a1e"), [say("weave-cut", "targets", 0.5), say("necrotic-hit", "targets", 0.45, { at: 450 })], [
     double("ghost", "targets", "loom", [0, -0.25, 0.15], 2900, { spirit: "soul", pose: "lag", size: 1.15, opensMs: 900, glow: 0.9 }),

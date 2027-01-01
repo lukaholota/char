@@ -43,7 +43,7 @@ export const paintBodies: StepPainter<"body"> = (given, show, seed) => findAncho
 });
 
 /// Руки, крила, око й меч — частини закляття; решта — цілі істоти, яких мапа не сміє сховати.
-const LIMBS: readonly BodyStep["form"][] = ["palm", "fist", "grasp", "claw", "jaw", "eye", "wings", "sword", "worm"];
+const LIMBS: readonly BodyStep["form"][] = ["palm", "fist", "grasp", "claw", "jaw", "eye", "wings", "sword", "worm", "bird"];
 const isStony = (matter: BodyMatter) => matter === "stone" || matter === "plates";
 
 /// Що обіймає фігуру, мусить виступати з-під неї: ширина в її радіусах.
@@ -66,7 +66,7 @@ function placeBody(step: BodyStep, anchor: Anchor, { presentation: { palette }, 
 
 /// Звір і крила стоять під фігурами; що хапає чи дивиться — над ними.
 function findLayer({ form }: BodyStep, isAimed: boolean): PaintLayer {
-  if (form === "grasp" || form === "claw" || form === "jaw" || form === "eye" || form === "palm" || form === "fist" || form === "sword" || form === "worm") return isAimed ? "air" : "top";
+  if (form === "grasp" || form === "claw" || form === "jaw" || form === "eye" || form === "palm" || form === "fist" || form === "sword" || form === "worm" || form === "bird") return isAimed ? "air" : "top";
   return "ground";
 }
 
@@ -85,6 +85,7 @@ function findPose({ form, opensMs, lasts }: BodyStep, ms: number): BodyPose {
   if (form === "fist") return { stir: sway * 0.3, open: 1 - smooth(opens * 0.7, opens * 0.7 + 0.24, now) };
   if (form === "grasp" || form === "claw") return { stir: 0, open: 1 - struck * (0.88 + 0.12 * Math.sin(now * 5)) };
   if (form === "wings") return { stir: Math.sin(now * 3.4), open: smooth(opens * 0.45, opens * 1.1, now) * (0.92 + 0.08 * Math.sin(now * 3.4)) };
+  if (form === "bird") return { stir: Math.sin(now * 14), open: smooth(opens * 0.3, opens, now) * (0.86 + 0.14 * Math.sin(now * 14)) };
   if (form === "jaw") return { stir: 0, open: smooth(opens * 0.4, opens * 0.9, now) - struck + 0.35 * smooth(strikes + 0.7, strikes + 1, now) };
   if (form === "eye") return { stir: sway, open: smooth(opens * 0.75, opens * 1.05, now) * (1 - bump(opens + 1, 0.24, now)) * smooth(lasts / 1000, lasts / 1000 - 0.5, now) };
   /// Зібране з кісток чи плит стоїть цілим: дихання знову розсувало б частини.

@@ -9,7 +9,7 @@ const BEAT_SECONDS = 2.4;
 /// Удар щупальця: замах усередину, хльосткий випад назовні й повернення.
 const findLash = (time: number) => (time <= 0 ? 0 : time < 0.28 ? -0.45 * ease(time / 0.28) : -0.45 + 1.45 * ease((time - 0.28) / 0.13) - 0.75 * ease((time - 0.55) / 0.6));
 
-export const GROWN_BENDS: Record<"tentacles" | "horse" | "sword" | "skeleton" | "wings", (rig: CreatureRig) => Bend> = {
+export const GROWN_BENDS: Record<"tentacles" | "horse" | "sword" | "skeleton" | "wings" | "bird", (rig: CreatureRig) => Bend> = {
   /// Розгортаються з-за спини й повільно махають: лікоть і кисть доганяють плече.
   wings: (own) => {
     const sides = ([["L", 1], ["R", -1]] as const).map(([name, side]) => ({ side, joints: ["arm", "fore", "hand"].map((part) => own.find(`${part}${name}`)) }));
@@ -20,6 +20,16 @@ export const GROWN_BENDS: Record<"tentacles" | "horse" | "sword" | "skeleton" | 
         rig.bend(fore, 0, side * 20 * shut, side * (12 * Math.sin(beat - 1) - 100 * shut));
         rig.bend(hand, 0, 0, side * (18 * Math.sin(beat - 2) - 40 * shut));
       });
+    };
+  },
+  /// Прилітає ззаду, тріпоче біля вуха й злітає вгору.
+  bird: (own) => {
+    const root = own.find("root");
+    const sides = ([["L", 1], ["R", -1]] as const).map(([name, side]) => ({ side, joints: ["arm", "fore", "hand"].map((part) => own.find(`${part}${name}`)) }));
+    return (rig, { age, left }) => {
+      sides.forEach(({ side, joints }) => joints.forEach((joint, link) => rig.bend(joint, 0, 0, side * (36 - link * 10) * Math.sin(age * 17 - link))));
+      const [coming, leaving] = [1 - ease(age / 1.1), ease(1 - left / 0.9)];
+      rig.shifts[root].set(0, 0.7 * coming + 2.4 * leaving + 0.04 * Math.sin(age * 17 + 1.6), 0.9 * leaving - 2.6 * coming);
     };
   },
   tentacles: (own) => {

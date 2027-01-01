@@ -10,9 +10,9 @@ import { listSpots } from "./stage-spots";
 const UP = new Vector3(0, 1, 0);
 const HANDS = new Set<BodyStep["form"]>(["palm", "fist", "grasp", "claw"]);
 /// Ці стоять лицем до глядача; решта — трохи боком.
-const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "fey", "worm", "ghoul", "corpse", "homunculus", "envoy", "vision"]);
+const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "fey", "worm", "ghoul", "corpse", "homunculus", "envoy", "vision", "bird"]);
 /// Ростуть із землі чи падають згори цілими, а не складаються зі шматків.
-const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "fey", "worm", "wings", "ghoul", "corpse", "homunculus", "envoy"]);
+const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "fey", "worm", "wings", "ghoul", "corpse", "homunculus", "envoy", "bird"]);
 /// Живе тіло й кістлява рука густішають з туману: уламки шкури читаються як папір. Кістяк і решта рук складаються зі шматків.
 const PIECED = new Set<BodyStep["form"]>(["palm", "fist", "grasp", "skeleton"]);
 /// Нижче цієї частки зросту тіло розходиться димом.

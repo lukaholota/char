@@ -34,6 +34,15 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   "cloud-a": () => puffLetter("cloud-a"),
   "cloud-be": () => puffLetter("cloud-be"),
   "cloud-ve": () => puffLetter("cloud-ve"),
+  cage: () => [
+    ...ringOf(8, (turn): Part[] => [["main", rod(0.66, 0.013, 0.013).translate(0, 0, 0.3).rotateY(turn)], ["main", tube([[0, 0.33, 0.3], [0, 0.46, 0.19], [0, 0.5, 0]], 0.013).rotateY(turn)]]),
+    ["trim", turnProfile([[0, -0.38], [0.33, -0.38], [0.33, -0.33], [0, -0.33]], 24)], ["trim", hoop(0.3, 0.022).rotateX(Math.PI / 2).translate(0, 0.33, 0)], ["trim", hoop(0.065, 0.016).translate(0, 0.56, 0)],
+  ],
+  sunder: () => [
+    ...[bar(0.11, 0.44, 0.11).translate(0, 0.22, 0), bar(0.095, 0.34, 0.095).rotateZ(-0.85).translate(0.12, 0.27, 0)].map((half): Part => ["main", half.rotateZ(0.16).translate(-0.05, 0.035, 0)]),
+    ...[bar(0.11, 0.44, 0.11).translate(0, -0.22, 0), bar(0.095, 0.34, 0.095).rotateZ(0.85).translate(0.12, -0.27, 0)].map((half): Part => ["main", half.rotateZ(0.16).translate(0.05, -0.035, 0)]),
+    ...[-0.13, 0.02, 0.15].map((across, at): Part => ["trim", splinter([[-0.06, 0.004], [0, 0.028], [0.06, 0.004]], 4).rotateZ(1.2 + at * 0.4).translate(across, at % 2 ? 0.03 : -0.02, 0)]),
+  ],
   ray: () => [["main", splinter([[-0.5, 0.003], [0.18, 0.042], [0.5, 0.001]], 5)]],
   shard: () => [["main", splinter([[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0]], 5)]],
   star: () => [["main", burst(4, 0.5, 0.115, 0.1)], ["main", burst(4, 0.34, 0.08, 0.07).rotateY(Math.PI / 2)]],

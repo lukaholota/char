@@ -169,6 +169,16 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   "cloud-a": () => puffLetter("cloud-a"),
   "cloud-be": () => puffLetter("cloud-be"),
   "cloud-ve": () => puffLetter("cloud-ve"),
+  cage: () => [
+    ...ringOf(8, (turn) => twist(move(rod("main", 0.66, 0.016), [0, 0, 0.3]), turn)),
+    ...ringOf(8, (turn) => twist(tube("main", [[0, 0.33, 0.3], [0, 0.46, 0.19], [0, 0.5, 0]], 0.016), turn)),
+    turnProfile("trim", [[0.33, -0.38], [0.33, -0.33]], 16), move(lay(hoop("trim", 0.3, 0.024)), [0, 0.33, 0]), move(hoop("trim", 0.065, 0.018), [0, 0.56, 0]),
+  ],
+  sunder: () => [
+    ...[move(bar("main", 0.11, 0.44, 0.11), [0, 0.22, 0]), move(lean(bar("main", 0.095, 0.34, 0.095), -0.85), [0.12, 0.27, 0])].map((half) => move(lean(half, 0.16), [-0.05, 0.035, 0])),
+    ...[move(bar("main", 0.11, 0.44, 0.11), [0, -0.22, 0]), move(lean(bar("main", 0.095, 0.34, 0.095), 0.85), [0.12, -0.27, 0])].map((half) => move(lean(half, 0.16), [0.05, -0.035, 0])),
+    ...[-0.13, 0.02, 0.15].map((across, at) => move(lean(splinter("trim", [[-0.06, 0.004], [0, 0.028], [0.06, 0.004]], 4), 1.2 + at * 0.4), [across, at % 2 ? 0.03 : -0.02, 0])),
+  ],
   ray: () => [splinter("main", [[-0.5, 0.003], [0.18, 0.042], [0.5, 0.001]], 5)],
   shard: () => [splinter("main", [[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0.001]], 5)],
   star: () => [burst("main", 4, 0.5, 0.115, 0.1), twist(burst("main", 4, 0.34, 0.08, 0.07), Math.PI / 2)],
