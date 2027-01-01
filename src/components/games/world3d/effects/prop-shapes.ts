@@ -1,6 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, LatheGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { BRAMBLE_CANES, BRAMBLE_SPIKES, findClodBump, listCloudPuffs, LOAF, traceLip, traceSlash, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
+import { BRAMBLE_CANES, BRAMBLE_SPIKES, findClodBump, listCloudPuffs, LOAF, traceCloudWord, traceLip, traceSlash, type CloudWord, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 /// Номер частини читає шейдер: тіло, оздоба, жарина, руків'я, скло.
 const ROLES = { main: 0, trim: 1, heart: 2, grip: 3, pane: 4 };
@@ -31,9 +31,9 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   parcel: () => [["main", bar(0.92, 0.6, 0.68)], ...[[0.06, 0.63, 0.71], [0.95, 0.06, 0.71], [0.95, 0.63, 0.06]].map(([width, height, depth]): Part => ["trim", bar(width, height, depth)]), ...[-1, 1].map((side): Part => ["trim", hoop(0.08, 0.022).rotateZ(side * 0.7).translate(side * 0.07, 0.36, 0.06)])],
   chain: () => [-0.33, -0.11, 0.11, 0.33].map((height, at): Part => ["main", hoop(0.11, 0.036).scale(1, 1.5, 1).rotateY((at % 2) * (Math.PI / 2)).translate(0, height, 0)]),
   padlock: () => [["main", bar(0.68, 0.5, 0.24).translate(0, -0.22, 0)], ["trim", tube([[-0.21, 0.02, 0], [-0.22, 0.3, 0], [0, 0.46, 0], [0.22, 0.3, 0], [0.21, 0.02, 0]], 0.065)], ["trim", ball(0.07).translate(0, -0.18, 0.12)], ["trim", bar(0.045, 0.14, 0.02).translate(0, -0.28, 0.125)], ...[-0.44, -0.01].map((height): Part => ["trim", bar(0.72, 0.055, 0.28).translate(0, height, 0)])],
-  "cloud-a": () => puffLetter("cloud-a"),
-  "cloud-be": () => puffLetter("cloud-be"),
-  "cloud-ve": () => puffLetter("cloud-ve"),
+  "cloud-a": () => puffWord("cloud-a"),
+  "cloud-be": () => puffWord("cloud-be"),
+  "cloud-ve": () => puffWord("cloud-ve"),
   cage: () => [
     ...ringOf(8, (turn): Part[] => [["main", rod(0.66, 0.013, 0.013).translate(0, 0, 0.3).rotateY(turn)], ["main", tube([[0, 0.33, 0.3], [0, 0.46, 0.19], [0, 0.5, 0]], 0.013).rotateY(turn)]]),
     ["trim", turnProfile([[0, -0.38], [0.33, -0.38], [0.33, -0.33], [0, -0.33]], 24)], ["trim", hoop(0.3, 0.022).rotateX(Math.PI / 2).translate(0, 0.33, 0)], ["trim", hoop(0.065, 0.016).translate(0, 0.56, 0)],
@@ -112,7 +112,7 @@ function bakeLoaf(): BufferGeometry {
   return shape;
 }
 /// Грудка, стиснута в жмені: вм'ятини від пальців і нерівні боки.
-const puffLetter = (letter: Parameters<typeof listCloudPuffs>[0]): Part[] => listCloudPuffs(letter).map(({ x, y, z, radius }): Part => ["main", new IcosahedronGeometry(radius, 2).translate(x, y, z)]);
+const puffWord = (word: CloudWord): Part[] => [["main", tube(traceCloudWord(word).map(([x, y]) => [x, y, 0]), 0.0062, false, 0, [160, 6])], ...listCloudPuffs(word).map(({ x, y, z, radius }): Part => ["main", new IcosahedronGeometry(radius, 2).translate(x, y, z)])];
 
 function breakClod(): BufferGeometry {
   const shape = new IcosahedronGeometry(0.5, 1);
