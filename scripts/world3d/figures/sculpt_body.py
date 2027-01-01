@@ -68,7 +68,7 @@ class Shape:
         self.moves[:, 0] += f.x * (np.interp(f.y, heights, wide) - 1) * share
         self.moves[:, 2] += depth * (np.interp(f.y, heights, front) * ahead + np.interp(f.y, heights, back) * (1 - ahead) - 1) * share
 
-    def pull(self, center, size, move, bones=None):
+    def pull(self, center, size, move, bones=None, front_only=False):
         """Горб або ямка з обох боків тіла."""
         f = self.figure
         sides = (1,) if center[0] == 0 else (1, -1)
@@ -77,7 +77,31 @@ class Shape:
             near = np.clip(1 - far, 0, 1) ** 2
             if bones:
                 near *= np.clip(f.share_of(*bones) * 1.6, 0, 1)
+            if front_only:
+                near *= ease(-0.03, 0.06, f.z - f.axis)
             self.moves += near[:, None] * np.array(move) * [side, 1, 1]
+
+    def fill_back(self):
+        """Спина важкого тіла йде рівною дугою: западину між сідницями й лопатками заповнюємо, щоб тулуб не складався літерою S."""
+        f = self.figure
+        spots = f.spots + self.moves
+        share = np.clip(f.share_of(*TORSO, "clavicle_l", "clavicle_r", "thigh_l", "thigh_r"), 0, 1)
+        behind = f.axis - spots[:, 2]
+        middle = (np.arange(len(spots)) < BODY_VERTICES) & (np.abs(spots[:, 0]) < 0.035) & (share > 0.5)
+        heights = np.arange(f.hip - 0.05, f.shoulder, 0.015)
+        out = np.array([behind[middle & (np.abs(spots[:, 1] - height) < 0.015)].max() for height in heights])
+        lack = stretch_over(heights, out) - out
+        self.moves[:, 2] -= np.interp(spots[:, 1], heights, lack, 0, 0) * ease(0, 0.05, behind) * bell(f.x, 0, 0.16) * share
+
+
+def stretch_over(heights, values):
+    """Натягнута поверх значень нитка: жодної западини між краями."""
+    hull = []
+    for at in zip(heights, values):
+        while len(hull) > 1 and (hull[-1][0] - hull[-2][0]) * (at[1] - hull[-2][1]) >= (hull[-1][1] - hull[-2][1]) * (at[0] - hull[-2][0]):
+            hull.pop()
+        hull.append(at)
+    return np.interp(heights, *zip(*hull))
 
 
 def turn_x(angle):
@@ -129,6 +153,7 @@ def sculpt_bulk(f):
     s.pull((f.head_of("upperarm_l")[0] + .03, f.shoulder, f.head_of("upperarm_l")[2]), (.18, .16, .18), (.09, .055, 0))
     s.pull((.085, f.neck - .03, -.03), (.15, .13, .14), (0, .115, -.02))
     s.pull((.065, f.hip - .03, -.09), (.12, .13, .13), (.01, 0, -.05))
+    s.fill_back()
     return pose(f, f.spots + s.moves, spread={"upperarm": 24, "thigh": 5, "calf": -2}, long={"clavicle": 1.55}, shift={"thigh": .045, "upperarm": .03})
 
 
@@ -154,11 +179,12 @@ def sculpt_obese(f):
     s.swell_limb("calf", [0, .25, .65, 1], [1.4, 1.65, 1.35, 1.1])
     s.swell_limb("foot", [0, 1], [1.2, 1.2])
     s.swell_limb("neck", [0, 1], [1.8, 1.55])
-    s.swell_torso([f.hip - .1, f.hip + .03, f.waist, f.waist + .08, f.chest, f.shoulder], [1.3, 1.75, 2.0, 1.9, 1.4, 1.18], [1.15, 1.7, 2.1, 1.85, 1.35, 1.2], [1.4, 1.65, 1.6, 1.5, 1.35, 1.2])
+    s.swell_torso([f.hip - .1, f.hip + .03, f.waist, f.waist + .08, f.chest, f.shoulder], [1.3, 1.75, 2.0, 1.9, 1.4, 1.18], [1.15, 1.7, 2.1, 1.85, 1.35, 1.2], [1.3, 1.4, 1.6, 1.55, 1.4, 1.2])
     belly = f.head_of("spine_01")[2] + .14
-    s.pull((0, f.waist - .09, belly), (.34, .27, .28), (0, -.11, .15), TORSO + ("thigh_l", "thigh_r"))
+    s.pull((0, f.waist - .09, belly), (.34, .27, .28), (0, -.11, .15), TORSO + ("thigh_l", "thigh_r"), front_only=True)
     s.pull((.09, f.chest - .01, f.head_of("spine_03")[2] + .14), (.14, .13, .17), (.012, -.04, .06), TORSO)
-    s.pull((.09, f.hip, -.12), (.16, .17, .16), (.02, -.02, -.07))
+    s.pull((.09, f.hip, -.12), (.16, .17, .16), (.02, -.02, -.035))
+    s.fill_back()
     return pose(f, f.spots + s.moves, spread={"upperarm": 18, "thigh": 3, "calf": -1.5}, shift={"thigh": .055, "upperarm": .045})
 
 
@@ -197,7 +223,7 @@ def sculpt_glam(f):
     s.swell_limb("thigh", [0, .4, 1], [1.02, .8, .58])
     s.swell_limb("calf", [0, .25, 1], [.75, .92, .58])
     s.swell_limb("neck", [0, 1], [.8, .84])
-    s.swell_torso([f.hip - .1, f.hip, f.waist, f.waist + .07, f.chest, f.shoulder], [1.1, 1.18, .46, .62, 1.06, 1.14], [1.0, .95, .54, .74, 1.14, 1.0], [1.08, 1.18, .66, .76, 1.0, 1.0])
+    s.swell_torso([f.hip - .1, f.hip, f.waist, f.waist + .07, f.chest, f.shoulder], [1.1, 1.18, .46, .62, 1.06, 1.14], [1.0, .95, .54, .74, 1.14, 1.0], [1.0, 1.05, .9, .92, 1.0, 1.0])
     return pose(f, f.spots + s.moves, long={"thigh": 1.55, "calf": 1.62, "neck_01": 1.75, "upperarm": 1.24, "lowerarm": 1.24, "clavicle": 1.18, "spine_01": .9, "spine_02": .9},
                 bend={"spine_03": -4, "neck_01": -3, "head": 7})
 
