@@ -1,3 +1,5 @@
+import { METERS_PER_FOOT } from "@/rules/cast-show";
+import { FEET_PER_CELL } from "@/rules/game-grid";
 import type { TokenPosition } from "@/rules/game-map";
 import { PAINT_LAYERS, type PaintLayer } from "./painting";
 
@@ -8,6 +10,13 @@ type ToShare = (point: { clientX: number; clientY: number }) => TokenPosition | 
 
 const LARGEST_RATIO = 1.5;
 const clampShare = (share: number) => Math.min(1, Math.max(0, share));
+
+const PLAIN_TOKEN_METERS = 1.5;
+
+/// Без сітки масштабу немає, тож за мірку править звичайна фігура.
+export function measureMetersWide(columns: number | null, boardPx: number, plainTokenPx: number): number {
+  return columns ? columns * FEET_PER_CELL * METERS_PER_FOOT : boardPx / plainTokenPx * PLAIN_TOKEN_METERS;
+}
 
 /// null — мапи зараз не видно. Кути рахує сама мапа, тож повернута на чверть вона міряється так само.
 export function findSeenPart(board: HTMLElement, viewport: HTMLElement, toShare: ToShare): SeenPart | null {
@@ -21,7 +30,7 @@ export function findSeenPart(board: HTMLElement, viewport: HTMLElement, toShare:
 }
 
 /// Полотна живуть лише поки є що малювати й займають лише видиму частину мапи.
-export function createStageCanvases(hosts: StageHosts) {
+export function createStageCanvases(hosts: StageHosts, largestRatio = LARGEST_RATIO) {
   const canvases = new Map<PaintLayer, HTMLCanvasElement>();
   const drop = (layer: PaintLayer) => {
     canvases.get(layer)?.remove();
@@ -34,7 +43,7 @@ export function createStageCanvases(hosts: StageHosts) {
     open: (layer: PaintLayer, { left, top, right, bottom, boardPx }: SeenPart, aspect: number) => {
       const canvas = canvases.get(layer) ?? hosts[layer].appendChild(document.createElement("canvas"));
       canvases.set(layer, canvas);
-      const ratio = Math.min(LARGEST_RATIO, window.devicePixelRatio || 1), boardHeight = boardPx / aspect;
+      const ratio = Math.min(largestRatio, window.devicePixelRatio || 1), boardHeight = boardPx / aspect;
       const width = Math.ceil((right - left) * boardPx * ratio), height = Math.ceil((bottom - top) * boardHeight * ratio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       Object.assign(canvas.style, { position: "absolute", left: `${left * 100}%`, top: `${top * 100}%`, width: `${width / ratio / boardPx * 100}%`, height: `${height / ratio / boardHeight * 100}%` });

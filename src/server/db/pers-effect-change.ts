@@ -28,7 +28,7 @@ async function isChoiceOfSpell(spellId: number | null, choice: string): Promise<
 }
 
 export async function replaceConcentration(tx: Prisma.TransactionClient, persId: number, spellId: number | null, keptSpellId: number | null = null, spellChoice: string | null = null): Promise<void> {
-  await endEffects(tx, persId, Prisma.sql`effect_key = ${CONCENTRATION_EFFECT_KEY} OR ends_with_concentration`, { keptSpellId, told: countToldWorldRooms(persId, spellId, spellChoice) });
+  await endEffects(tx, persId, Prisma.sql`effect_key = ${CONCENTRATION_EFFECT_KEY} OR ends_with_concentration`, { keptSpellId, nextSpellId: spellId, told: countToldWorldRooms(persId, spellId, spellChoice) });
   if (spellId === null) return;
   await tx.persEffect.upsert({
     where: { persId_effectKey: { persId, effectKey: CONCENTRATION_EFFECT_KEY } },
@@ -46,13 +46,26 @@ const countToldWorldRooms = (persId: number, spellId: number | null, spellChoice
     AND (SELECT spell_id || ':' || coalesce(spell_choice, '') FROM pers_effect WHERE pers_id = ${persId} AND effect_key = ${CONCENTRATION_EFFECT_KEY})
       IS DISTINCT FROM ${spellId}::int || ':' || coalesce(${spellChoice}::text, '')`;
 
-type EffectsEnd = { keptSpellId: number | null; told: Prisma.Sql };
+const SPELL_ORIGINAL_NAME = "\\s*\\[.*?\\]\\s*$";
 
-/// Разом із концентрацією зникають і зони цього героя у 3D-світі, крім зон закляття, яке він тримає далі.
-const endEffects = (client: Pick<Prisma.TransactionClient, "$executeRaw">, persId: number, ended: Prisma.Sql, { keptSpellId, told }: EffectsEnd = { keptSpellId: null, told: Prisma.sql`SELECT 0` }) => client.$executeRaw`
-  WITH ended AS (DELETE FROM pers_effect WHERE pers_id = ${persId} AND (${ended})),
+/// shortcut: шаблон на пласкій мапі памʼятає лише власника й підпис (shortenSpellName); замало — то колонки героя й закляття в game_scene_area.
+const removeAreasOfEndedSpell = (persId: number, nextSpellId: number | null) => Prisma.sql`
+  DELETE FROM game_scene_area a USING game_scene s, game_session room, game_session_member m, pers_effect e, spell
+  WHERE e.pers_id = ${persId} AND e.effect_key = ${CONCENTRATION_EFFECT_KEY} AND e.spell_id IS DISTINCT FROM ${nextSpellId}::int AND spell.spell_id = e.spell_id
+    AND m.pers_id = e.pers_id AND room.game_session_id = m.game_session_id AND room.archived_at IS NULL
+    AND s.game_session_id = room.game_session_id AND a.game_scene_id = s.game_scene_id
+    AND a.user_id = m.user_id AND a.label = btrim(regexp_replace(spell.name, ${SPELL_ORIGINAL_NAME}, ''))
+  RETURNING s.game_session_id AS session_id`;
+
+type EffectsEnd = { keptSpellId: number | null; nextSpellId: number | null; told: Prisma.Sql };
+
+/// Разом із концентрацією зникають зони цього героя у 3D-світі та його шаблони на пласкій мапі, крім закляття, яке він тримає далі.
+const endEffects = (client: Pick<Prisma.TransactionClient, "$executeRaw">, persId: number, ended: Prisma.Sql, { keptSpellId, nextSpellId, told }: EffectsEnd = { keptSpellId: null, nextSpellId: null, told: Prisma.sql`SELECT 0` }) => client.$executeRaw`
+  WITH cleared AS (${removeAreasOfEndedSpell(persId, nextSpellId)}),
+    ended AS (DELETE FROM pers_effect WHERE pers_id = ${persId} AND (${ended})),
     gone AS (${removeZones(Prisma.sql`z.is_concentration AND z.spell_id IS DISTINCT FROM ${keptSpellId}::int AND z.owner_member_id = caster.game_session_member_id AND caster.pers_id = ${persId}`, Prisma.sql`, game_session_member caster`)})
-  SELECT (${countToldZones(GAME_SESSION_SIGNAL_CHANNEL)}) + (${told})`;
+  SELECT (${countToldZones(GAME_SESSION_SIGNAL_CHANNEL)}) + (${told}) + (
+    SELECT count(pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, jsonb_build_object('s', session_id, 'k', 'session')::text))::int FROM cleared)`;
 
 export async function changeSpellBuff(
   persId: number,

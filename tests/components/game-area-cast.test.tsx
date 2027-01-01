@@ -11,7 +11,8 @@ vi.hoisted(() => {
   Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
   Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
 });
-const mocks = vi.hoisted(() => ({ listAreaSpellsAction: vi.fn(), undoSaveDamageAction: vi.fn(), publishGameRoll: vi.fn(), toastInfo: vi.fn() }));
+const mocks = vi.hoisted(() => ({ findZoneForm: vi.fn(), listAreaSpellsAction: vi.fn(), undoSaveDamageAction: vi.fn(), publishGameRoll: vi.fn(), toastInfo: vi.fn() }));
+vi.mock("@/lib/components/game/zone-orders", async (load) => ({ ...(await load<object>()), findZoneForm: mocks.findZoneForm }));
 vi.mock("sonner", () => ({ toast: { info: mocks.toastInfo, error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/actions/game-area-spells", () => ({ listAreaSpellsAction: mocks.listAreaSpellsAction }));
 vi.mock("@/lib/actions/game-sessions", () => ({ undoSaveDamageAction: mocks.undoSaveDamageAction, undoRollDamageAction: vi.fn() }));
@@ -58,6 +59,25 @@ afterEach(() => {
 });
 
 describe("каст заклинання з областю", () => {
+  it("стіна без власної 3D-форми лягає лінією на пласку мапу, а відкритий світ переважає своєю", async () => {
+    const wall = { name: "Стіна вогню", engName: "Wall of Fire", shape: "line", sizeFeet: 60, isKnown: true, isFlatOnly: true };
+    mocks.listAreaSpellsAction.mockResolvedValue({ ok: true, value: { ruleset: "RULES_2014", spells: [wall] } });
+    enterRoom();
+    useGameSessionStore.setState({ active: { id: 8, name: "Кімната" } });
+    resetLiveSession(8);
+    useGameSessionLiveStore.setState({ view: { id: 8, myRole: "PLAYER", members: [], creatures: [] } as unknown as GameSessionView });
+    const unregister = registerReadyMapBoard(8, true);
+    const roll: DiceRollContext = { ...fireball, title: "Стіна вогню", targetSave: { ...fireball.targetSave!, spell: { engName: "Wall of Fire", level: 4, ruleset: "RULES_2014" } } };
+
+    expect(await startAreaCast(roll)).toBe(true);
+    expect(useAreaCastStore.getState().cast!.area).toMatchObject({ shape: "line", sizeFeet: 60 });
+
+    mocks.findZoneForm.mockReturnValueOnce({ shape: "circle", sizeFeet: 25 });
+    expect(await startAreaCast({ ...roll, worldCue: { sceneId: 9, from: null, spell: "Wall of Fire" } as never })).toBe(true);
+    expect(useAreaCastStore.getState().cast!.area).toMatchObject({ shape: "circle", sizeFeet: 25 });
+    unregister();
+  });
+
   it("без мапи кімнати кидок відкривається одразу, як раніше", async () => {
     enterRoom();
     openRoomRoll(fireball);

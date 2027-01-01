@@ -66,6 +66,7 @@ import { useMapWalls } from "./use-map-walls";
 import { clampShare, findShownFog, isToolWorkingOnMap, useAreaTool, useFogTool, useGridTool, type MapTool } from "./use-map-tools";
 import { findBoardHeight, useRulerGesture } from "./use-map-ruler";
 import { CastEffectsLayer } from "./cast-effects/CastEffectsLayer";
+import { ZoneEffectsLayer } from "./cast-effects/ZoneEffectsLayer";
 import { useMapViewport } from "./use-map-viewport";
 import { useGridDraft, useSceneTools } from "./use-scene-tools";
 import { useTokenSelection } from "./TokenTransformControls";
@@ -256,7 +257,8 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const toggleCastTarget = (key: string) => setSkippedKeys((keys) => (keys.includes(key) ? keys.filter((skipped) => skipped !== key) : [...keys, key]));
   const castSpell = () => {
     if (!cast) return;
-    if (replacedAreaId.current !== null) void scene.removeAreas(replacedAreaId.current);
+    /// Поки зону ставили, кінець концентрації міг уже прибрати давню зону.
+    if (scene.areas.some((saved) => saved.id === replacedAreaId.current)) void scene.removeAreas(replacedAreaId.current);
     replacedAreaId.current = null;
     void area.share();
     castOnArea(cast, castTargets, area.draft?.placement);
@@ -358,7 +360,8 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
                     <MapDrawingsLayer drawings={drawings.preview ? [...drawingEditing.shown, drawings.preview] : drawingEditing.shown} aspect={aspect} isClipped={view.myRole !== "GM"} />
                     <MapDrawingEditingLayer editing={drawingEditing} aspect={aspect} isGrouped={(id) => group.isGrouped(`drawing-${id}`)} />
                     {isEditingTerrain ? null : <MapTint atmosphere={atmosphere} />}
-                    <CastEffectsLayer key={view.viewedSceneId} view={view} aspect={aspect} columns={grid?.columns ?? null} plainTokenPx={TOKEN_SIZE_PX * tokenScale} tokens={[...visibleHeroes, ...creatures.placed.filter(({ position, cells }) => !creatureLayout.isHidden(position, cells))]} boardRef={boardRef} viewportRef={viewport.viewportRef} toShare={toShare} />
+                    <ZoneEffectsLayer key={`zones-${view.viewedSceneId}`} areas={scene.areas} members={view.members} heroes={visibleHeroes} aspect={aspect} columns={grid?.columns ?? null} plainTokenPx={TOKEN_SIZE_PX * tokenScale} boardRef={boardRef} viewportRef={viewport.viewportRef} toShare={toShare} />
+          <CastEffectsLayer key={view.viewedSceneId} view={view} aspect={aspect} columns={grid?.columns ?? null} plainTokenPx={TOKEN_SIZE_PX * tokenScale} tokens={[...visibleHeroes, ...creatures.placed.filter(({ position, cells }) => !creatureLayout.isHidden(position, cells))]} boardRef={boardRef} viewportRef={viewport.viewportRef} toShare={toShare} />
                     {fog && !hidesForMe && !isEditingTerrain ? <MapFogLayer fog={fog} aspect={aspect} isVeil /> : null}
                     {sight && !sightHidesForMe && !isEditingTerrain ? <MapSight sight={sight} fading={fadingSight} isVeil darkvisionLook={lights.darkvisionLook} /> : null}
                     {isEditingWalls ? <MapWallsLayer walls={walls} terrainLines={terrain.lines} aspect={aspect} /> : null}

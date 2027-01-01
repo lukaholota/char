@@ -101,7 +101,7 @@ void main(){
     vec3 behind=air*.5;
 #endif
     color=behind*(cover-vBody.a)+vBody.rgb*vBody.a*(air*.7+.25)+air*(sheen*.16+ripple*.45)+vEdge.rgb*lip*(.5+.5*air);
-    if(isDome&&vEdge.w>0.){ float skim=pow(1.-abs(dot(normalize(cross(dFdx(vWorld),dFdy(vWorld))),normalize(cameraPosition-vWorld))),2.)*vEdge.w; cover=min(.95,cover+skim*.55); color+=mix(vBody.rgb,vEdge.rgb,.5)*skim*(.45+.4*air); }
+    if(isDome&&vEdge.w>0.){ float skim=pow(max(1.-abs(dot(normalize(cross(dFdx(vWorld),dFdy(vWorld))),normalize(cameraPosition-vWorld))),0.),2.)*vEdge.w; cover=min(.95,cover+skim*.55); color+=mix(vBody.rgb,vEdge.rgb,.5)*skim*(.45+.4*air); }
   } else {
     /// Сім завіс світла одна за одною: кожна має свій гребінь на своїй висоті й звисає з нього трохи більше ніж на ярус, тож накладання майже не дорожче за один шар.
     const vec3 HUES[7]=vec3[7](${HUES}); float band=look-9.;

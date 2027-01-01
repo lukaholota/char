@@ -111,12 +111,14 @@ async function findCastArea(sessionId: number, roll: DiceRollContext): Promise<C
   if (roll.targetArea) return { name: roll.targetArea.label, shape: roll.targetArea.shape, sizeFeet: roll.targetArea.sizeFeet };
   const engName = roll.targetSave?.spell?.engName;
   if (!engName) return null;
-  return (await findListedArea(sessionId, engName)) ?? (roll.worldCue ? findWorldArea(engName, roll.title) : null);
+  const listed = await findListedArea(sessionId, engName);
+  if (listed && !listed.isFlatOnly) return listed;
+  return (roll.worldCue ? findWorldArea(engName, roll.title) : null) ?? listed;
 }
 
-const findListedArea = async (sessionId: number, engName: string): Promise<CastArea | null> => (await loadAreaSpells(sessionId))?.spells.find((spell) => spell.engName === engName) ?? null;
+const findListedArea = async (sessionId: number, engName: string): Promise<(CastArea & { isFlatOnly?: true }) | null> => (await loadAreaSpells(sessionId))?.spells.find((spell) => spell.engName === engName) ?? null;
 
-/// Стіни на пласкій мапі не мають форми, тож їх знає лише відкритий 3D-світ.
+/// Відкритий 3D-світ знає власну форму зони: вона переважає пласку лінію замість стіни.
 function findWorldArea(engName: string, name: string): CastArea | null {
   const form = findZoneForm(engName);
   return form && { name, shape: form.shape, sizeFeet: form.sizeFeet };

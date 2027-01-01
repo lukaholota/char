@@ -2,25 +2,21 @@ import { publishSpellCast } from "@/lib/components/game/open-room-roll";
 import { isZoneOrderLate, noteStandingZones, registerZoneForms, settleZone, trackZone, useZoneOrderStore, type QueuedZone, type ZoneForm } from "@/lib/components/game/zone-orders";
 import { isConcentrationSaved, readOfflineQueue, subscribeToOfflineQueue } from "@/lib/offline/queue";
 import { toEntitySlug } from "@/lib/slug-utils";
-import type { AreaShape } from "@/rules/game-areas";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
-import { findGrownSize, findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import { isSpellChoice } from "@/rules/world3d/spells/spell-choices";
-import { findWall } from "@/rules/world3d/spells/wall-forms";
 import { findZoneRule } from "@/rules/world3d/spells/zone-rules";
 import { listZoneReminders, type ZoneMomentScene, type ZoneReminder } from "@/rules/world3d/zone-reminders";
 import { HotSide } from "../hot-side";
 import type { WorldContext, WorldExtension } from "./world-extension";
 import { toRef } from "./world-hands";
 import { TABLE_BUSY, ZONE_UNSENT, ZONE_WAITS } from "./world-hud-store";
+import { findFlatZoneForm } from "@/rules/zone-show";
 
 const REMINDERS_LIMIT = 4;
 /// Знімок має прийти вже після кінця зони, а годинники столу й сервера трохи розходяться.
 const END_SLACK_MS = 500;
 const STANDING_OPACITY = 0.16;
 const LONGEST_TIMER_MS = 2 ** 31 - 1;
-const AREA_SHAPES: Record<string, AreaShape> = { sphere: "circle", cylinder: "circle", cube: "square", cone: "cone", line: "line" };
-
 /// Веде зони закляття: ставить замовлені з листа й статблока, нагадує про ті, крізь які пройшли, і вчасно просить свіжий знімок.
 export function openZoneWatch({ sync, hud, stage, world, findOwnKey, readView }: WorldContext): WorldExtension {
   let before: ZoneMomentScene | null = null;
@@ -125,11 +121,8 @@ export function openZoneWatch({ sync, hud, stage, world, findOwnKey, readView }:
 }
 
 function buildZoneForm(ruleset: ZoneForm["ruleset"], spell: string, slotLevel: number): ZoneForm | null {
-  if (!findZoneRule(ruleset, spell)) return null;
-  const wall = findWall(ruleset, spell);
-  if (wall) return { ruleset, shape: "line", sizeFeet: wall.forms[0].sizeFeet };
-  const shape = findSpatialProfile(ruleset, spell)?.shape;
-  return shape ? { ruleset, shape: AREA_SHAPES[shape.shape], sizeFeet: findGrownSize(spell, shape.sizeFeet, slotLevel) } : null;
+  const form = findFlatZoneForm(ruleset, spell, slotLevel);
+  return form && { ruleset, ...form };
 }
 
 const readMoments = ({ zones, actors, turn }: WorldSnapshot): ZoneMomentScene => ({ zones, actors, turnKey: turn?.key ?? null });

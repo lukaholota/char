@@ -1,3 +1,4 @@
+import type { ZoneKey } from "@/rules/zone-show";
 import { parseTokenPosition, type TokenPosition } from "./game-map";
 import { FEET_PER_CELL, findFeetVector, findViewUnitsPerFoot, moveByFeet, toViewPoint, type MapFrame } from "./game-grid";
 import { AREA_SHAPES, type AreaShape } from "./area-shapes";
@@ -10,7 +11,7 @@ export const LINE_WIDTH_FEET = 5;
 /// line — смуга 5 футів завширшки; square — куб, що росте від середини грані в точці origin.
 /// angle — напрямок у градусах на екрані: 0 — праворуч, 90 — вниз.
 export type AreaPlacement = { shape: AreaShape; sizeFeet: number; origin: TokenPosition; angle: number; label: string | null };
-export type SceneAreaView = AreaPlacement & { id: number; userId: number };
+export type SceneAreaView = AreaPlacement & { id: number; userId: number; zone?: ZoneKey };
 
 export function isAreaShape(value: unknown): value is AreaShape {
   return typeof value === "string" && (AREA_SHAPES as readonly string[]).includes(value);

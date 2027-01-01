@@ -35,6 +35,7 @@ import { toEntitySlug } from "@/lib/slug-utils";
 import { isTokenHiddenFromViewer, normalizeTokenConditions, type TokenConditions } from "@/rules/token-conditions";
 import { findHeroLifeState, type HeroLifeState } from "@/rules/hero-life-state";
 import { canEditPers } from "@/server/db/pers-actions";
+import { findZoneKey } from "@/server/game-sessions/area-spells";
 import { canBuildWorlds, isWorldEntryOpen, isWorldPartOn } from "@/server/game-sessions/world-access";
 import { parseCampaignHouseRules, type CampaignHouseRules } from "@/rules/house-rules";
 import { loadRoomCreatures, type RoomCreatureLookup } from "@/server/db/room-creatures";
@@ -464,7 +465,9 @@ function sceneShownInRoom(sessionId: number) {
 
 function buildAreaView(row: { id: number; userId: number; shape: string; sizeFeet: number; originX: number; originY: number; angle: number; label: string | null }): SceneAreaView[] {
   const placement = parseAreaPlacement({ shape: row.shape, sizeFeet: row.sizeFeet, origin: { x: row.originX, y: row.originY }, angle: row.angle, label: row.label });
-  return placement ? [{ ...placement, id: row.id, userId: row.userId }] : [];
+  if (!placement) return [];
+  const zone = placement.label ? findZoneKey(placement.label) : null;
+  return [{ ...placement, id: row.id, userId: row.userId, ...(zone ? { zone } : {}) }];
 }
 
 function findShownSceneTools(sessionId: number) {

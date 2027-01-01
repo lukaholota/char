@@ -1,6 +1,5 @@
-import { buildCastShow, measure, METERS_PER_FOOT, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
+import { buildCastShow, measure, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
 import type { TokenPosition } from "@/rules/game-map";
-import { FEET_PER_CELL } from "@/rules/game-grid";
 import { findBeat, isFollowUp, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
 import { chooseSteps } from "@/rules/world3d/spells/find-presentation";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
@@ -10,7 +9,7 @@ import { findAttacker } from "../world3d/staging/find-attacker";
 import { paintCalmShow } from "./paint-calm";
 import { PAINT_LAYERS, type Painting } from "./painting";
 import { readTokenFace } from "./read-token-face";
-import { createStageCanvases, findSeenPart, type StageHosts } from "./stage-canvases";
+import { createStageCanvases, findSeenPart, measureMetersWide, type StageHosts } from "./stage-canvases";
 import { paintShow } from "./step-painters";
 
 /// Мапа такою, якою її зараз бачить глядач: `tokens` — лише ті фігури, які йому видно.
@@ -23,7 +22,6 @@ interface Playing { seq: number; startedAt: number; endsAt: number; metersWide: 
 /// Крок крізь простір: друга половина чекає, поки фігуру переставлять.
 interface Arrival { seq: number; show: CastShow; from: ShownToken; metersWide: number; until: number }
 
-const PLAIN_TOKEN_METERS = 1.5;
 const FOLLOW_UP_MS = 90_000;
 const ARRIVAL_WAIT_MS = 15_000;
 const CARRY_EASE = 0.2;
@@ -145,10 +143,9 @@ function carryShow(show: Playing, scene: StageScene): void {
   show.shift = { x: show.shift.x + (token.x - show.carrier.x - show.shift.x) * CARRY_EASE, y: show.shift.y + (token.y - show.carrier.y - show.shift.y) * CARRY_EASE };
 }
 
-/// Без сітки масштабу немає, тож за мірку править звичайна фігура.
 function measureMap(scene: StageScene) {
   const { board, aspect, columns, plainTokenPx, tokens } = scene, { width, height } = board.getBoundingClientRect(), boardPx = Math.sqrt(width * height * aspect);
-  const metersWide = columns ? columns * FEET_PER_CELL * METERS_PER_FOOT : boardPx / plainTokenPx * PLAIN_TOKEN_METERS;
+  const metersWide = measureMetersWide(columns, boardPx, plainTokenPx);
   const toMeters = ({ x, y }: TokenPosition): Spot => ({ x: x * metersWide, y: y * metersWide / aspect });
   const figures = tokens.map((token): ShownToken => ({ key: token.key, ...toMeters(token.position), radius: token.screenPx / 2 * metersWide / boardPx, findFace: () => readTokenFace(scene, token) }));
   /// Ключі світу («hero:7») і мапи («hero-7») різняться лише рискою.
