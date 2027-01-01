@@ -25,6 +25,16 @@ const PATH_STONES = Array.from({ length: 6 }, (_, index) => ({ at: index * 260, 
 const layStone = ({ at, radius, turn, size }: (typeof PATH_STONES)[number]): PropStep =>
   prop("snowball", "stone", "source", "ground", size, 4800 - at, { at, radius, turn, lift: -size * 0.4, motion: "open", opensMs: 300, tint: "edge", trim: "dark" });
 
+const LEAKING_RAYS = [
+  { at: 250, points: "up", turn: 0.4, size: 0.62 }, { at: 400, points: "out", turn: 1.2, size: 0.5 }, { at: 650, points: "out", turn: -1.5, size: 0.4 },
+  { at: 850, points: "up", turn: 2.5, size: 0.44 }, { at: 1150, points: "down", turn: 2.2, size: 0.34 }, { at: 1500, points: "out", turn: 2.9, size: 0.56 },
+  { at: 1900, points: "out", turn: 0.1, size: 0.36 },
+] as const;
+const leakRay = ({ at, points, turn, size }: (typeof LEAKING_RAYS)[number]): PropStep => {
+  const [radius, lift] = points === "out" ? [size / 2, 0.06 - size / 2] : [0.03, points === "up" ? 0 : 0.06 - size];
+  return prop("ray", "light", "hand", "palm", size, 3600 - at, { at, points, turn, radius, lift, isCrossed: true, motion: "tremble", tint: "body", trim: "core", glow: 1, opensMs: 180 });
+};
+
 const CROWN_STARS = Array.from({ length: 7 }, (_, index) => ({ at: index * 130, turn: (index / 7) * Math.PI * 2, size: index % 2 ? 0.3 : 0.38, lift: index % 2 ? 1.08 : 1.2 }));
 const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index: number): EffectStep[] => {
   const turns = 0.14;
@@ -38,10 +48,9 @@ const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index
 export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "contaminated-power": { ...stage("aura", paint("#f4ffb8", "#b4e434", "#8c32b4", "#160a22"), [say("necrotic-hit", "source", 0.4), say("weave-hum", "source", 0.45, { at: 500 })], [
     prop("shard", "glass", "hand", "palm", 0.18, 3600, { motion: "tremble", tint: "body", trim: "core", glow: 0.9 }),
-    ...[300, 1100, 1900].map((at) => burst("hand", "ball", 18, 0.8, { at, lasts: 900, pull: 0, size: 0.022, tint: "core" })),
+    ...LEAKING_RAYS.map(leakRay),
     later(600, lightUp("hand", 2.4, 4, 2200)),
     overgrow("veins", "body", 0.25, 2800, { at: 900, place: "source", course: "up", glow: 0.8, opensMs: 1300 }),
-    later(900, puff("murk", "source", 0.8, 2000, 500, { strength: 0.4 })),
   ]), castFrom: "palm" },
   // waits for volumes
   "control-weather": stage("aura", paint("#eef4ff", "#90aad0", "#4c5c84", "#161c2a"), [say("mist-out", "source", 0.5), say("thunder-hit", "source", 0.45, { at: 1600 })], [

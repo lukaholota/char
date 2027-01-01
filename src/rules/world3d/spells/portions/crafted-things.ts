@@ -19,7 +19,7 @@ const FILAMENT = paint("#ffffff", "#d6f4ea", "#8fd3bd", "#24443a");
 const DISK = paint("#f4f8ff", "#86a8ff", "#4a5fe0", "#172048");
 const SURF = paint("#ffffff", "#8fe0dc", "#2e96a8", "#10353c");
 
-const HELD_PEBBLES = [{ turn: 0.4, size: 0.072 }, { turn: 2.5, size: 0.062 }, { turn: 4.6, size: 0.082 }] as const;
+const HELD_PEBBLES = [{ turn: 0.4, size: 0.115 }, { turn: 2.5, size: 0.1 }, { turn: 4.6, size: 0.13 }] as const;
 
 
 const raise = (form: FigureStep["form"], size: number, lasts: number, motion: FigureStep["motion"] = "rise", more: Partial<FigureStep> = {}) =>
@@ -86,8 +86,8 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
     ...HELD_PEBBLES.flatMap(({ turn, size }, index) => {
       const at = 700 + index * 650;
       return [
-        prop("orb", "stone", "hand", "palm", size, 4400, { turn, radius: 0.055, tint: "edge", motion: "open", opensMs: 250 }),
-        prop("orb", "light", "hand", "palm", size * 1.15, 3600 - index * 650, { at, turn, radius: 0.055, tint: "body", trim: "core", glow: 1, motion: "open", opensMs: 200 }),
+        prop("orb", "stone", "hand", "palm", size, 4400, { turn, radius: 0.095, tint: "edge", motion: "open", opensMs: 250 }),
+        prop("orb", "light", "hand", "palm", size * 1.15, 3600 - index * 650, { at, turn, radius: 0.095, tint: "body", trim: "core", glow: 1, motion: "open", opensMs: 200 }),
         burst("hand", "ball", 16, 0.9, { at, lasts: 500, pull: 0, size: 0.012, tint: "core" }),
         { ...lightUp("hand", 3, 3, 350), at },
       ];

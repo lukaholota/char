@@ -27,8 +27,9 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   hammer: () => [["grip", rod(0.78, 0.02, 0.024).translate(0, 0.39, 0)], ["trim", ball(0.034)], ["main", bar(0.3, 0.16, 0.16).translate(0.02, 0.84, 0)], ["trim", bar(0.045, 0.2, 0.2).translate(0.18, 0.84, 0)], ["trim", bar(0.06, 0.19, 0.19).translate(0, 0.84, 0)], ["main", loft([[0, 0.07, 0.06], [0.2, 0, 0]], 0).rotateZ(Math.PI / 2).translate(-0.12, 0.84, 0)], ["main", loft([[0, 0.03, 0.03], [0.1, 0, 0]], 0.92)]],
   scythe: () => [["grip", tube([[0, 0, 0], [0.03, 0.35, 0], [-0.02, 0.7, 0], [0.02, 0.98, 0]], 0.014)], ["grip", rod(0.13, 0.011, 0.011).rotateX(Math.PI / 2).translate(0.02, 0.5, 0.06)], ["trim", rod(0.08, 0.024, 0.024).translate(0.02, 0.96, 0)], ["main", sickle(0.55, [-0.03, 1.2], 0.1).translate(0.02, 0.41, 0)]],
   shield: () => [["main", shell(14, 14, placeHeater(1), 0.03)], ["trim", heaterRim()], ["trim", ball(0.09).scale(1, 1, 0.55).translate(0, 0.06, 0.13)]],
+  ray: () => [["main", splinter([[-0.5, 0.003], [0.18, 0.042], [0.5, 0.001]], 5)]],
   shard: () => [["main", splinter([[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0]], 5)]],
-  star: () => [["main", burst(4, 0.5, 0.115, 0.1)]],
+  star: () => [["main", burst(4, 0.5, 0.115, 0.1)], ["main", burst(4, 0.34, 0.08, 0.07).rotateY(Math.PI / 2)]],
   thorn: () => [["main", tube([[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.1, true, 0.3)], ["trim", tube([[0.03, 0.42, 0.01], [-0.06, 0.51, 0], [-0.14, 0.55, 0]], 0.032, true)]],
   orb: () => [["main", new IcosahedronGeometry(0.5, 4)]],
   snowball: () => [["main", packSnow()]],
@@ -50,6 +51,11 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
     ["main", rod(1, 0.065, 0.085).rotateZ(Math.PI / 2).rotateY((turn * Math.PI) / 180).translate(0, layer * 0.11, 0)],
     ...[-0.505, 0.505].map((end): Part => ["trim", rod(0.012, 0.06, 0.06).rotateZ(Math.PI / 2).translate(end, 0, 0).rotateY((turn * Math.PI) / 180).translate(0, layer * 0.11, 0)]),
   ]),
+  quiver: () => [
+    ["main", turnProfile([[0, 0], [0.11, 0], [0.135, 0.06], [0.16, 0.98], [0.138, 0.98], [0.115, 0.12], [0, 0.12]], 18)],
+    ...([[0.13, 0.07], [0.147, 0.56], [0.162, 0.95]] as const).map(([reach, up]): Part => ["trim", hoop(reach, 0.017).rotateX(Math.PI / 2).translate(0, up, 0)]),
+    ["trim", tube([[-0.13, 0.12, 0.02], [-0.24, 0.45, 0.03], [-0.22, 0.72, 0.02], [-0.16, 0.93, 0]], 0.014)],
+  ],
   candle: () => [["main", turnProfile([[0, 0], [0.14, 0], [0.14, 0.05], [0.12, 0.06], [0.12, 0.66], [0.1, 0.7], [0.05, 0.67], [0, 0.67]], 20)], ["grip", rod(0.07, 0.008, 0.008).translate(0, 0.7, 0)], ["heart", turnProfile([[0, 0], [0.045, 0.05], [0.05, 0.1], [0.025, 0.2], [0, 0.27]], 14).translate(0, 0.72, 0)]],
   seal: () => [["main", jitter(turnProfile([[0, 0.02], [0.34, 0.02], [0.37, 0.06], [0.45, 0.06], [0.5, 0], [0.45, -0.05], [0, -0.05]], 26).rotateX(Math.PI / 2), 0.02)], ["trim", burst(6, 0.27, 0.12, 0.05).translate(0, 0, 0.02)]],
   /// Кайдани: важкий обруч із накладними пластинами, замком і жаринами в заклепках.
