@@ -2,6 +2,7 @@
 import numpy as np
 from scipy import signal
 from spell_sounds import buzz, chime, crackle
+from strike_sounds import blade_hit, blade_swing, blunt_hit, pierce_hit, shield_block
 from voices import RATE, Dice, clock, count, echo, glide, loop_noise, mix, ring, scatter, shape, strike, sway, sweep_noise, tone_down
 
 METAL = ((1130, 1, 0.09), (1870, 0.8, 0.12), (2730, 0.7, 0.08), (3910, 0.6, 0.06), (5480, 0.4, 0.04), (7220, 0.25, 0.03))
@@ -10,33 +11,6 @@ WOOD = ((190, 1, 0.045), (410, 0.7, 0.03), (770, 0.45, 0.018), (1320, 0.2, 0.01)
 
 def flesh(dice, weight=1.0):
     return mix((glide(0.22, (0, 170 / weight), (0.3, 80 / weight), (1, 52 / weight)) * strike(0.22, 0.002, 0.05), 1.1), (sweep_noise(dice, 0.16, [(0, 900), (1, 280)], 1) * strike(0.16, 0.001, 0.03), 0.8))
-
-
-def blade_hit(take):
-    dice = Dice(f"blade-hit-{take}")
-    cut = sweep_noise(dice, 0.16, [(0, 5200), (0.4, 3000), (1, 1300)], 0.7) * shape(0.16, (0, 0), (0.12, 1), (0.5, 0.4), (1, 0))
-    return mix((cut, 0.8), (flesh(dice), 0.8, 0.012), (ring(dice, 0.3, METAL, 0.05), 0.09))
-
-
-def pierce_hit(take):
-    dice = Dice(f"pierce-hit-{take}")
-    return mix((flesh(dice, 0.75), 0.9), (sweep_noise(dice, 0.07, 3600, 0.8) * strike(0.07, 0.0006, 0.014), 0.8), (ring(dice, 0.1, WOOD, 0.08), 0.25))
-
-
-def blunt_hit(take):
-    dice = Dice(f"blunt-hit-{take}")
-    return mix((flesh(dice, 1.45), 1.3), (ring(dice, 0.16, WOOD, 0.1), 0.5), (sweep_noise(dice, 0.2, [(0, 500), (1, 160)], 0.9) * strike(0.2, 0.002, 0.045), 0.7))
-
-
-def blade_swing(take):
-    dice = Dice(f"blade-swing-{take}")
-    peak = (1500, 1900, 1250)[take]
-    return sweep_noise(dice, 0.34, [(0, peak * 0.4), (0.55, peak), (1, peak * 0.45)], 0.42) * shape(0.34, (0, 0), (0.55, 1), (0.75, 0.3), (1, 0))
-
-
-def shield_block(take):
-    dice = Dice(f"shield-block-{take}")
-    return echo(dice, mix((ring(dice, 0.5, METAL, 0.09), 0.5), (ring(dice, 0.2, WOOD, 0.1), 0.6), (sweep_noise(dice, 0.05, 2600, 1.1) * strike(0.05, 0.0004, 0.01), 0.7)), 0.3, 0.09, 0.2, 5000)
 
 
 def arrow_loose(take):
