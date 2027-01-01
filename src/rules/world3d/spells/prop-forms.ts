@@ -2,7 +2,7 @@
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
   "shard", "star", "thorn", "orb", "snowball",
-  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log",
+  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log", "upper-lip", "lower-lip",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
 /// Частини накладок на тіло; окремо їх не ставлять, лише набором із plate-sets.ts.
@@ -12,6 +12,13 @@ export type PlateShape = (typeof PLATE_SHAPES)[number];
 /// shadow — тіло з темного диму кольору tint: видно обриси й обʼєм, крізь краї просвічує сцена. light — обʼємне тіло зі світла.
 export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow", "snow", "ghost"] as const;
 export type PropMatter = (typeof PROP_MATTERS)[number];
+
+/// Губа — джгут уздовж дуги, u — зліва направо: верхня має «лук амура», нижня повніша й провисає.
+export function traceLip(isUpper: boolean, u: number): { at: readonly [number, number, number]; radius: number } {
+  const x = u - 0.5, arch = Math.max(0, 1 - 4 * x * x);
+  const rise = isUpper ? 0.17 * arch ** 0.8 - 0.075 * Math.exp(-((x / 0.09) ** 2)) : -0.17 * arch;
+  return { at: [x, rise, 0.09 * arch], radius: 0.012 + (isUpper ? 0.072 : 0.1) * Math.sqrt(arch) };
+}
 
 export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout" | "volley";
 export type PropAim = "up" | "down" | "out" | "in" | "along";

@@ -3,7 +3,7 @@ import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, pu
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
-const LIPS = paint("#e8d8c0", "#a89a86", "#7c6c5c", "#1c1410");
+const LIPS = paint("#fff4e4", "#d02c48", "#8a847c", "#200608");
 const PEBBLE = paint("#fff3d6", "#ffa13a", "#a8642a", "#6a5a46");
 const TEMPERED = paint("#ffffff", "#aee0ff", "#4f9bff", "#1c2a44");
 const PAINTED = paint("#e8f4ff", "#5a86b8", "#2c4a78", "#101a2c");
@@ -33,18 +33,18 @@ const WAVE_CRESTS = [
   { at: 800, ahead: 0, width: 4.6, height: 2.8, lasts: 1500 },
 ] as const;
 
-const LIP_STONE_AHEAD = 0.82;
-const LIP_PHASES = [[900, false], [1900, true], [2900, false], [3900, true], [5000, false]] as const;
-const TOOTH_TURNS = [-0.2, -0.07, 0.07, 0.2] as const;
+/// Кожна фаза — губи стулені чи розкриті; фази перекриваються, щоб рот не блимав.
+const LIP_PHASES = [[500, false], [1400, true], [2300, false], [3200, true], [4100, false], [5200, false]] as const;
+const TOOTH_TURNS = [-0.46, -0.15, 0.15, 0.46] as const;
+const LIPS_SIZE = 1.6;
 const moveLips = () => LIP_PHASES.slice(0, -1).flatMap(([at, isOpen], index) => {
-  const lasts = LIP_PHASES[index + 1][0] - at;
-  const spread = isOpen ? 0.2 : 0.05;
-  const held = { at, motion: "hang", opensMs: 1, ends: "melt" } as const;
-  const lip = (lift: number) => prop("band", "stone", "center", "body", 0.8, lasts, { ...held, turn: 0, radius: LIP_STONE_AHEAD - 0.2, lift, tint: "body", trim: "body" });
-  const tooth = (points: "up" | "down", lift: number) => (turn: number) => prop("thorn", "bone", "center", "body", 0.14, lasts, { ...held, turn, radius: LIP_STONE_AHEAD, lift, points, tint: "core", trim: "core" });
-  const cavity = prop("coin", "shadow", "center", "body", 0.5, lasts, { ...held, turn: 0, radius: LIP_STONE_AHEAD - 0.1, lift: -0.1, tint: "dark", trim: "dark" });
-  const teeth = isOpen ? [...TOOTH_TURNS.map(tooth("down", -0.1 + spread - 0.08)), ...TOOTH_TURNS.map(tooth("up", -0.1 - spread + 0.08))] : [];
-  return [...(isOpen ? [cavity] : []), ...teeth, lip(-0.1 + spread), lip(-0.1 - spread)];
+  const lasts = LIP_PHASES[index + 1][0] - at + 250, gap = isOpen ? 0.28 : 0;
+  const held = { at, turn: 0, motion: "open", opensMs: 1, ends: "melt" } as const;
+  const lip = (form: "upper-lip" | "lower-lip", lift: number) => prop(form, "wood", "center", "body", LIPS_SIZE, lasts, { ...held, radius: 0.85, lift, glow: 0.3, tint: "body", trim: "body" });
+  const hollow = (points: "up" | "down", lift: number) => prop("lower-lip", "stone", "center", "body", LIPS_SIZE * 0.9, lasts, { ...held, radius: 0.7, lift, points, tint: "dark", trim: "dark" });
+  const tooth = (points: "up" | "down", lift: number) => (turn: number) => prop("thorn", "bone", "center", "body", 0.28, lasts, { ...held, turn, radius: 0.84, lift, points, tint: "core", trim: "core" });
+  const inside = isOpen ? [hollow("down", 0.2), hollow("up", -0.2), ...TOOTH_TURNS.map(tooth("down", gap - 0.08)), ...TOOTH_TURNS.map(tooth("up", 0.06 - gap))] : [];
+  return [...inside, lip("upper-lip", 0.105 * LIPS_SIZE + gap), lip("lower-lip", -0.13 * LIPS_SIZE - gap)];
 });
 
 const CLUB_LEAVES = [{ turn: 0.8, lift: 0.34 }, { turn: 2.9, lift: 0.52 }, { turn: 4.9, lift: 0.44 }] as const;
@@ -74,12 +74,12 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   // needs form: lips
   "magic-mouth": present("cast", LIPS, [
     gather(0.12, 10),
-    prop("snowball", "stone", "center", "ground", 1.4, 5000, { turn: 0, motion: "open", opensMs: 500, tint: "edge", trim: "dark" }),
+    prop("coin", "stone", "center", "body", 2, 5400, { turn: 0, radius: 0.45, motion: "open", opensMs: 500, tint: "edge", trim: "edge" }),
     ...moveLips(),
-    ...[1900, 3900].map((at) => toss("grain", "center", "ball", 22, 0.9, 0.035, { at, lasts: 1100, pull: 5, tint: "body" })),
-    ...[1900, 3900].map((at) => ({ ...lightUp("center", 1.2, 2.5, 320), at })),
-    { ...leave("dust", "center", 1.1, 3200, 700), at: 1900 },
-  ], [say("step-stone", "center", 0.6), say("mock-voice", "center", 0.6, { at: 1900 })]),
+    ...[1400, 3200].map((at) => toss("grain", "center", "ball", 24, 1.6, 0.05, { at, lasts: 900, pull: 3, tint: "core" })),
+    ...[1400, 3200].map((at) => ({ ...lightUp("center", 2.4, 3.5, 500), at })),
+    { ...leave("dust", "center", 1.3, 3200, 700), at: 500 },
+  ], [say("step-stone", "center", 0.6), say("mock-voice", "center", 0.6, { at: 1400 }), say("mock-voice", "center", 0.6, { at: 3200 })]),
 
   "magic-stone": { ...present("touch", PEBBLE, [
     gather(0.1, 10),

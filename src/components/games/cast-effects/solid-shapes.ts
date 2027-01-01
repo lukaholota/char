@@ -1,4 +1,4 @@
-import { PLATE_SHAPES, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
+import { PLATE_SHAPES, traceLip, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 export type Point = readonly [x: number, y: number, z: number];
 /// block — тесаний камінь мурування: рівні боки, щоб сусіди сходилися впритул; drum — барабан колони, cone — гострий дах.
@@ -64,6 +64,10 @@ function stackLogs(): Part[] {
     return [settle(lie(rod("main", 1, 0.065, 0.085))), ...[-0.505, 0.505].map((end) => settle(move(lie(rod("trim", 0.012, 0.06)), [end, 0, 0])))];
   });
 }
+const shapeLip = (isUpper: boolean): Part => ["main", joinRings(Array.from({ length: 11 }, (_, row) => {
+  const { at: [x, y, z], radius } = traceLip(isUpper, row / 10);
+  return Array.from({ length: 8 }, (_, side): Point => [x, y + Math.sin(side / 8 * TURN) * radius, z + Math.cos(side / 8 * TURN) * radius]);
+}))];
 const hash = (seed: number) => { const found = Math.sin(seed * 127.1 + 11.7) * 43758.5453; return found - Math.floor(found); };
 
 function joinRings(rings: readonly (readonly Point[])[], isLooped = false): Point[][] {
@@ -157,7 +161,7 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   dagger: () => [loft("main", [[0, 0.036, 0.013], [0.2, 0.043, 0.014], [0.46, 0.028, 0.01], [0.66, 0.001, 0.001]], 0.26), move(bar("trim", 0.2, 0.03, 0.045), [0, 0.245, 0]), move(rod("grip", 0.21, 0.024), [0, 0.125, 0]), ball("trim", 0.04, [3, 6])],
   arrow: () => [move(rod("grip", 0.8, 0.0085), [0, 0.42, 0]), loft("main", [[0, 0.012, 0.012], [0.015, 0.036, 0.007], [0.13, 0.001, 0.001]], 0.82), ...ringOf(3, (turn) => twist(cutPlate("trim", [[0, 0.03], [0.05, 0.06], [0.05, 0.2], [0, 0.25]], 0.004), turn))],
   spear: () => [move(rod("grip", 0.78, 0.013), [0, 0.39, 0]), move(rod("trim", 0.05, 0.02), [0, 0.79, 0]), loft("main", [[0, 0.012, 0.012], [0.05, 0.042, 0.011], [0.2, 0.001, 0.001]], 0.81)],
-  hammer: () => [move(rod("grip", 0.78, 0.02, 0.024), [0, 0.39, 0]), ball("trim", 0.034), move(bar("main", 0.3, 0.16, 0.16), [0.02, 0.84, 0]), move(bar("trim", 0.045, 0.2, 0.2), [0.18, 0.84, 0]), move(lean(loft("main", [[0, 0.07, 0.06], [0.2, 0.001, 0.001]], 0), Math.PI / 2), [-0.12, 0.84, 0])],
+  hammer: () => [move(rod("grip", 0.78, 0.036, 0.042), [0, 0.39, 0]), ball("trim", 0.06), move(rod("trim", 0.05, 0.05), [0, 0.3, 0]), move(rod("trim", 0.05, 0.05), [0, 0.52, 0]), move(bar("main", 0.3, 0.16, 0.16), [0.02, 0.84, 0]), move(bar("trim", 0.045, 0.2, 0.2), [0.18, 0.84, 0]), move(lean(loft("main", [[0, 0.07, 0.06], [0.2, 0.001, 0.001]], 0), Math.PI / 2), [-0.12, 0.84, 0])],
   scythe: () => [tube("grip", [[0, 0, 0], [0.03, 0.35, 0], [-0.02, 0.7, 0], [0.02, 0.98, 0]], 0.014), move(rod("trim", 0.08, 0.024), [0.02, 0.96, 0]), move(sickle(0.55, [-0.03, 1.2], 0.1), [0.02, 0.41, 0])],
   shield: () => [sheet("main", 8, 8, placeHeater), tube("trim", [[-0.4, 0.5, 0], [-0.4, 0.05, 0], [-0.24, -0.3, 0.05], [0, -0.5, 0.08], [0.24, -0.3, 0.05], [0.4, 0.05, 0], [0.4, 0.5, 0]], 0.028), move(ball("trim", 0.09), [0, 0.06, 0.12])],
   log: stackLogs,
@@ -185,6 +189,8 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   rune: () => [bar("main", 0.09, 1, 0.09), ...[0.3, 0.02].map((up) => move(lean(bar("main", 0.085, 0.42, 0.085), -0.85), [0.16, up, 0]))],
   chevron: () => [cutPlate("main", [[-0.11, 0], [-0.11, 0.52], [-0.28, 0.52], [0, 1], [0.28, 0.52], [0.11, 0.52], [0.11, 0]], 0.07)],
   bone: () => [turnProfile("main", [[0, -0.4], [0.06, -0.38], [0.045, -0.25], [0.036, 0], [0.045, 0.25], [0.06, 0.38], [0, 0.4]], 8), ...[0.42, -0.42].flatMap((up) => [0.05, -0.05].map((side) => move(ball("main", 0.072), [side, up, 0])))],
+  "upper-lip": () => [shapeLip(true)],
+  "lower-lip": () => [shapeLip(false)],
   plate: () => [sheet("main", 10, 8, placeBreast)],
   block: () => [cutBlock()],
   drum: () => [turnProfile("main", [[0.5, -0.5], [0.45, 0.5]], 14)],

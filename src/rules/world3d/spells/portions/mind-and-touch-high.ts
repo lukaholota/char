@@ -111,13 +111,16 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     ]),
     flyBack("arc", "flame", 0.15, 600, 6, 2, { at: 1000, minMs: 550, maxMs: 750 }),
   ]),
-  "word-of-recall": enchant(paint("#fff5dc", "#f2a748", "#a8541c", "#38200c"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1400 })], [
-    fly("arc", "flame", 0.025, 350, 8, { gapMs: 450, minMs: 250, maxMs: 350 }),
-    rift("arch", "light", "center", 1.5, 2.4, 3900, { opensMs: 800, glow: 0.9 }),
+  "word-of-recall": enchant(paint("#fffbea", "#ecd9ae", "#e0a040", "#3a2a14"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1900 })], [
+    fly("arc", "flame", 0.14, 450, 7, { minMs: 300, maxMs: 450 }),
+    build("temple", "center", 2.2, 2.6, 3800, { matter: "marble", opensMs: 900, glow: 0.2 }),
+    ...shine("center", 0.7, 5, 3200, { at: 500, strength: 1.1, glow: 1 }),
     leave("light", "center", 2.2, 3900, 800),
-    lightUp("targets", 2.6, 2.2, 900),
-    burst("targets", "rise", 14, 0.5, { at: 500, lasts: 1200, pull: -0.2, size: 0.024, tint: "core" }),
-    react("vanish", 1, 1900, { at: 500 }),
+    toss("grain", "targets", "inward", 40, 2.2, 0.07, { at: 500, lasts: 900, pull: 0, tint: "core" }),
+    lightUp("center", 4, 5, 2400, { at: 500 }),
+    prop("orb", "light", "targets", "chest", 0.55, 900, { at: 1100, motion: "open", opensMs: 300, tint: "body", trim: "core", glow: 1, ends: "break" }),
+    burst("targets", "rise", 50, 2.5, { at: 1700, lasts: 1300, pull: -0.5, size: 0.07, tint: "core" }),
+    react("vanish", 1, 1900, { at: 1100 }),
   ]),
   "contamination-immunity": touch(paint("#ffffff", "#b77be6", "#8c5cc0", "#3a2058"), [say("shield-glass", "targets", 0.55), say("weave-hold", "targets", 0.35, { at: 500 })], [
     overgrow("whole", "body", 0.55, 2900, { course: "up", glow: 0.8, opensMs: 800 }),

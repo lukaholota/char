@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream, shine } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
@@ -95,15 +95,20 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[1250, 1410, 1570].map((at) => toss("grain", "center", "ball", 16, 3, 0.05, { at, lasts: 800, pull: 9, tint: "dark" })), { ...leave("dust", "center", 2.2, 3000, 300), at: 1250 },
     lightUp("center", 2, 6, 1400), leave("roots", "center", 2.2, 4200, 800),
   ]),
-  "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
-    gather(0.18, 18),
-    prop("hammer", "ghost", "center", "chest", 1.2, 900, { motion: "open", opensMs: 450, lift: -0.1, glow: 0.6, tint: "body", trim: "core" }),
-    onHit(prop("hammer", "ghost", "targets", "chest", 1.2, 1200, { at: 850, lift: -0.05, motion: "fall", opensMs: 300, points: "down", glow: 0.6, tint: "body", trim: "core", ends: "break" })),
-    burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
-    { kind: "slash", from: "impact", at: 1150, lasts: 500, form: "cut", size: 1, when: "hit" },
-    react("flinch", 1, 300, { at: 1150 }),
-    lightUp("targets", 2.6, 4, 600, { at: 1150, when: "hit" }),
-  ], [say("radiant-hit", "center", 0.5), say("blunt-hit", "targets", 0.6, { at: 1150, when: "hit" })]),
+  "spiritual-weapon": present("summon", paint("#f2fffc", "#2ee0c0", "#0e9c88", "#043028"), [
+    gather(0.22, 22),
+    prop("star", "light", "center", "overhead", 1, 900, { turn: 0, motion: "spin", opensMs: 200, tint: "core", trim: "body", glow: 1, ends: "break" }),
+    prop("hammer", "metal", "center", "overhead", 2, 1300, { at: 400, turn: 0, radius: 0.5, motion: "swing", opensMs: 400, lift: -0.9, tint: "body", trim: "core", glow: 0.35 }),
+    prop("shard", "light", "center", "overhead", 0.3, 1300, { at: 400, count: 8, radius: 1.1, turns: 0.6, lift: -0.2, opensMs: 300, tint: "body", trim: "core", glow: 1 }),
+    { ...puff("glow", "center", 1.4, 1700, 300, { at: 200, strength: 0.4 }) },
+    lightUp("center", 4, 5, 1500, { at: 300 }),
+    onHit(prop("hammer", "metal", "targets", "chest", 2, 1600, { at: 1700, radius: 0.5, turn: 0, lift: 0.4, motion: "fall", opensMs: 350, points: "down", tint: "body", trim: "core", glow: 0.35, ends: "break" })),
+    onHit(leave("cracks", "targets", 1.6, 2600, 250)),
+    burst("targets", "ball", 60, 3.6, { at: 2000, lasts: 900, pull: 2, size: 0.07, tint: "core" }),
+    { kind: "slash", from: "impact", at: 2000, lasts: 500, form: "cut", size: 1.4, when: "hit" },
+    react("flinch", 1, 300, { at: 2000 }),
+    lightUp("targets", 4.5, 4, 700, { at: 2000, when: "hit" }),
+  ], [say("radiant-hit", "center", 0.5), say("blunt-hit", "targets", 0.6, { at: 2000, when: "hit" })]),
   "thunderwave": present("burst", THUNDER, [
     gather(0.2, 16),
     { ...wind("front", "source", 2, 4.6, 0.4, 1150, { opensMs: 700, to: 1.15 }), tint: "body" },

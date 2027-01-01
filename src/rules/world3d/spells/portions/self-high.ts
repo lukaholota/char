@@ -1,6 +1,14 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, PropStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, plate, double, overgrow, prop, drape, limb, summon, grow, lick, breath, swarm, wind } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, plate, double, overgrow, prop, drape, limb, summon, grow, lick, breath, swarm, wind, shine } from "../presentation-parts";
 
+/// Чорне око над заклиначем: спершу стулені повіки, тоді розплющується щілиною-зіницею.
+const EYE_SIZE = 1.5;
+const EYE_HEIGHT = 0.6;
+const openEye = ([at, lasts, gap]: readonly [number, number, number]): EffectStep[] => {
+  const held = { at, turn: 0, motion: "open", opensMs: 120, ends: "melt" } as const;
+  const lid = (points: "up" | "down", side: 1 | -1) => prop("lower-lip", "metal", "source", "overhead", EYE_SIZE, lasts, { ...held, radius: 0.12, points, lift: EYE_HEIGHT - EYE_SIZE / 2 + side * (0.13 * EYE_SIZE + gap), tint: "edge", trim: "body", glow: 0.7 });
+  return [lid("down", 1), lid("up", -1)];
+};
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const hangStill = (form: "orb" | "shard", matter: "stone" | "glass", count: number, size: number, radius: number, tall: number, lift: number, more: Partial<PropStep> = {}) =>
   prop(form, matter, "source", "body", size, 4500, { count, radius, tall, lift, ends: "break", tint: "body", trim: "dark", ...more });
@@ -72,9 +80,16 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(300, leave("ring", "source", 1.8, 2200, 1200)),
     burst("source", "rise", 40, 0.5, { at: 400, lasts: 2800, pull: -0.2, size: 0.03, tint: "core" }),
   ]),
-  eyebite: stage("aura", paint("#5a2470", "#22082e", "#0a020e", "#000000"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
-    overgrow("veins", "body", 1, 4400, { place: "source", course: "down", glow: 0.2, opensMs: 1600 }),
-    puff("murk", "source", 0.45, 4200, 500, { strength: 0.45 }),
+  eyebite: stage("aura", paint("#f4d8ff", "#c040ff", "#4a1470", "#08000c"), [say("psychic-hit", "source", 0.5, { at: 600 }), say("necrotic-hit", "source", 0.4)], [
+    ...([[0, 950, -0.06], [700, 3600, 0.08]] as const).flatMap(openEye),
+    prop("coin", "stone", "source", "overhead", 0.66, 3600, { at: 700, turn: 0, motion: "open", opensMs: 300, lift: EYE_HEIGHT - 0.33, tint: "dark", trim: "dark" }),
+    prop("orb", "light", "source", "overhead", 0.48, 3600, { at: 800, turn: 0, radius: 0.1, motion: "open", opensMs: 350, lift: EYE_HEIGHT - 0.24, tint: "body", trim: "core", glow: 1 }),
+    prop("shard", "stone", "source", "overhead", 0.56, 3600, { at: 900, turn: 0, radius: 0.36, motion: "open", opensMs: 350, lift: EYE_HEIGHT - 0.28, tint: "dark", trim: "dark" }),
+    puff("murk", "source", 0.9, 4200, 500, { strength: 0.25 }),
+    burst("source", "fan", 60, 3.4, { at: 900, lasts: 900, pull: 1, size: 0.06, tint: "body" }),
+    wind("front", "source", 2, 3.2, 0.34, 1200, { at: 950, opensMs: 600, to: 1.1, tint: "body" }),
+    leave("pool", "source", 1.4, 4000, 700),
+    lightUp("source", 3.5, 5, 2600, { at: 900 }),
   ]),
   "find-the-path": stage("aura", paint("#ffd44c", "#fffce4", "#9a9486", "#4a453c"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
     ...PATH_STONES.map(layStone),
@@ -83,10 +98,13 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(300, burst("source", "fan", 50, 3.2, { lasts: 1600, pull: 0, size: 0.03, tint: "core" })),
     later(600, lightUp("source", 2, 5, 2600)),
   ]),
-  "glibness": stage("aura", paint("#8494b4", "#dce6f4", "#96a8c4", "#283040"), [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
-    breath("source", "out", 0.7, 1400, { breaths: 3, gapMs: 900 }),
-    later(700, puff("mist", "source", 0.4, 3000, 900, { swirl: 0.4, strength: 0.05 })),
-    later(300, lightUp("source", 1.4, 3, 2600)),
+  "glibness": stage("aura", paint("#ffffff", "#e8c860", "#b8c8e8", "#3a3020"), [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
+    prop("mask", "metal", "source", "overhead", 1.05, 3800, { turn: 0, motion: "swing", opensMs: 400, lift: 0.1, tint: "body", trim: "core", glow: 0.6, ends: "break" }),
+    { kind: "syllables", from: "impact", at: 300, lasts: 2400, count: 14 },
+    wind("spiral", "source", 3, 0.9, 0.16, 3400, { at: 200, to: 1.1, turns: 1.2, opensMs: 900, tint: "edge" }),
+    toss("grain", "source", "swirl", 50, 2.6, 0.06, { at: 300, lasts: 2800, pull: -0.2, tint: "core" }),
+    ...shine("source", 0.6, 3.6, 2400, { at: 200, strength: 1.4 }),
+    later(300, lightUp("source", 3.5, 4, 2800)),
   ]),
   "investiture-of-stone": stage("ward", paint("#ece4d2", "#96928a", "#625c52", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45), say("heavy-thump", "source", 0.5, { at: 1300 })], [
     leave("cracks", "source", 1.5, 4200, 260), toss("shard", "source", "rise", 16, 2.6, 0.13, { lasts: 1000, pull: 5, tint: "edge" }),

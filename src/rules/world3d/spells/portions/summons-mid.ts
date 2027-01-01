@@ -23,16 +23,17 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
     later(jerksAt, toss("grain", "center", "rise", 8, 2.2, 0.05, { lasts: 700, pull: 8, tint: "edge" })),
   ];
 };
-type Lump = { form: "shard" | "crescent" | "snowball"; matter: "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number; motion: "open" | "spin" | "tremble" };
-const MINOR_LUMPS: readonly Lump[] = [
-  { form: "snowball", matter: "stone", size: 0.66, turn: 0, lift: -0.45, tint: "body", trim: "dark", glow: 0.75, motion: "tremble" },
-  { form: "snowball", matter: "glass", size: 0.5, turn: 1.6, lift: 0.35, tint: "edge", trim: "core", glow: 0.25, motion: "tremble" },
-  { form: "shard", matter: "stone", size: 0.58, turn: 3.2, lift: -0.05, tint: "dark", trim: "dark", glow: 0, motion: "open" },
-  { form: "crescent", matter: "glass", size: 0.78, turn: 4.7, lift: 0.6, tint: "core", trim: "core", glow: 0.35, motion: "spin" },
+/// Чотири стихійні вогники плетуться коло ніг: кожен — голова з двома меншими слідом.
+type Spirit = { form: "shard" | "orb" | "snowball" | "crescent"; matter: "light" | "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number };
+const MINOR_SPIRITS: readonly Spirit[] = [
+  { form: "shard", matter: "light", size: 0.8, turn: 0, lift: -0.25, tint: "body", trim: "core", glow: 1 },
+  { form: "snowball", matter: "stone", size: 0.66, turn: 1.57, lift: -0.55, tint: "dark", trim: "body", glow: 0.35 },
+  { form: "orb", matter: "light", size: 0.58, turn: 3.14, lift: -0.15, tint: "edge", trim: "core", glow: 1 },
+  { form: "crescent", matter: "light", size: 0.8, turn: 4.71, lift: -0.4, tint: "core", trim: "core", glow: 1 },
 ];
-const LUMP_PIECES = [[0, 0, 1], [0.13, 0.11, 0.75], [-0.12, -0.08, 0.65]] as const;
-const circleLump = ({ form, matter, size, turn, lift, tint, trim, glow, motion }: Lump, index: number) =>
-  LUMP_PIECES.map(([aside, up, share]) => prop(form, matter, "center", "body", size * share, 4300 - index * 150, { at: index * 150, turn: turn + aside, turns: 0.22, radius: 0.75, lift: lift + up, motion, opensMs: 500, ends: "break", tint, trim, glow }));
+const SPIRIT_TAIL = [[0, 1], [-0.28, 0.62], [-0.5, 0.4]] as const;
+const weaveSpirit = ({ form, matter, size, turn, lift, tint, trim, glow }: Spirit, index: number) =>
+  SPIRIT_TAIL.map(([behind, share]) => prop(form, matter, "source", "body", size * share, 4400, { at: index * 120, turn: turn + behind, turns: 0.5, radius: 1.15, lift, motion: "open", opensMs: 450, ends: "break", tint, trim, glow }));
 const DELERIUM_CRYSTALS = [
   { turn: 1.57, radius: 0.22, size: 0.85, up: 0, at: 0 }, { turn: -1.57, radius: 0.22, size: 0.75, up: 0, at: 80 },
   { turn: 0, radius: 0.05, size: 0.95, up: 0.55, at: 350 }, { turn: 2.4, radius: 0.18, size: 0.65, up: 0.85, at: 500 }, { turn: -0.9, radius: 0.2, size: 0.5, up: 0.9, at: 600 },
@@ -70,10 +71,13 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("grain", "center", "swirl", 30, 2.2, 0.18, { tint: "dark", lasts: 2400, pull: 0 }),
     leave("ring", "center", 1.3, 2600, 700), circle("sigil", "center", 0.6, 0, 1, 2600), circle("wrap", "center", 0.75, 0, 3, 2600),
   ]),
-  "conjure-minor-elementals": arrive(paint("#fff0d0", "#d8682a", "#3a86b8", "#4a3c30"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
-    ...MINOR_LUMPS.flatMap(circleLump),
-    toss("grain", "center", "rise", 30, 0.6, 0.03, { lasts: 2000, pull: 3, tint: "dark" }),
-    later(200, lightUp("center", 1.8, 4, 3000)),
+  "conjure-minor-elementals": arrive(paint("#fff6dc", "#ff8a1e", "#30b8ff", "#6a4424"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
+    ...MINOR_SPIRITS.flatMap(weaveSpirit),
+    wind("spiral", "source", 2, 1.15, 0.2, 4200, { to: 0.6, turns: 1.2, opensMs: 900, tint: "body" }),
+    wind("rings", "source", 2, 1.2, 0.16, 4200, { at: 300, opensMs: 800, tint: "edge" }),
+    toss("grain", "source", "swirl", 60, 2.2, 0.06, { lasts: 3400, pull: -0.1, tint: "core" }),
+    leave("ring", "source", 1.6, 4200, 600),
+    later(200, lightUp("source", 4, 5, 3600)),
   ]),
   "conjure-woodland-beings": arrive(paint("#c9b98a", "#7c5f42", "#6f8f42", "#2c2618"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
     ...([[0, 0.6, 2.05, 0], [-1.15, -0.5, 1.6, 300], [1.35, -0.2, 1.75, 550]] as const).map(([aside, ahead, tall, at]) => limb("dryad", "hide", "center", tall, 4600 - at, { at, opensMs: 1000, aside, ahead, turn: aside * 0.35, glow: 0.25 })),
