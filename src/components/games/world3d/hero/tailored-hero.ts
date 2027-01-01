@@ -106,7 +106,7 @@ export class TailoredHero {
     this.chest = look.build.feminine ? new Cage(chestLinks, this.body.spots, scales) : null;
     const sways = listSways(first.wear.filter(({ slot }) => slot !== "wings"), this.cage);
     this.rig = new HeroRig(core, this.body, sways.flatMap(({ bones }) => bones));
-    this.motion = new HeroMotion(this.rig, motion, findGround, seed);
+    this.motion = new HeroMotion(this.rig, motion, findGround, seed, sways.some(({ slot }) => slot === "steed"));
     this.sways = sways.map(({ slot, bones, links: length }) => {
       if (slot === "steed") return new SteedGait(this.rig, bones, seed);
       if (slot === "limbs") return new LimbSway(this.rig, bones, seed);

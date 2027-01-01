@@ -52,6 +52,9 @@ const LEG_TURN = 19;
 const UP = new Vector3(0, 1, 0);
 const LIMB_BONES = { arm: ["upperarm", "lowerarm", "hand"], leg: ["thigh", "calf", "foot"] } as const;
 const LIMBS = /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/;
+/// Кістки, на яких у кентавра висять передні кінські ноги.
+const FORELEGS = /^(pelvis$|(thigh|calf|foot|ball)_)/;
+const AT_REST = new Quaternion();
 
 /// Рух одного героя: хода, стійка, дія поверх них, погляд і опора на стопи.
 export class HeroMotion {
@@ -95,7 +98,7 @@ export class HeroMotion {
   private readonly limbs: Record<string, Quaternion[]> = {};
   private stand: Stand = { spot: new Vector3(), yaw: 0 };
 
-  constructor(private readonly rig: HeroRig, private readonly motion: MotionClips, private readonly findGround: FindGround, seed = 0) {
+  constructor(private readonly rig: HeroRig, private readonly motion: MotionClips, private readonly findGround: FindGround, seed = 0, private readonly standsOnFour = false) {
     const names = motion.bones;
     [this.pose, this.spare, this.walk, this.before] = [0, 1, 2, 3].map(() => createPose(motion));
     this.gait = new Gait(motion, this.spare);
@@ -278,6 +281,7 @@ export class HeroMotion {
     this.stowGear();
     this.leaving = this.layAct(this.leaving, seconds, moving, false, bearing);
     this.act = this.layAct(this.act, seconds, moving, true, bearing);
+    if (this.standsOnFour) this.squareForelegs(pose);
     this.easeHands(stood, seconds);
     this.hands.close(pose, this.act?.act.freeLeft ? { ...holds, l: false } : holds);
     if (this.carry.restsOnHilt) this.hands.closeLeft(pose, this.ease.still);
@@ -321,6 +325,17 @@ export class HeroMotion {
   };
 
   /// Непритомний падає по-своєму: лежача поза чекає під ним, доки падіння її не сховає.
+  /// Людські позиції ніг кривлять коня: на місці він стоїть рівно, а згинає ноги лише на ходу й коли падає.
+  private squareForelegs(pose: Pose) {
+    const low = [this.act, this.leaving].reduce((most, running) => Math.max(most, running?.act.isLow ? smooth(running.fade) : 0), 0);
+    const share = (1 - this.moving) * (1 - this.travel.share) * (1 - this.prone.share) * (1 - low);
+    this.motion.bones.forEach((name, bone) => {
+      if (FORELEGS.test(name)) new Quaternion().fromArray(pose.turns, bone * 4).slerp(AT_REST, share).toArray(pose.turns, bone * 4);
+    });
+    pose.move.forEach((offset, axis) => { pose.move[axis] = offset * (1 - share); });
+    if (share > 0.5) pose.touch.fill(1);
+  }
+
   private lieDown(pose: Pose, speed: number, seconds: number) {
     const act = this.act?.act;
     if (act?.stays && this.act?.fade === 1) this.prone.finish();
