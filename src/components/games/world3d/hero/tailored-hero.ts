@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Euler, Group, MathUtils, Matrix4, Mesh, SkinnedMesh, Sphere, Vector3, Vector4, type Material } from "three";
 import type { CastPart } from "@/rules/world3d/spells/effect-steps";
 import { BONE_MATERIAL, buildBones } from "./bone-figure";
-import type { HeroBuild } from "@/rules/world3d/hero-build";
+import { findButtShare, findExtremes, type HeroBuild } from "@/rules/world3d/hero-build";
 import type { HeroGear, HeroPose } from "@/rules/world3d/heroes/items";
 import { isOnBack } from "@/rules/world3d/heroes/species";
 import { createDice } from "../mesh-writer";
@@ -45,6 +45,8 @@ export type HeroLook = {
   skin: HeadColors & { muscle: number }; eyes: EyeColors; strands: Readonly<Record<string, StrandLook>>; wear: readonly string[]; dyes: CostumeDyes; worn?: WornKind; gear: HeroGear; isSkeleton?: boolean; stoop?: "beast" | "goblin" | "kobold" | "brute" | null;
 };
 
+/// Голова ґрунґа виліплена задертою: у повного з животом уперед це читається як заламана спина.
+const GRUNG_NOD = 0.65;
 const EYE_ABOVE_HEAD_JOINT = new Vector3(0, 0.04, 0.09);
 const BODY_BOUNDS = new Sphere(new Vector3(0, 1, 0), 2.2);
 const AUTHOR_HEIGHT = 1.8;
@@ -102,7 +104,8 @@ export class TailoredHero {
     const first = [...assets.grades.values()][0];
     this.body = shapeBody(assets.library, look.build, look.height, look.scales);
     this.normals = findSmoothNormals(this.body.spots, core.corners, core.index);
-    this.headPlace = placeHead(core, this.body, first.head);
+    const nod = look.wear.includes("grung-head") ? GRUNG_NOD * findExtremes(look.build).obese : 0;
+    this.headPlace = placeHead(core, this.body, first.head, nod);
     const [wide, plain] = [measureTorso(this.body, core), measureTorso(author, core)];
     const scales = wide.map((value, axis) => value / plain[axis]);
     this.cage = new Cage(links, this.body.spots, scales);
@@ -254,7 +257,7 @@ export class TailoredHero {
     const spots = Float32Array.from(this.body.spots);
     let contact: Uint8Array | null = null;
     if (this.look.build.feminine) ({ index, contact } = yield* tuckChest(core, this.assets.library.author.spots, spots, this.normals, index, cloth));
-    if (this.isGirthy) index = yield* tuckTrunk(core, this.assets.library.author.spots, spots, this.normals, index, cloth);
+    if (this.isGirthy || this.look.build.feminine) index = yield* tuckTrunk(core, this.assets.library.author.spots, spots, this.normals, index, cloth);
     const skin = buildSkin(core, { ...this.body, spots }, this.normals);
     skin.setIndex(new BufferAttribute(index, 1));
     if (contact) skin.setAttribute("contact", new BufferAttribute(Uint8Array.from(core.corners, (spot) => contact[spot]!), 1, true));
@@ -290,7 +293,7 @@ export class TailoredHero {
     const { wear } = coarse ?? own;
     if (this.reach?.wear === wear) return this.reach.reach;
     const cloth = coarse
-      ? yield* buildWear(this.assets.library.core, wear.filter(({ space, slot }) => space !== "head" && slot !== "wings"), { body: this.cage, chest: this.chest, head: null, feminine: this.look.build.feminine }, this.headPlace)
+      ? yield* buildWear(this.assets.library.core, wear.filter(({ space, slot }) => space !== "head" && slot !== "wings"), { body: this.cage, chest: this.chest, head: null, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build) }, this.headPlace)
       : new BufferGeometry().setAttribute("position", sewn.getAttribute("position")).setIndex(sewn.userData.drape as number[]);
     const hasCards = [...own.strands.keys()].some(findCardHair);
     const reach = yield* measureCloth(cloth, this.headPlace, hasCards ? COLLAR_TOP : undefined);
@@ -378,7 +381,7 @@ export class TailoredHero {
     const cages = { head: links && new Cage(links.wide, head.rests), lids: links && new Cage(links.lids, head.rests) };
     const ownHead = grade.wear.find((pack) => pack.eyes?.length);
     yield;
-    const cloth = yield* buildWear(core, grade.wear, { body: this.cage, chest: this.chest, head: cages.head, author: grade.head, feminine: this.look.build.feminine }, this.headPlace);
+    const cloth = yield* buildWear(core, grade.wear, { body: this.cage, chest: this.chest, head: cages.head, author: grade.head, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build) }, this.headPlace);
     yield;
     /// До dropUnusedCorners: він перенумеровує точки.
     const reach = yield* this.measureClothes(grade, cloth);

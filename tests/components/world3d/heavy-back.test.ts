@@ -22,6 +22,17 @@ it.each(["male", "female"] as Figure[])("%s: на поясі найважчог�
   expect(findWaistJut({ ...PLAIN_BUILD, weight: 2.5, feminine: figure === "female" ? 1 : 0 })).toBeLessThan(0.03);
 });
 
+it.each(["male", "female"] as Figure[])("%s: стара й найважча постать не виносить шию вперед", (figure) => {
+  expect(findNeckLead({ muscle: 2.5, weight: 2.5, proportions: 2, age: 0.883, bust: 0.5, feminine: figure === "female" ? 1 : 0 })).toBeLessThan(0.04);
+});
+
+/// Наскільки шия стоїть попереду таза, у метрах.
+function findNeckLead(build: Partial<HeroBuild>) {
+  const { joints } = shapeBody(library, { ...PLAIN_BUILD, ...build }, HEIGHT);
+  const findHead = (bone: string) => joints[library.core.bones.findIndex(({ name }) => name === bone)]!.head;
+  return findHead("neck_01")[2] - findHead("pelvis")[2];
+}
+
 /// Наскільки далі за середню лінію спини випинається найдальша вершина пояса, у метрах.
 function findWaistJut(build: HeroBuild) {
   const { spots } = shapeBody(library, build, HEIGHT);
@@ -44,6 +55,6 @@ function findBackHollow(build: HeroBuild) {
       if (Math.abs(spots[at]) < 0.03 && Math.abs(spots[at + 1] - height) < 0.018) back = Math.max(back, -spots[at + 2]);
     }
     return back;
-  });
+  }).filter((back) => back > 0);
   return Math.max(...backs.map((back, at) => Math.min(Math.max(...backs.slice(0, at + 1)), Math.max(...backs.slice(at))) - back));
 }

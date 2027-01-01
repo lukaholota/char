@@ -301,13 +301,13 @@
   },
   {
    "file": "body-female.bin",
-   "bytes": 273394,
-   "sha256": "c9e41a64ea2f7d0f5e42c8df29b55b62fb9d2ff1103551145040e5473da3037d"
+   "bytes": 273549,
+   "sha256": "6871fcee98b7d52700fa1015da810e5bd478e78981221468de282466a29dc9ca"
   },
   {
    "file": "body-male.bin",
-   "bytes": 272157,
-   "sha256": "95d2334696897bb3c151094e867084ef2cddd4f1330f876bd281001a05078548"
+   "bytes": 272315,
+   "sha256": "4095ea8737853a42e4e2abc80e494b3ba1878853c0c9c312a227a6e8d2fe3581"
   },
   {
    "file": "cloth-layers-512.webp",
@@ -2495,6 +2495,26 @@
    "sha256": "3b69837fcc6e4b643703c587dedfe49b5f49e298adb3901152d763d23cc4f932"
   },
   {
+   "file": "wear/fiend-band-0.bin",
+   "bytes": 261930,
+   "sha256": "2178e527fdb44393ccf2c08a2ab5b647f2a05395c28a0c099cfd918313bffeb0"
+  },
+  {
+   "file": "wear/fiend-band-1.bin",
+   "bytes": 44800,
+   "sha256": "e7ed27e3ad4f92dcd447eb1f00365212c62df86b31bcdba1b305bfdf0f1fb7d1"
+  },
+  {
+   "file": "wear/fiend-band-2.bin",
+   "bytes": 20374,
+   "sha256": "4f8eb0082b2410e9839630ca515878ae276c5882bdfee9b08f525182e0499cb6"
+  },
+  {
+   "file": "wear/fiend-band-3.bin",
+   "bytes": 9164,
+   "sha256": "3c7a9bda25075b6e8011544835794dab190f30a4c24a42b553ec21e2c44b88e7"
+  },
+  {
    "file": "wear/fiend-corset-0.bin",
    "bytes": 1368242,
    "sha256": "fe463c91263a9bd5af587fa6141a944ec33b285a7cbb0d348309924e8818e9f6"
@@ -2536,23 +2556,23 @@
   },
   {
    "file": "wear/fiend-harness-0.bin",
-   "bytes": 673483,
-   "sha256": "c89996649e48ed13755b96268bb67ef258600134958feec1a0e15da2d4ff609f"
+   "bytes": 675481,
+   "sha256": "1cb971c2cf515a79f9be61b3960ff4aab9c61d20b2fc2f0e283a298024515d3d"
   },
   {
    "file": "wear/fiend-harness-1.bin",
-   "bytes": 124960,
-   "sha256": "9647e56b655f3f7f6267fd648d48bd4fbc7e73c798e6ae304c2d471c33fbeba3"
+   "bytes": 125189,
+   "sha256": "e8d7b3646ceed4a36e7c1bb0363e3aeaaaf10b4fba75d4d51865bf6404bace98"
   },
   {
    "file": "wear/fiend-harness-2.bin",
-   "bytes": 48245,
-   "sha256": "b3a23ec99ec7de96214066377cf74776277d2d5dbcf95ff812b26aaec7729d7d"
+   "bytes": 48134,
+   "sha256": "52c52a73011eb2d6bf9eb8cc15428f3b14b871cae7da1cc1e67934ba01d2db34"
   },
   {
    "file": "wear/fiend-harness-3.bin",
-   "bytes": 18684,
-   "sha256": "fadd8ff393146e4c72e08af4d350a7e9e7c4ca2c4def75e5ac2468be0d83ed90"
+   "bytes": 18886,
+   "sha256": "f27fea1215b3a0eeb335e37f545d43d15f4af1df2cf7394b51fcb30b698181b8"
   },
   {
    "file": "wear/genasi-stones-0.bin",
@@ -3796,23 +3816,23 @@
   },
   {
    "file": "wear/sorcerer-coat-0.bin",
-   "bytes": 1446841,
-   "sha256": "c6888e9fd6484f0344f168ffa9c9b742c1a13fd190d8adacc60232837d67e110"
+   "bytes": 1444812,
+   "sha256": "82165019eba54a177906fe2ed9ad207a33097b8ea0ff9c5394f9bc8a7462a05e"
   },
   {
    "file": "wear/sorcerer-coat-1.bin",
-   "bytes": 208338,
-   "sha256": "a185bd668e575ffe3b26f7e9216e3e52bc45b238f10d96048daf42d6d32d8951"
+   "bytes": 208931,
+   "sha256": "3bb3147b5ce7c684f1c46837646f940dfb93b2ae4d9e2a374179ef0b50f1529a"
   },
   {
    "file": "wear/sorcerer-coat-2.bin",
-   "bytes": 84048,
-   "sha256": "eaef9e89d0d7090c4a620ec480a23ca1d733713e1148420b5dba825ca6340680"
+   "bytes": 89984,
+   "sha256": "63dde54852044ee5222c2be80ea0e8994e0285d625805c801a4b3a2e7e19358e"
   },
   {
    "file": "wear/sorcerer-coat-3.bin",
-   "bytes": 29401,
-   "sha256": "b5813014dd7347dbb9fc38a68ba60ce4de7bafb016a742b7fa136dbfc0e732b9"
+   "bytes": 32139,
+   "sha256": "12f3fe589e5f7b9a6b65c5a3124639b48ef3fe780aedea1e9b29bbc27573c683"
   },
   {
    "file": "wear/sorcerer-shreds-0.bin",
