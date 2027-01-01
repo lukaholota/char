@@ -2,7 +2,7 @@
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
   "shard", "star", "thorn", "orb", "snowball",
-  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log", "upper-lip", "lower-lip",
+  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log", "upper-lip", "lower-lip", "loaf", "scroll", "bramble",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
 /// Частини накладок на тіло; окремо їх не ставлять, лише набором із plate-sets.ts.
@@ -18,6 +18,30 @@ export function traceLip(isUpper: boolean, u: number): { at: readonly [number, n
   const x = u - 0.5, arch = Math.max(0, 1 - 4 * x * x);
   const rise = isUpper ? 0.17 * arch ** 0.8 - 0.075 * Math.exp(-((x / 0.09) ** 2)) : -0.17 * arch;
   return { at: [x, rise, 0.09 * arch], radius: 0.012 + (isUpper ? 0.072 : 0.1) * Math.sqrt(arch) };
+}
+
+type Spot = readonly [number, number, number];
+export const BRAMBLE_CANES: readonly (readonly Spot[])[] = [
+  [[0, 0, 0], [-0.12, 0.3, 0.08], [-0.4, 0.55, 0.12], [-0.55, 0.36, 0.2]],
+  [[0.03, 0, 0], [0, 0.46, -0.1], [0.16, 0.8, 0], [0.4, 0.86, 0.14]],
+  [[-0.03, 0, 0], [0.2, 0.22, 0.2], [0.48, 0.42, 0.1], [0.5, 0.7, -0.08]],
+  [[0, 0, 0], [-0.08, 0.5, -0.14], [-0.28, 0.82, -0.06], [-0.18, 1, 0.12]],
+  [[0, 0, 0], [0.1, 0.2, -0.22], [-0.12, 0.38, -0.34], [-0.34, 0.3, -0.24]],
+];
+/// Шпичаки стирчать на обидва боки з внутрішніх вузлів кожного пагона.
+export const BRAMBLE_SPIKES: readonly (readonly [Spot, Spot])[] = BRAMBLE_CANES.flatMap((cane) => [1, 2].flatMap((node) => [1, -1].map((side): [Spot, Spot] => {
+  const [x, y, z] = cane[node], across = cane[node + 1][0] - cane[node - 1][0], up = cane[node + 1][1] - cane[node - 1][1], long = Math.hypot(across, up);
+  return [[x, y, z], [x - (up / long) * 0.14 * side, y + (across / long) * 0.14 * side, z + 0.05 * side]];
+})));
+
+/// Буханець: приплюснутий еліпсоїд, надрізи лягають навскоси по скоринці.
+export const LOAF = { half: [0.5, 0.27, 0.3] as const, floor: -0.13, slashes: [-0.22, 0, 0.22] as const };
+export function traceSlash(middle: number): Spot[] {
+  const [wide, tall, deep] = LOAF.half;
+  return [-0.6, 0, 0.6].map((share) => {
+    const x = middle + share * 0.1, z = share * deep;
+    return [x, tall * Math.sqrt(Math.max(0, 1 - (x / wide) ** 2 - (z / deep) ** 2)), z];
+  });
 }
 
 export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout" | "volley";

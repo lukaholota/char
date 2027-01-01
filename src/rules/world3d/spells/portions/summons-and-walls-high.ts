@@ -14,7 +14,7 @@ const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
 const PRISM_SHEETS = [["body", "edge"], ["edge", "edge", "body"], ["edge"], ["dark"], ["core"], ["core", "body"], ["body"]] as const;
 const BREAKERS = paint("#dcefeb", "#1f6b78", "#134651", "#07191f");
 const RIME = paint("#f2feff", "#8ee0ee", "#3a9cc0", "#1c4658");
-const BRAMBLE = paint("#9a7a4a", "#5a4020", "#3a2610", "#120c04");
+const BRAMBLE = paint("#b8a868", "#5a4020", "#3c4c1c", "#120c04");
 const BELLADONNA = paint("#d8a8f0", "#6c2a86", "#3a1250", "#12061a");
 const PLUMMET = paint("#d8ccff", "#6e5ab8", "#382a6e", "#0e0a1e");
 const MANTLE = paint("#fff0b8", "#ff8a1c", "#d6300a", "#3a1004");
@@ -112,8 +112,9 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     puff("frost", "center", 2.4, 3400, 900, { at: 500, strength: 0.16, swirl: 0.3 }),
   ]),
   "wall-of-thorns": buildZone(BRAMBLE, "step-grass", [
-    ...([[-2.4, 0.1, 1.7], [-1.8, 0.4, 2.1], [-1.2, -0.3, 2.3], [-0.6, -0.4, 1.8], [0, 0.25, 2.4], [0.6, 0.4, 1.9], [1.2, -0.2, 2.3], [1.8, 0.3, 2], [2.4, 0.1, 1.8]] as const).map(([aside, ahead, tall], index) =>
-      limb("tentacles", "hide", "center", tall, 5200 - index * 160, { at: index * 160, opensMs: 800, aside, ahead, turn: index * 1.9, glow: 0 })),
+    ...([[-2.4, 0.1, 1.7], [-1.8, 0.4, 2], [-1.2, -0.3, 2], [-0.6, -0.4, 1.8], [0, 0.25, 2], [0.6, 0.4, 1.9], [1.2, -0.2, 2], [1.8, 0.3, 2], [2.15, 0.1, 1.7]] as const).flatMap(([aside, ahead, size], index) =>
+      ([[0, 0, 1, "body"], [0.3, 0.42, 0.72, "edge"]] as const).map(([slide, rise, share, tint]) =>
+        prop("bramble", "wood", "center", "ground", size * share, 5200 - index * 90, { at: index * 90 + rise * 300, radius: Math.hypot(aside + slide, ahead), turn: Math.atan2(aside + slide, ahead), lift: rise, motion: "open", opensMs: 700, tint, trim: "core" }))),
     ...[0.35, 0.95, 1.55, 2.1].flatMap((radius, column) => [0.15, 0.75, 1.35].map((lift, row): EffectStep =>
       prop("thorn", "wood", "center", "ground", 0.55, 4400 - column * 200, { at: 500 + column * 200, count: 2, radius, turn: Math.PI / 2, lift: lift + ((column + row) % 2) * 0.2, points: (column + row) % 2 ? "up" : "out", motion: "open", opensMs: 600, tint: "core", trim: "body" }))),
   ]),

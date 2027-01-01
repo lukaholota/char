@@ -1,4 +1,4 @@
-import { PLATE_SHAPES, traceLip, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
+import { BRAMBLE_CANES, BRAMBLE_SPIKES, LOAF, PLATE_SHAPES, traceLip, traceSlash, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 export type Point = readonly [x: number, y: number, z: number];
 /// block — тесаний камінь мурування: рівні боки, щоб сусіди сходилися впритул; drum — барабан колони, cone — гострий дах.
@@ -191,6 +191,9 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   bone: () => [turnProfile("main", [[0, -0.4], [0.06, -0.38], [0.045, -0.25], [0.036, 0], [0.045, 0.25], [0.06, 0.38], [0, 0.4]], 8), ...[0.42, -0.42].flatMap((up) => [0.05, -0.05].map((side) => move(ball("main", 0.072), [side, up, 0])))],
   "upper-lip": () => [shapeLip(true)],
   "lower-lip": () => [shapeLip(false)],
+  loaf: () => [bend(ball("main", 1, [6, 14]), ([x, y, z]) => [x * LOAF.half[0], Math.max(LOAF.floor, y * LOAF.half[1]), z * LOAF.half[2]]), ...LOAF.slashes.map((middle) => tube("trim", traceSlash(middle), 0.026))],
+  scroll: () => [sheet("main", 6, 8, (u, v) => [(u - 0.5) * 0.68, (v - 0.5) * 0.92, Math.sin(u * 2.6 + 0.2) * 0.05]), ...[-0.47, 0.47].flatMap((up) => [move(lean(rod("grip", 0.86, 0.06), Math.PI / 2), [0, up, 0]), move(ball("trim", 0.075), [-0.45, up, 0]), move(ball("trim", 0.075), [0.45, up, 0])])],
+  bramble: () => [...BRAMBLE_CANES.map((cane) => tube("main", cane, 0.045, true)), ...BRAMBLE_SPIKES.map((spike) => tube("trim", spike, 0.024, true))],
   plate: () => [sheet("main", 10, 8, placeBreast)],
   block: () => [cutBlock()],
   drum: () => [turnProfile("main", [[0.5, -0.5], [0.45, 0.5]], 14)],

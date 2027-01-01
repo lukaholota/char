@@ -29,9 +29,10 @@ const glanceOff = ({ at, turn }: (typeof BLOWS)[number]): EffectStep[] => [
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const sign = (form: FigureStep["form"], stands: FigureStep["stands"], size: number, lasts: number, more: Partial<FigureStep> = {}) => figure(form, "source", size, lasts, { stands, ...more });
 
-const PATH_STONES = Array.from({ length: 6 }, (_, index) => ({ at: index * 260, radius: 0.6 + index * 0.37, turn: 0.8 + (index % 2 ? 0.2 : -0.2) / (1 + index * 0.4), size: 0.42 - (index % 3) * 0.03 }));
-const layStone = ({ at, radius, turn, size }: (typeof PATH_STONES)[number]): PropStep =>
-  prop("snowball", "stone", "source", "ground", size, 4800 - at, { at, radius, turn, lift: -size * 0.4, motion: "open", opensMs: 300, tint: "edge", trim: "dark" });
+const PATH_TURN = 2.4;
+const PATH_STONES = [...Array(6).keys()].map((index) => ({ at: index * 260, radius: 0.6 + index * 0.38, turn: PATH_TURN + (index % 2 ? 0.14 : -0.14), size: 0.72 - (index % 3) * 0.05 }));
+const layStone = ({ at, radius, turn, size }: (typeof PATH_STONES)[number]): EffectStep =>
+  prop("seal", "stone", "source", "ground", size, 4800 - at, { at, radius, turn, lift: 0.03, points: "out", motion: "open", opensMs: 300, tint: "core", trim: "body", glow: 0.75 });
 
 const CROWN_STARS = Array.from({ length: 7 }, (_, index) => ({ at: index * 130, turn: (index / 7) * Math.PI * 2, size: index % 2 ? 0.3 : 0.38, lift: index % 2 ? 1.08 : 1.2 }));
 const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index: number): EffectStep[] => {
@@ -93,6 +94,7 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "find-the-path": stage("aura", paint("#ffd44c", "#fffce4", "#9a9486", "#4a453c"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
     ...PATH_STONES.map(layStone),
+    prop("chevron", "light", "source", "ground", 0.9, 3400, { at: 1500, radius: 2.5, turn: PATH_TURN, points: "out", lift: 0.5, tint: "core", trim: "body", glow: 1, opensMs: 500 }),
     ...[0, 500, 1000].map((at) => later(at, toss("grain", "source", "rise", 14, 1.4, 0.03, { lasts: 900, pull: 2, tint: "core" }))),
     leave("dust", "source", 1.2, 4600, 500),
     later(300, burst("source", "fan", 50, 3.2, { lasts: 1600, pull: 0, size: 0.03, tint: "core" })),

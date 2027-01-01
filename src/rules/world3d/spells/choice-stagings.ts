@@ -361,7 +361,11 @@ export const WONDERS: Readonly<Record<string, ChoiceStaging>> = {
     sounds: [say("thunder-hit", "source", 0.9), say("thunder-hit", "source", 0.5, { at: 500 })],
   },
   fire: {
-    steps: [OMEN("flare", "source", 3600, 16)],
+    steps: [
+      OMEN("flare", "source", 3600, 16),
+      lick("bright", "hand", 30, 0.45, 0.2, 1100), lick("bright", "hand", 48, 0.8, 0.28, 2400, { at: 950 }),
+      lightUp("source", 2.6, 5, 2800, { at: 300 }),
+    ],
     sounds: [say("fire-burst", "source", 0.45), say("fire-embers", "source", 0.6, { at: 200 }), say("fire-burst", "source", 0.55, { at: 950 })],
   },
   tremor: {

@@ -1,6 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, LatheGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { traceLip, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
+import { BRAMBLE_CANES, BRAMBLE_SPIKES, LOAF, traceLip, traceSlash, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 /// Номер частини читає шейдер: тіло, оздоба, жарина, руків'я, скло.
 const ROLES = { main: 0, trim: 1, heart: 2, grip: 3, pane: 4 };
@@ -65,6 +65,9 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   band: () => [["main", bendHalf([-0.06, 0.06], 0.482, 0.03)], ...[-0.067, 0.052].map((low): Part => ["trim", bendHalf([low, low + 0.015], 0.5, 0.05)]), ...[-1, 1].map((side): Part => ["trim", bar(0.055, 0.16, 0.07).translate(side * 0.475, 0, 0.035)])],
   "upper-lip": () => [["main", shapeLip(true)]],
   "lower-lip": () => [["main", shapeLip(false)]],
+  loaf: () => [["main", bakeLoaf()], ...LOAF.slashes.map((middle): Part => ["trim", tube(traceSlash(middle), 0.026)])],
+  scroll: () => [["main", shell(10, 14, (u, v) => [(u - 0.5) * 0.68, (v - 0.5) * 0.92, Math.sin(u * 2.6 + 0.2) * 0.05 + 0.07 * Math.sin(v * Math.PI)], 0.012)], ...[-0.47, 0.47].flatMap((up): Part[] => [["grip", rod(0.86, 0.09, 0.09).rotateZ(Math.PI / 2).translate(0, up, 0)], ["trim", ball(0.075).translate(-0.45, up, 0)], ["trim", ball(0.075).translate(0.45, up, 0)]])],
+  bramble: () => [...BRAMBLE_CANES.map((cane): Part => ["main", tube(cane, 0.045, true)]), ...BRAMBLE_SPIKES.map((spike): Part => ["trim", tube(spike, 0.024, true)])],
 
   plate: () => [["main", shell(16, 14, (u, v) => placeBreast(u, v, 1), 0.07)], ["trim", shell(16, 2, (u, v) => raise(placeBreast(u, v * 0.1, 1.04), 0.03), 0.06)], ["trim", shell(16, 2, (u, v) => raise(placeBreast(u, 0.9 + v * 0.1, 1.04), 0.03), 0.06)], ["trim", shell(2, 14, (u, v) => raise(placeBreast(0.47 + u * 0.06, v, 1), 0.035), 0.05)]],
   slab: () => [["main", hewBlock(1, 0.8, 1)], ["main", hewBlock(0.62, 0.5, 0.7).rotateY(0.4).translate(-0.1, 0.42, 0.05)]],
@@ -79,6 +82,13 @@ const shapeLip = (isUpper: boolean) => joinRings(Array.from({ length: 25 }, (_, 
   return Array.from({ length: 12 }, (_, side): Point => [x, y + Math.sin((side / 12) * TURN) * radius, z + Math.cos((side / 12) * TURN) * radius]);
 }));
 const ball = (radius: number) => new SphereGeometry(radius, 16, 12);
+function bakeLoaf(): BufferGeometry {
+  const shape = new SphereGeometry(1, 28, 18).scale(...LOAF.half);
+  const spots = shape.getAttribute("position");
+  for (let at = 0; at < spots.count; at += 1) spots.setY(at, Math.max(LOAF.floor, spots.getY(at)));
+  shape.computeVertexNormals();
+  return shape;
+}
 /// Грудка, стиснута в жмені: вм'ятини від пальців і нерівні боки.
 function packSnow(): BufferGeometry {
   const shape = new IcosahedronGeometry(0.5, 3);

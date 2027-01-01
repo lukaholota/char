@@ -154,12 +154,12 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("grain", "center", "ball", 40, 2.6, 0.05, { at: 1700, lasts: 1100, pull: 7, tint: "edge" }), later(1650, lightUp("center", 1.8, 5, 500)),
   ]),
   "summon-celestial": arrive(paint("#ffffff", "#f4e4b8", "#c8a45a", "#5a4a2c"), [["radiant-hit", 0], ["heal-breath", 1100]], [
-    rift("round", "sky", "center", 1.3, 1.3, 3400, { rise: 3, opensMs: 600 }),
-    puff("shaft", "center", 0.9, 4600, 420, { tall: 6, lean: 0.9, strength: 0.6, swirl: 0 }),
-    double("ghost", "center", "join", [0, 0, 2.2], 4400, { at: 300, pose: "still", spirit: "ancestor", size: 1.3, opensMs: 1800, glow: 1 }),
-    limb("wings", "hide", "center", 2.4, 2700, { at: 2100, rise: 1.5, ahead: -0.3, opensMs: 500, glow: 0.35 }),
-    toss("feather", "center", "fan", 20, 1.8, 0.11, { at: 2300, tint: "body", pull: 1.4 }),
-    later(300, lightUp("center", 3, 7, 3600)),
+    puff("shaft", "center", 1.2, 4800, 420, { tall: 6, lean: 0.9, strength: 0.9, swirl: 0 }),
+    leave("light", "center", 2, 4800, 500),
+    limb("wings", "hide", "center", 3.2, 4200, { at: 700, rise: 1.15, ahead: -0.4, turn: 0, opensMs: 900, glow: 0.55 }),
+    limb("envoy", "hide", "center", 2.7, 4600, { at: 400, opensMs: 1700, turn: 0, glow: 0.5 }),
+    toss("feather", "center", "fan", 30, 2, 0.14, { at: 1800, tint: "core", pull: 1.4 }),
+    later(300, lightUp("center", 3, 7, 4200)),
   ]),
   "summon-construct": arrive(paint("#ffb45a", "#8f8779", "#59626b", "#26231f"), [["step-stone", 0], ["shield-block", 700], ["heavy-thump", 1650], ["heavy-thump", 2820]], [
     toss("shard", "center", "inward", 40, 2.4, 0.16, { tint: "body", lasts: 1100, pull: 0 }), toss("shard", "center", "inward", 24, 2.4, 0.13, { at: 250, tint: "edge", lasts: 1100, pull: 0 }),
@@ -194,13 +194,14 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "summon-greater-demon": arrive(paint("#ff6a24", "#6a2c1a", "#5a2414", "#0e0808"), [["heavy-thump", 0], ["thunder-hit", 800], ["body-fall", 1500]], [
     leave("scorch", "center", 2.6, 4800, 500),
-    rift("arch", "void", "center", 1.3, 2.3, 1900, { at: 400, opensMs: 600, glow: 1.3 }),
+    puff("fire", "center", 1.3, 1900, 300, { at: 500, swirl: 1.4, strength: 0.9 }),
+    lick("bright", "center", 60, 0.55, 1.2, 2600, { at: 300 }),
     { kind: "crack", from: "impact", at: 0, lasts: 4800, course: "outward", ways: 2, meters: 1.4, width: 0.4, ember: 1.4 },
     { kind: "crack", from: "impact", at: 700, lasts: 4100, course: "outward", ways: 4, meters: 2.2, width: 0.8, ember: 1.8 },
     summon("ogre", "stone", "center", 2.6, 4800, { at: 900, opensMs: 1800, glow: 0.9 }),
     puff("murk", "center", 1.5, 2200, 700, { at: 500, swirl: 0.3, strength: 0.6 }),
     later(800, toss("grain", "center", "ball", 50, 4.5, 0.13, { tint: "dark", lasts: 1200, pull: 12 })),
-    later(900, lightUp("center", 2.2, 6, 1800)),
+    later(300, lightUp("center", 2.8, 6, 3800)),
   ]),
   // needs form: tail
   "summon-the-thing-with-the-writhing-tail": arrive(paint("#d8fff0", "#4a8a78", "#4a2a52", "#0c1618"), [["blade-swing", 0], ["step-puddle", 250], ["mock-sting", 1900]], [

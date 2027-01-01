@@ -20,7 +20,7 @@ const WILDS = paint("#e6f0b0", "#6f9a3a", "#6e4a28", "#1c1a0c");
 
 /// Скоби шва: коли, на якій висоті й якої ширини.
 const GATE_ASIDE = 1.2;
-const ROOTS = [[200, 1.1, 0.9, 1.7], [350, 2.3, -1.4, 2], [500, 1.8, 2.6, 1.3], [800, 2.4, 1.9, 1.8], [1100, 1.3, -2.5, 1.5], [1400, 2.1, -0.2, 1.1], [1900, 1.5, -1.7, 2]] as const;
+const ROOTS = [[200, 1.1, 0.9, 1.8], [350, 2.3, -1.4, 2], [500, 1.8, 2.6, 1.5], [800, 2.4, 1.9, 1.9], [1100, 1.3, -2.5, 1.7], [1400, 2.1, -0.2, 1.4], [1900, 1.5, -1.7, 2]] as const;
 const CHAINS = [[700, 1], [1300, -1]] as const;
 const LINKS = 8;
 const MUSHROOMS = [[0.9, 0.8, 0.5, 0.55, 0], [3.4, 1, 0.8, 0.8, 800], [5.1, 0.65, 0.35, 0.4, 1300]] as const;
@@ -160,7 +160,7 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     { kind: "crack", from: "impact", at: 0, lasts: 5000, course: "outward", ways: 8, meters: 3.6, width: 0.34, ember: 0 },
     leave("cracks", "center", null, 5000, 300),
     { kind: "crystals", from: "impact", at: 100, lasts: 3400, opensMs: 400, amount: 14, size: 0.9, matter: "stone", breaks: true },
-    ...ROOTS.map(([at, radius, turn, size]) => prop("thorn", "wood", "center", "ground", size, 4700 - at, { at, radius, turn, motion: "open", points: "up", tint: "edge", trim: "dark", opensMs: 450 })),
+    ...ROOTS.map(([at, radius, turn, size]) => prop("bramble", "wood", "center", "ground", size, 4700 - at, { at, radius, turn, motion: "open", points: "up", tint: "edge", trim: "body", opensMs: 450 })),
     { kind: "strands", from: "impact", at: 600, lasts: 4600, place: "center", form: "thorns", amount: 80, width: 0.2 },
     onHit(grow("shoot", "targets", 30, 0.8, 1, 4000, { at: 900, sown: "patch", opensMs: 700, glow: 0 })),
     ...[500, 1700, 2900].map((at) => toss("shard", "center", "cone", 18, 5.5, 0.3, { at, lasts: 1500, pull: 2.2, tint: "edge" })),

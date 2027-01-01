@@ -48,26 +48,27 @@ const JUMBLED_GLYPHS = ["rune", "chevron", "pointer", "crescent"] as const;
 const REWRITTEN_GLYPHS = ["bone", "ring", "chevron", "rune"] as const;
 const SCRIPT_PHASES = [0, 1, 2, 3, 4] as const;
 /// Знаки повзуть зі сплутаних місць у рівні рядки й на півдорозі стають іншою азбукою.
+const SCRIPT_TURN = 0.45;
 const writeGlyph = (cell: number): PropStep[] => SCRIPT_PHASES.map((phase) => {
   const astray = 1 - phase / (SCRIPT_PHASES.length - 1);
   const isRewritten = phase > 2;
   const form = (isRewritten ? REWRITTEN_GLYPHS : JUMBLED_GLYPHS)[(cell * 3 + Math.floor(cell / 4)) % 4];
-  const side = ((cell % 4) - 1.5) * 0.13 + (((cell * 7 + 3) % 11) - 5) * 0.03 * astray;
-  const rise = (1.5 - Math.floor(cell / 4)) * 0.17 + (((cell * 5 + 1) % 9) - 4) * 0.035 * astray;
+  const side = ((cell % 4) - 1.5) * 0.22 + (((cell * 7 + 3) % 11) - 5) * 0.05 * astray;
+  const rise = (1.5 - Math.floor(cell / 4)) * 0.28 + (((cell * 5 + 1) % 9) - 4) * 0.055 * astray;
   const tint = isRewritten ? "body" : "dark";
-  return prop(form, "cloth", "center", "body", 0.11, phase === 4 ? 1700 : 900, { at: 400 + phase * 700, turn: Math.atan2(side, 0.12), radius: Math.hypot(side, 0.12), lift: 0.15 + rise, points: form === "bone" ? "along" : "up", motion: phase === 4 ? "hang" : "tremble", opensMs: 100, tint, trim: tint });
+  return prop(form, "cloth", "center", "body", 0.19, phase === 4 ? 1700 : 900, { at: 400 + phase * 700, turn: SCRIPT_TURN + Math.atan2(side, 0.22), radius: Math.hypot(side, 0.22), lift: 0.75 + rise, points: form === "bone" ? "along" : "up", motion: phase === 4 ? "hang" : "tremble", opensMs: 100, tint, trim: tint });
 });
 
 const FEAST = [
-  { form: "coin", matter: "wood", size: 0.55, at: 300, turn: -1.5, radius: 0.8, lift: 0, points: "out", tint: "dark" },
-  { form: "snowball", matter: "cloth", size: 0.34, at: 700, turn: -1.66, radius: 0.88, lift: -0.08, points: "up", tint: "edge" },
-  { form: "snowball", matter: "cloth", size: 0.27, at: 1000, turn: -1.3, radius: 0.72, lift: -0.04, points: "up", tint: "edge" },
-  { form: "bell", matter: "wood", size: 0.34, at: 1400, turn: 0.3, radius: 0.55, lift: 0, points: "down", tint: "dark" },
-  { form: "snowball", matter: "cloth", size: 0.22, at: 1700, turn: 0.3, radius: 0.55, lift: 0.2, points: "up", tint: "edge" },
-  { form: "jug", matter: "stone", size: 0.66, at: 2000, turn: 1.5, radius: 0, lift: 0, points: "up", tint: "dark" },
+  { form: "coin", matter: "wood", size: 1.5, at: 300, turn: 0, radius: 1.35, lift: -0.02, points: "out", tint: "dark" },
+  { form: "loaf", matter: "cloth", size: 0.9, at: 700, turn: -0.22, radius: 1.5, lift: 0.08, points: "up", tint: "edge" },
+  { form: "loaf", matter: "cloth", size: 0.75, at: 1000, turn: 0.32, radius: 1.35, lift: 0.08, points: "up", tint: "edge" },
+  { form: "loaf", matter: "cloth", size: 0.6, at: 1300, turn: -0.05, radius: 1.05, lift: 0.08, points: "up", tint: "edge" },
+  { form: "bell", matter: "wood", size: 0.6, at: 1500, turn: -0.95, radius: 1.25, lift: 0, points: "down", tint: "edge" },
+  { form: "jug", matter: "stone", size: 1.25, at: 2000, turn: 0.95, radius: 1.25, lift: 0, points: "up", tint: "edge" },
 ] as const;
 const setDown = ({ form, matter, size, at, turn, radius, lift, points, tint }: (typeof FEAST)[number]): EffectStep[] => [
-  prop(form, matter, "center", "ground", size, 5600 - at, { at, turn, radius, lift, points, motion: "fall", opensMs: 350, tint, trim: tint }),
+  prop(form, matter, "center", "ground", size, 5600 - at, { at, turn, radius, lift, points, motion: "fall", opensMs: 350, tint, trim: form === "loaf" ? "core" : tint, glow: form === "loaf" ? 0.12 : 0 }),
   { ...toss("grain", "center", "ball", 8, 0.9, 0.022, { lasts: 500, pull: 5, tint: "dark" }), at: at + 340 },
 ];
 
@@ -140,12 +141,12 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     { ...leave("dust", "center", 1.5, 3600, 300), at: 320 },
   ], [hear("arrow-loose", 0.5), hear("pierce-hit", 0.55, 340)]),
 
-  "create-food-and-water": stage("zone", paint("#c4e4f4", "#4c84a8", "#a87846", "#62442a"), [
+  "create-food-and-water": stage("zone", paint("#fbe8bc", "#4c84a8", "#c8903c", "#62442a"), [
     ...FEAST.flatMap(setDown),
     pour("globe", "center", 1, 0.24, 1500, { at: 2500, opensMs: 800, lift: 0.8, clear: 0.6, foam: 0.25, breaks: true }),
     pour("pool", "center", 1, 0.45, 1700, { at: 3850, opensMs: 300, clear: 0.7 }),
-    leave("dust", "center", 1.1, 4200, 900),
-    { ...lightUp("center", 1.6, 4, 600), at: 700 },
+    leave("dust", "center", 1.8, 4200, 900),
+    { ...lightUp("center", 2.2, 5, 4200), at: 500 },
   ], [hear("arcane-gather", 0.45), ...[650, 1750, 2350].map((at) => hear("heavy-thump", 0.25, at)), hear("step-puddle", 0.5, 3850)]),
   "dancing-lights": stage("zone", paint("#fffbe6", "#ffe58a", "#7ec8ff", "#2a2c48"), [
     puff("glow", "center", 0.5, 5600, 600, { swirl: 0.4, strength: 0.2 }),
@@ -235,9 +236,10 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("missile-note", 0.4, 900), hear("missile-note", 0.45, 1900), hear("missile-note", 0.5, 2900)]), castFrom: "palm" },
 
   "illusory-script": stage("touch", paint("#fbf0d8", "#7a2ac8", "#3fc8b8", "#241a34"), [
-    prop("page", "bone", "center", "body", 0.95, 5000, { turn: 0, lift: 0.15, tint: "core", trim: "core", motion: "open", opensMs: 350 }),
+    prop("scroll", "bone", "center", "body", 1.6, 5000, { turn: SCRIPT_TURN, lift: 0.75, tint: "core", trim: "edge", motion: "open", opensMs: 450 }),
     ...[...Array(16).keys()].flatMap(writeGlyph),
-    { ...lightUp("center", 1.8, 3, 500), at: 2500 },
+    ...(["rune", "chevron", "crescent"] as const).map((form, index) => prop(form, "light", "center", "body", 0.46, 3400, { at: 1500 + index * 250, count: 2, radius: 1.15 + index * 0.1, turns: 0.3, turn: index * 1.05, lift: index * 0.5 + 0.2, tint: "edge", trim: "body", glow: 1, opensMs: 500 })),
+    { ...lightUp("center", 1.8, 3, 2600), at: 1500 },
   ], [hear("veil-fall", 0.55), hear("weave-hum", 0.35, 1900)]),
 
   "immovable-object": stage("touch", paint("#ffffff", "#a9bccf", "#566a80", "#1a222c"), [
