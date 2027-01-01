@@ -7,10 +7,15 @@ const core = { spots: new Float32Array(18), corners: Uint16Array.of(0, 1, 2, 3, 
 
 describe("keepBareSkin", () => {
   it("під головою лишає крайнє кільце шкіри", () => {
-    expect([...keepBareSkin(core, [0, 1, 2, 3, 4], [])]).toEqual([1, 2, 3, 2, 3, 4, 3, 4, 5]);
+    expect([...keepBareSkin(core, [], [0, 1, 2, 3, 4], [])]).toEqual([1, 2, 3, 2, 3, 4, 3, 4, 5]);
   });
 
   it("під одягом ховає все, що він накрив", () => {
-    expect([...keepBareSkin(core, [], [[0, 1, 2, 3, 4]])]).toEqual([3, 4, 5]);
+    expect([...keepBareSkin(core, [], [], [[0, 1, 2, 3, 4]])]).toEqual([3, 4, 5]);
+  });
+
+  it("на спині під шиєю лишає шкіру, до якої погруддя голови не дістає", () => {
+    const rests = [0, 1.45, -0.1, ...Array.from({ length: 5 }, () => [0, 1.6, -0.1]).flat()];
+    expect([...keepBareSkin(core, rests, [0, 1, 2, 3, 4, 5], [])]).toEqual([0, 1, 2]);
   });
 });

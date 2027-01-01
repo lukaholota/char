@@ -36,7 +36,7 @@ import { SteedGait } from "./steed-gait";
 import { TailSway } from "./tail-sway";
 import { WingSway } from "./wing-sway";
 import { findCarry, HeroCarry, listGearModels, type FindFloor } from "./tailored-carry";
-import { buildBust, buildProp, buildWear, keepBareSkin, listSways, openStrands, placeHead, readRests, shapeHead, tuckChest, type EyeSpot, type WearPack } from "./tailored-parts";
+import { buildBust, buildProp, buildWear, keepBareSkin, listSways, openStrands, placeHead, readRests, shapeHead, tuckChest, tuckTrunk, type EyeSpot, type WearPack } from "./tailored-parts";
 
 export type { Detail, HeroKit as TailoredAssets } from "./hero-kit";
 /// strands — назва файлу пасом і їхній вигляд; назва починається з виду: hair, brows, lashes або beard.
@@ -57,6 +57,8 @@ const weighGeometry = ({ attributes, index }: BufferGeometry) => Object.values(a
 export const listParts = ({ head, morphs, build, strands, wear, gear }: HeroLook): HeroParts => ({ head, figures: listFigures(build.feminine), face: Object.keys(morphs).find((name) => name.startsWith("face-")) ?? null, strands: Object.keys(strands), wear, props: listGearModels(gear) });
 
 const PALM_SECONDS = 0.32;
+/// У скільки разів тулуб ширший чи глибший за зразок відносно росту, щоб шкіру під одягом ховати ще раз.
+const GIRTHY = 1.15;
 /// Герой у власному вбранні: спільний скелет і рухи, виліплена голова, волосся пасмами, плащ із вагою та речі в руках.
 export class TailoredHero {
   readonly root = new Group();
@@ -78,6 +80,7 @@ export class TailoredHero {
   private forgetting: ReturnType<typeof setTimeout> | undefined;
   private growing: { level: Level; steps: Iterator<void> } | null = null;
   private readonly cage: Cage;
+  private readonly isGirthy: boolean;
   private readonly sways: { update: (place: Matrix4, wind: Vector3, seconds: number, lean: number, findFloor: FindFloor, bearing: Bearing) => void }[];
   private readonly carry: HeroCarry;
   private reach: { wear: HeroGrade["wear"]; reach: ClothReach } | null = null;
@@ -103,6 +106,7 @@ export class TailoredHero {
     const [wide, plain] = [measureTorso(this.body, core), measureTorso(author, core)];
     const scales = wide.map((value, axis) => value / plain[axis]);
     this.cage = new Cage(links, this.body.spots, scales);
+    this.isGirthy = Math.max(scales[0], scales[2]) > scales[1] * GIRTHY;
     this.chest = look.build.feminine ? new Cage(chestLinks, this.body.spots, scales) : null;
     const sways = listSways(first.wear.filter(({ slot }) => slot !== "wings"), this.cage);
     this.rig = new HeroRig(core, this.body, sways.flatMap(({ bones }) => bones));
@@ -246,10 +250,11 @@ export class TailoredHero {
 
   private *buildBareSkin({ head, wear }: HeroGrade, cloth: BufferGeometry): Generator<void, BufferGeometry> {
     const { core } = this.assets.library;
-    let index = keepBareSkin(core, head.read("hides"), wear.map((pack) => pack.read("hides")));
+    let index = keepBareSkin(core, this.assets.library.author.spots, head.read("hides"), wear.map((pack) => pack.read("hides")));
     const spots = Float32Array.from(this.body.spots);
     let contact: Uint8Array | null = null;
     if (this.look.build.feminine) ({ index, contact } = yield* tuckChest(core, this.assets.library.author.spots, spots, this.normals, index, cloth));
+    if (this.isGirthy) index = yield* tuckTrunk(core, this.assets.library.author.spots, spots, this.normals, index, cloth);
     const skin = buildSkin(core, { ...this.body, spots }, this.normals);
     skin.setIndex(new BufferAttribute(index, 1));
     if (contact) skin.setAttribute("contact", new BufferAttribute(Uint8Array.from(core.corners, (spot) => contact[spot]!), 1, true));

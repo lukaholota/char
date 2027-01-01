@@ -399,25 +399,48 @@ function trimRim(core: HeroCore, faces: number[][], hidden: Uint8Array) {
   return inner;
 }
 
+/// У метрах зразка: нижче ззаду погруддя вже не дістає.
+const BUST_BACK = 1.5;
+
 /// Лишає тільки ту шкіру, якої не закрили одяг і голова.
-export function keepBareSkin(core: HeroCore, head: ArrayLike<number>, wear: readonly ArrayLike<number>[]): Uint32Array {
+export function keepBareSkin(core: HeroCore, rests: ArrayLike<number>, head: ArrayLike<number>, wear: readonly ArrayLike<number>[]): Uint32Array {
   const faces = listFaces(core);
-  const hidden = markSpots(core, wear, trimRim(core, faces, markSpots(core, [head])));
+  const bust = trimRim(core, faces, markSpots(core, [head]));
+  /// Ззаду під шиєю погруддя коротше за те, що ховає: без цієї шкіри на голій спині дві дірки.
+  for (let spot = 0; spot * 3 < rests.length; spot += 1) if (rests[spot * 3 + 1]! < BUST_BACK && rests[spot * 3 + 2]! < 0) bust[spot] = 0;
+  const hidden = markSpots(core, wear, bust);
   return Uint32Array.from(faces.filter((face) => !face.every((corner) => hidden[core.corners[corner]])).flat());
 }
 
 /// Виріз пошитий на чоловічому тілі: на жіночому частина відкритої шкіри зʼїжджає під тканину й стирчить крізь неї.
 export function* tuckChest(core: HeroCore, rests: ArrayLike<number>, spots: Float32Array, normals: Float32Array, index: Uint32Array, cloth: BufferGeometry): Generator<void, { index: Uint32Array; contact: Uint8Array }> {
-  const chest: number[] = [];
-  for (let at = 0; at < index.length; at += 3) {
-    const spot = core.corners[index[at]] * 3;
-    if (findChestShare(rests[spot]!, rests[spot + 1]!, rests[spot + 2]!) > 0) chest.push(core.corners[index[at]], core.corners[index[at + 1]], core.corners[index[at + 2]]);
-  }
+  const chest = listSpotFaces(core, rests, index, (x, y, z) => findChestShare(x, y, z) > 0);
   const covered = new Uint8Array(spots.length / 3);
   const buried = yield* tuckSkin({ spots, normals, faces: chest }, cloth, CHEST_DEEPEST, covered);
   const contact = yield* pressAlongEdge(spots, rests, normals, chest, covered);
-  const isChest = new Set(chest);
-  return { index: Uint32Array.from(dropCovered(index, Uint8Array.from(core.corners, (spot) => Number(isChest.has(spot) && buried[spot])))), contact };
+  return { index: dropBuried(core, index, chest, buried), contact };
+}
+
+/// Пояс і стегна пошиті на стрункому тілі: на повному шкіра біля краю штанів лізе крізь тканину.
+export function* tuckTrunk(core: HeroCore, rests: ArrayLike<number>, spots: Float32Array, normals: Float32Array, index: Uint32Array, cloth: BufferGeometry): Generator<void, Uint32Array> {
+  const trunk = listSpotFaces(core, rests, index, (x, y) => Math.abs(x) < 0.25 && y > 0.75 && y < 1.2);
+  const buried = yield* tuckSkin({ spots, normals, faces: trunk }, cloth, CHEST_DEEPEST);
+  return dropBuried(core, index, trunk, buried);
+}
+
+/// Грані видимої шкіри, чия перша вершина на зразковому тілі лежить у заданій ділянці, номерами точок тіла.
+function listSpotFaces(core: HeroCore, rests: ArrayLike<number>, index: Uint32Array, isInside: (x: number, y: number, z: number) => boolean): number[] {
+  const faces: number[] = [];
+  for (let at = 0; at < index.length; at += 3) {
+    const spot = core.corners[index[at]] * 3;
+    if (isInside(rests[spot]!, rests[spot + 1]!, rests[spot + 2]!)) faces.push(core.corners[index[at]], core.corners[index[at + 1]], core.corners[index[at + 2]]);
+  }
+  return faces;
+}
+
+function dropBuried(core: HeroCore, index: Uint32Array, faces: readonly number[], buried: Uint8Array): Uint32Array {
+  const tucked = new Set(faces);
+  return Uint32Array.from(dropCovered(index, Uint8Array.from(core.corners, (spot) => Number(tucked.has(spot) && buried[spot]))));
 }
 
 /// Наскільки груди можуть виступати крізь крій, у метрах.
