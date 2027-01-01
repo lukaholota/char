@@ -53,7 +53,7 @@ export function openEffects(base: EffectBase): EffectPlayer {
       const caster = cue.from ? stage.findActor(cue.from) : null;
       const isStanding = caster !== null && auras.has(caster.key, cue.spell);
       const isZoned = zones.has(cue);
-      const run = playEffect(stage, cue, (step) => (isStanding && isAuraStep(step)) || (isZoned && isZoneStep(cue, step)));
+      const run = playEffect(stage, cue, (step) => (isStanding && isAuraStep(step)) || (isZoned && isZoneStep(cue, step, stage.base.quality === "light")));
       zones.meetCast(cue, run);
       if (caster && !isStanding) raised = { key: caster.key, spell: cue.spell, until: stage.clock.now.value + run.end, run };
       return {
@@ -145,7 +145,7 @@ function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step:
   const isHandRising = cue.from !== null && Boolean(stage.findActor(origin)?.figure.findForwardHand?.());
   /// Те, що надалі стоятиме зоною, має власного господаря: зона забирає його до себе цілим.
   const lasting = cue.volume ? stage.openOwner() : null;
-  const putStep = (shown: EffectShow, step: EffectStep) => (lasting !== null && isZoneStep(cue, step) ? stage.stageFor(lasting, () => stageStep(stage, shown, step)) : stageStep(stage, shown, step));
+  const putStep = (shown: EffectShow, step: EffectStep) => (lasting !== null && isZoneStep(cue, step, stage.base.quality === "light") ? stage.stageFor(lasting, () => stageStep(stage, shown, step)) : stageStep(stage, shown, step));
   const owner = stage.stageShow(() => {
     if (isArrivalOpen) awaitArrival(stage, show, chosen.filter(isAtArrival));
     steps.filter(({ from: moment }) => !isHandRising || moment === "start").forEach((step) => putStep(show, step));

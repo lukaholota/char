@@ -17,12 +17,32 @@ describe("вигляд тривалої зони", () => {
     expect(nameSteps(findZoneLook("RULES_2014", "web"))).toContain("strands:web");
     expect(nameSteps(findZoneLook("RULES_2014", "fog-cloud"))).toContain("cloud:mist");
     expect(nameSteps(findZoneLook("RULES_2014", "darkness"))).toContain("cloud:murk");
-    expect(nameSteps(findZoneLook("RULES_2014", "wall-of-fire"))).toContain("tongues");
   });
 
   it("закриває всю зону там, де правила ховають її від погляду", () => {
     expect(nameSteps(findZoneLook("RULES_2014", "sleet-storm"))).toContain("cloud:mist");
     expect(nameSteps(findZoneLook("RULES_2014", "maddening-darkness"))).toContain("cloud:murk");
+    expect(nameSteps(findZoneLook("RULES_2014", "storm-sphere"))).toContain("wash:light");
+  });
+
+  it("лишає накладанню те, що зоні задорого або не видно під хмарою", () => {
+    expect(nameSteps(findZoneLook("RULES_2014", "wall-of-fire"))).toEqual(expect.arrayContaining(["cloud:blaze", "wash:scorch"]));
+    expect(nameSteps(findZoneLook("RULES_2014", "wall-of-fire"))).not.toContain("tongues");
+    expect(nameSteps(findZoneLook("RULES_2014", "hunger-of-hadar"))).not.toContain("wash:frost");
+    const tongues = findSpellPresentation("RULES_2014", "wall-of-fire")!.steps.find(({ kind }) => kind === "tongues")!;
+    expect(isZoneStep({ ruleset: "RULES_2014", spell: "wall-of-fire" }, tongues)).toBe(false);
+    expect(nameSteps(findZoneLook("RULES_2014", "conjure-the-deep-haze"))).toContain("wash:cracks");
+    expect(nameSteps(findZoneLook("RULES_2014", "conjure-the-deep-haze", null, true))).not.toContain("wash:cracks");
+  });
+
+  it("стоїть давньою зоною там, де нова слабша чи не вміщається в кадр", () => {
+    expect(nameSteps(findZoneLook("RULES_2014", "spike-growth", null, true))).toEqual(expect.arrayContaining(["strands:thorns", "wash:roots"]));
+    expect(nameSteps(findZoneLook("RULES_2014", "cloudkill"))).toEqual(["cloud:mist"]);
+    expect(nameSteps(findZoneLook("RULES_2014", "blade-barrier"))).toContain("prop:sword");
+    expect(nameSteps(findZoneLook("RULES_2014", "blade-barrier", null, true))).toEqual(["wash:light"]);
+    const sword = findSpellPresentation("RULES_2014", "blade-barrier")!.steps.find(({ kind }) => kind === "prop")!;
+    expect(isZoneStep({ ruleset: "RULES_2014", spell: "blade-barrier" }, sword)).toBe(true);
+    expect(isZoneStep({ ruleset: "RULES_2014", spell: "blade-barrier" }, sword, true)).toBe(false);
   });
 
   it.each(["RULES_2014", "RULES_2024"] as const)("%s: кожна зона має що показати, а незнайома — хоча б межу", (ruleset) => {

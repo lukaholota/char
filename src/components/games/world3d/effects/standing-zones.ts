@@ -8,7 +8,7 @@ import type { EffectCue, EffectRun } from "./effect-cue";
 import { findVolumeCenter, readColors, type EffectShow, type EffectStage } from "./effect-stage";
 import { stageStep } from "./stage-steps";
 
-const LIMITS = { high: { zones: 8, clouds: 4 }, light: { zones: 4, clouds: 2 } };
+const LIMITS = { high: { zones: 8, clouds: 4, isLight: false }, light: { zones: 4, clouds: 2, isLight: true } };
 const MEASURE_STEP = 0.35;
 /// Молодша за це зона щойно зʼявилася; старшу гравець застає вже чинною.
 const FRESH_MS = 6000;
@@ -192,7 +192,7 @@ function buildShow({ zone, startAt, reach }: Shown, isCalm: boolean): EffectShow
   const seed = (zone.id * 7919) % 100_003 || 1;
   return {
     cue: { ruleset, spell, choice: choice ?? undefined, damageType: null, from: null, to: center, volume, targets: [], seed },
-    schedule: { flightAt: 0, impacts: [0], impact: 0, end: RISE_SECONDS * 1000 }, startAt, from: center, findPalm: () => center, origin, towards, center, volume, reach, marks: [],
+    schedule: { flightAt: 0, impacts: [0], impact: 0, end: RISE_SECONDS * 1000 }, startAt, from: center, findPalm: () => center, findNearby: () => [], origin, towards, center, volume, reach, marks: [],
     palette, colors: readColors(palette), roll: createDice(seed).roll, isCalm,
   };
 }

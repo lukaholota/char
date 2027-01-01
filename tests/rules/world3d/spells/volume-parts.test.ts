@@ -24,6 +24,6 @@ describe("volumes in one line", () => {
 
   it("gas fills the whole zone when asked, and the standing zone keeps the same gas", () => {
     expect(fume("center", null, 2, 5000)).toMatchObject({ look: "gas", meters: null, tall: 2 });
-    expect(findZoneLook("RULES_2014", "nerve-gas").steps).toContainEqual(expect.objectContaining({ kind: "cloud", look: "gas" }));
+    expect(findZoneLook("RULES_2014", "control-winds").steps).toContainEqual(expect.objectContaining({ kind: "cloud", look: "gas" }));
   });
 });
