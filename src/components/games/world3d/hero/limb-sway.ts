@@ -16,7 +16,7 @@ const FOLDS = {
   flank: [[0.35, -0.8, -0.5], [0.1, -0.3, 0.95]],
   low: [[0.6, -0.72, -0.35], [0, -0.6, 0.8]],
   spread: [[0.85, -0.45, 0.25], [0.2, 0.7, 0.68]],
-} as const;
+} satisfies Record<string, [number[], number[]]>;
 type Fold = keyof typeof FOLDS;
 const CALM: readonly Fold[] = ["prayer", "high", "cup", "low", "wide", "spread", "flank"];
 const RAISED: readonly Fold[] = ["spread", "wide", "high", "cup", "prayer", "low", "flank"];
