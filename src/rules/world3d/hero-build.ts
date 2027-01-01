@@ -61,6 +61,7 @@ export function listBodyMorphs(build: HeroBuild): MorphShare[] {
     { name: "mincup", share: small },
     { name: "maxcup", share: large },
     { name: "hugecup", share: ramp(build.bust, 1, 1.5) },
+    { name: "vastcup", share: ramp(build.bust, 1.5, 2.5) },
     { name: "butt", share: clampShare(build.butt) ** 2 },
     ...Object.entries(findExtremes(build)).map(([name, share]) => ({ name, share })),
   ];

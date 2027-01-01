@@ -17,7 +17,7 @@ export const FACE_RANGES: Readonly<Record<FaceSlider, readonly [number, number]>
   eyes_big: [-16, 35], eyes_tilt: [-5, 6], lips_full: [-14, 40], mouth_wide: [-5, 6], smile: [-2.5, 3.5],
   ears_big: [-1, 2], ears_long: [-1, 3], ears_round: [-2, 3], old: [0, 2],
 };
-export const BUILD_RANGES = { muscle: [-1.5, 2.5], weight: [-2, 2.5], proportions: [-1, 2], bust: [0, 1.5], butt: [0, 1] } as const;
+export const BUILD_RANGES = { muscle: [-1.5, 2.5], weight: [-2, 2.5], proportions: [-1, 2], bust: [0, 2.5], butt: [0, 1] } as const;
 /// Ці форми на повну силу ламають обличчя, тож одиниця повзунка — лише частка форми.
 export const SLIDER_REACH: Readonly<Partial<Record<string, number>>> = { lips_full: 0.2, eyes_big: 0.15 };
 type Shares = Readonly<Record<string, number>>;

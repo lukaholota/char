@@ -289,6 +289,24 @@ def sculpt_hugecup(f, maxcup):
     return f.spots + maxcup * .8 + s.moves
 
 
+def sculpt_vastcup(f, maxcup, hugecup):
+    """Далеко понад найбільшу чашку: старі чашки сходяться гострим конусом, тож тут грудна стінка натягується на дві пружні кулі."""
+    wall = f.spots + maxcup * .3
+    middle = f.chest - .005
+    side = np.where(f.x < 0, -1, 1)
+    across, up = (wall[:, 0] * side - .095) / .115, (wall[:, 1] - middle) / .135
+    rim = np.maximum(np.hypot(across, up), 1e-9)
+    widest = np.radians(115 - 40 * np.clip(up / rim, 0, 1))
+    angle = np.minimum(rim, 1) * widest
+    reach = np.where(rim < 1, np.sin(angle) / (np.sin(widest) * rim), 1)
+    ball = wall.copy()
+    ball[:, 0] = side * np.maximum(.095 + .115 * across * reach, 0)
+    ball[:, 1] = middle + .135 * up * reach
+    ball[:, 2] += .21 * (np.cos(angle) - np.cos(widest)) / (1 - np.cos(widest))
+    near = ease(0, .06, f.z - f.axis) * np.clip(f.share_of(*TORSO, "clavicle_l", "clavicle_r"), 0, 1)
+    return wall + (ball - wall) * near[:, None] - f.spots - maxcup - hugecup
+
+
 EXTREMES = dict(bulk=sculpt_bulk, stick=sculpt_stick, obese=sculpt_obese, gaunt=sculpt_gaunt, frail=sculpt_frail, glam=sculpt_glam, ancient=sculpt_ancient, butt=sculpt_butt)
 
 
@@ -299,4 +317,5 @@ def sculpt_extremes(spots, bones, weights, female=False):
     if female:
         made["maxcup"] = sculpt_maxcup(figure)
         made["hugecup"] = sculpt_hugecup(figure, made["maxcup"]) - spots
+        made["vastcup"] = sculpt_vastcup(figure, made["maxcup"], made["hugecup"])
     return made
