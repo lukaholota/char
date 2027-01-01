@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient, Variants, Source, Races } from "@prisma/client";
+import { RACE_VARIANT_TRAITS_2014 } from "./raceTraits2014";
 
 const buildMarkASIWithOneOther = (fixedAbility: string) => ({
     basic: {
@@ -105,7 +106,10 @@ export const seedRaceVariants = async (prisma: PrismaClient) => {
                 }
             },
             traits: {
-                create: []
+                create: RACE_VARIANT_TRAITS_2014
+                    .filter((entry) => entry.variantName === Variants.HUMAN_VARIANT)
+                    .flatMap((entry) => entry.featureEngNames)
+                    .map(connectFeature)
             }
         },
 

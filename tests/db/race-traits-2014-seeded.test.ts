@@ -4,6 +4,7 @@
  * перевіряється, що сід прогнали і що порядок рис на картці збігся з книжковим.
  */
 
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { afterAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { disconnectDatabase } from "../user-data";
@@ -12,8 +13,29 @@ import {
   RACE_TRAITS_2014,
   RACE_VARIANT_TRAITS_2014,
 } from "../../prisma/seed/raceTraits2014";
+import { seedRaceVariants } from "../../prisma/seed/raceVariantSeed";
 
 afterAll(disconnectDatabase);
+
+const listVariantTraits = (client: Prisma.TransactionClient) =>
+  client.raceVariantTrait.findMany({
+    orderBy: [{ raceVariantId: "asc" }, { featureId: "asc" }],
+    select: { raceVariantId: true, featureId: true },
+  });
+
+it("повторний seedRaceVariants не знімає й не додає рис варіантам", async () => {
+  const before = await listVariantTraits(prisma);
+  let after: typeof before = [];
+  const rollback = new Error("rollback");
+  const run = prisma.$transaction(async (tx) => {
+    await seedRaceVariants(tx as PrismaClient);
+    after = await listVariantTraits(tx);
+    throw rollback;
+  }, { timeout: 60_000 });
+
+  await expect(run).rejects.toBe(rollback);
+  expect(after).toEqual(before);
+});
 
 describe("KR31.12 — риси рас 2014", () => {
   it.each(RACE_TRAITS_2014)("$raceName несе свої риси в порядку книги", async (entry) => {
