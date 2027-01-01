@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream, shine, breath } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream, shine } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
@@ -114,15 +114,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("thunder-hit", "source", 0.95)]),
   "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#3a3733"), "ball", "center", "thunder-hit", [heaveStones(26), toss("shard", "center", "ball", 44, 8, 0.13)]),
   "healing-word": buildHealing(),
-  /// Слово на видиху: тепла хмарка подиху пливе від губ заклинача й дорогою ділиться, кожен вбирає її губами й грудьми, шкіра рожевіє, а бруд і засохла кров осипаються з одягу додолу.
-  "mass-healing-word": present("voice", paint("#fff2e0", "#f4b46a", "#54402f", "#1c140e"), [
-    gather(0.12, 10), breath("source", "across", 0.5, 950, { from: "start", at: 60 }),
-    onHit(overgrow("whole", "skin", 0.2, 2300, { at: 120, opensMs: 900, glow: 0.06, matter: "flush", palette: paint("#ffe0bc", "#d99a78", "#a85a44", "#2a0f0a") })),
-    onHit(overgrow("islands", "clothes", 0.5, 1100, { opensMs: 60, glow: 0 })), react("shake", 0.45, 750, { at: 450 }),
-    ...[450, 620, 820].map((at) => onHit(toss("grain", "targets", "ball", 13, 1.1, 0.06, { at, lasts: 1300, pull: 6, tint: "edge" }))),
-    onHit(toss("grain", "targets", "ball", 30, 1, 0.03, { at: 500, lasts: 1300, pull: 6, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.5, 1300, 300), at: 950 }),
-    onHit(lightUp("targets", 0.8, 2.4, 1700, { at: 200 })),
-  ], [say("heal-breath", "source", 0.5, { from: "start", at: 40 }), say("heal-breath", "targets", 0.6)], 850),
+  "mass-healing-word": buildHealing(),
   "mass-cure-wounds": buildHealing([leave("light", "center", null, 1700, 600)]),
 };
 
