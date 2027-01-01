@@ -1,4 +1,4 @@
-import type { CirclesStep, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
+import type { CirclesStep, EffectPresentation, EffectStep, FigureStep, PropStep } from "../effect-steps";
 import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, puff, rift, say, thread, toss, drape, pour, prop, grow, overgrow, summon, wind, standAt } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
@@ -34,26 +34,26 @@ const WAVE_CRESTS = [
 ] as const;
 
 /// Кожна фаза — губи стулені чи розкриті; фази перекриваються, щоб рот не блимав.
-const LIP_PHASES = [[500, false], [1400, true], [2300, false], [3200, true], [4100, false], [5200, false]] as const;
-const TOOTH_TURNS = [-0.46, -0.15, 0.15, 0.46] as const;
-const LIPS_SIZE = 1.6;
-const moveLips = () => LIP_PHASES.slice(0, -1).flatMap(([at, isOpen], index) => {
-  const lasts = LIP_PHASES[index + 1][0] - at + 250, gap = isOpen ? 0.28 : 0;
-  const held = { at, turn: 0, motion: "open", opensMs: 1, ends: "melt" } as const;
-  const lip = (form: "upper-lip" | "lower-lip", lift: number) => prop(form, "wood", "center", "body", LIPS_SIZE, lasts, { ...held, radius: 0.85, lift, glow: 0.3, tint: "body", trim: "body" });
+const LIP_PHASES = [[450, 0.24], [800, 0], [1050, 0.34], [1450, 0], [2200, 0.3], [2600, 0], [2850, 0.38], [3300, 0], [5300, 0]] as const;
+const TOOTH_TURNS = [-0.34, -0.11, 0.11, 0.34] as const;
+const LIPS_SIZE = 1.2, JUG_SIZE = 2.1;
+/// Ручка зсуває черево глека вбік від його середини.
+const BELLY_TURN = -0.2;
+const moveLips = () => LIP_PHASES.slice(0, -1).flatMap(([at, gap], index) => {
+  const lasts = LIP_PHASES[index + 1][0] - at + 40;
+  const held = { at, turn: BELLY_TURN, motion: "open", opensMs: 1, ends: "melt" } as const;
+  const lip = (form: "upper-lip" | "lower-lip", lift: number) => prop(form, "wood", "center", "body", LIPS_SIZE, lasts, { ...held, radius: 0.78, lift, glow: 0.3, tint: "body", trim: "body" });
   const hollow = (points: "up" | "down", lift: number) => prop("lower-lip", "stone", "center", "body", LIPS_SIZE * 0.9, lasts, { ...held, radius: 0.7, lift, points, tint: "dark", trim: "dark" });
-  const tooth = (points: "up" | "down", lift: number) => (turn: number) => prop("thorn", "bone", "center", "body", 0.28, lasts, { ...held, turn, radius: 0.84, lift, points, tint: "core", trim: "core" });
-  const inside = isOpen ? [hollow("down", 0.2), hollow("up", -0.2), ...TOOTH_TURNS.map(tooth("down", gap - 0.08)), ...TOOTH_TURNS.map(tooth("up", 0.06 - gap))] : [];
+  const tooth = (points: "up" | "down", lift: number) => (turn: number) => prop("thorn", "bone", "center", "body", 0.21, lasts, { ...held, turn: BELLY_TURN + turn, radius: 0.76, lift, points, tint: "core", trim: "core" });
+  const inside = gap ? [hollow("down", 0.15), hollow("up", -0.15), ...TOOTH_TURNS.map(tooth("down", gap - 0.06)), ...TOOTH_TURNS.map(tooth("up", 0.05 - gap))] : [];
   return [...inside, lip("upper-lip", 0.105 * LIPS_SIZE + gap), lip("lower-lip", -0.13 * LIPS_SIZE - gap)];
 });
 
 const CLUB_LEAVES = [{ turn: 0.8, lift: 0.34 }, { turn: 2.9, lift: 0.52 }, { turn: 4.9, lift: 0.44 }] as const;
 
-const SKY_LETTERS = [{ form: "cloud-a", aside: -1.05, lift: 0.05, at: 0 }, { form: "cloud-be", aside: 0.05, lift: 0.22, at: 850 }, { form: "cloud-ve", aside: 1.1, lift: 0.1, at: 1700 }] as const;
-const writeLetter = ({ form, aside, lift, at }: (typeof SKY_LETTERS)[number]): EffectStep[] => [
-  prop(form, "snow", "center", "overhead", 1.05, 5600 - at, { ...standAt(aside, 1.9), at, lift, motion: "open", opensMs: 650, tint: "core", trim: "body", glow: 0.3 }),
-  { ...toss("grain", "center", "swirl", 24, 1.4, 0.03, { at, lasts: 900, pull: -1.5, tint: "core" }) },
-];
+const SKY_WORDS = [["cloud-a", 0], ["cloud-be", 850], ["cloud-ve", 1700]] as const;
+const writeSkyWord = ([form, at]: (typeof SKY_WORDS)[number]): PropStep =>
+  prop(form, "snow", "center", "overhead", 5.4, 5600 - at, { at, turn: 0, radius: 2.4, lift: -1.25, motion: "open", opensMs: 900, tint: "core", trim: "body", glow: 0.45 });
 const FURROW_SIZES = [0.46, 0.6, 0.5, 0.64, 0.48, 0.56] as const;
 const FURROWS = [-0.75, 0, 0.75].flatMap((ahead, row) => FURROW_SIZES.map((_, index) => ({
   ahead: ahead + (index % 2 ? 0.05 : -0.04), aside: -1.1 + index * 0.44, at: row * 280 + index * 150, size: FURROW_SIZES[(index + row * 2) % FURROW_SIZES.length],
@@ -85,12 +85,12 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   // needs form: lips
   "magic-mouth": present("cast", LIPS, [
     gather(0.12, 10),
-    prop("coin", "stone", "center", "body", 2, 5400, { turn: 0, radius: 0.45, motion: "open", opensMs: 500, tint: "edge", trim: "edge" }),
+    prop("jug", "stone", "center", "ground", JUG_SIZE, 5400, { turn: 0, motion: "open", opensMs: 450, tint: "edge", trim: "dark" }),
     ...moveLips(),
-    ...[1400, 3200].map((at) => toss("grain", "center", "ball", 24, 1.6, 0.05, { at, lasts: 900, pull: 3, tint: "core" })),
-    ...[1400, 3200].map((at) => ({ ...lightUp("center", 2.4, 3.5, 500), at })),
+    ...[1050, 2850].map((at) => toss("grain", "center", "ball", 24, 1.6, 0.05, { at, lasts: 900, pull: 3, tint: "core" })),
+    ...[1050, 2850].map((at) => ({ ...lightUp("center", 2.4, 3.5, 500), at })),
     { ...leave("dust", "center", 1.3, 3200, 700), at: 500 },
-  ], [say("step-stone", "center", 0.6), say("mock-voice", "center", 0.6, { at: 1400 }), say("mock-voice", "center", 0.6, { at: 3200 })]),
+  ], [say("step-stone", "center", 0.6), say("mock-voice", "center", 0.6, { at: 1050 }), say("mock-voice", "center", 0.6, { at: 2850 })]),
 
   "magic-stone": { ...present("touch", PEBBLE, [
     gather(0.1, 10),
@@ -172,10 +172,9 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
     summon("wolf", "veil", "center", 1.15, 4200, { at: 500, opensMs: 1700, glow: 0.45 }),
     { ...lightUp("center", 1.4, 3, 2600), at: 1400 },
   ], [say("veil-fall", "center", 0.35)]),
-  // waits for cloud-shaped letters
   "skywrite": present("cast", SKY, [
     gather(0.12, 10),
-    ...SKY_LETTERS.flatMap(writeLetter),
+    ...SKY_WORDS.map(writeSkyWord),
   ], [say("mist-out", "center", 0.6), say("mist-out", "center", 0.4, { at: 1150 })]),
   "snare": present("touch", FILAMENT, [
     gather(0.1, 10),

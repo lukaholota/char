@@ -6,21 +6,28 @@ export const PROP_FORMS = [
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
 
-type Stroke = readonly (readonly [number, number])[];
-const CLOUD_STROKES = {
-  "cloud-a": [[[-0.32, -0.5], [0, 0.5], [0.32, -0.5]], [[-0.17, -0.12], [0.17, -0.12]]],
-  "cloud-be": [[[0.26, 0.5], [-0.22, 0.5], [-0.22, -0.5], [0.12, -0.5], [0.28, -0.36], [0.28, -0.1], [0.12, 0.04], [-0.22, 0.04]]],
-  "cloud-ve": [[[-0.22, -0.5], [-0.22, 0.5], [0.1, 0.5], [0.24, 0.36], [0.22, 0.16], [0.08, 0.04], [-0.22, 0.04]], [[0.08, 0.04], [0.28, -0.12], [0.28, -0.36], [0.12, -0.5], [-0.22, -0.5]]],
-} satisfies Record<string, readonly Stroke[]>;
+/// Три слова курсивом в одному рядку спільного полотна. Кожна буква — петля, а її висота дає виносний елемент угору чи, відʼємна, вниз.
+const CLOUD_WORDS = { "cloud-a": [0.36, 0.17, 0.18, 0.34, 0.17], "cloud-be": [0.19, -0.24, 0.18, 0.32], "cloud-ve": [0.34, 0.17, 0.16, -0.22, 0.2] } as const;
+export type CloudWord = keyof typeof CLOUD_WORDS;
+const WORD_WIDE = 0.28;
+/// Невидимі кути полотна: з ними всі три слова мають одну рамку й стають кожне на своє місце в рядку.
+const CLOUD_CORNERS = [{ x: -0.5, y: 0.11, z: 0, radius: 0.0004 }, { x: 0.5, y: -0.075, z: 0, radius: 0.0004 }] as const;
 export type CloudPuff = { x: number; y: number; z: number; radius: number };
-export function listCloudPuffs(letter: keyof typeof CLOUD_STROKES): CloudPuff[] {
-  const strokes: readonly Stroke[] = CLOUD_STROKES[letter];
-  const spots = strokes.flatMap((stroke) => stroke.slice(1).flatMap(([x, y], index) => {
-    const [fromX, fromY] = stroke[index];
-    const steps = Math.ceil(Math.hypot(x - fromX, y - fromY) / 0.085);
-    return Array.from({ length: steps + 1 }, (_, step) => [fromX + ((x - fromX) * step) / steps, fromY + ((y - fromY) * step) / steps]);
-  }));
-  return spots.map(([x, y], at) => ({ x: x + Math.sin(at * 5.3) * 0.018, y: y + Math.sin(at * 3.1) * 0.018, z: Math.sin(at * 2.2) * 0.03, radius: 0.07 + 0.028 * Math.abs(Math.sin(at * 1.7)) }));
+export function traceCloudWord(word: CloudWord): (readonly [number, number])[] {
+  const heights = CLOUD_WORDS[word], left = Object.keys(CLOUD_WORDS).indexOf(word) * 0.36 - 0.5;
+  return Array.from({ length: heights.length * 24 + 1 }, (_, step) => {
+    const along = step / 24, turn = along * Math.PI * 2;
+    return [left + (WORD_WIDE * (along + 0.3 * Math.sin(turn))) / heights.length, (WORD_WIDE * heights[Math.min(heights.length - 1, Math.floor(along))] * (1 - Math.cos(turn))) / 2] as const;
+  });
+}
+export function listCloudPuffs(word: CloudWord): CloudPuff[] {
+  const spots: (readonly [number, number])[] = [];
+  for (const spot of traceCloudWord(word)) {
+    const last = spots.at(-1);
+    if (!last || Math.hypot(spot[0] - last[0], spot[1] - last[1]) >= 0.015) spots.push(spot);
+  }
+  const puffs = spots.map(([x, y], at) => ({ x: x + Math.sin(at * 5.3) * 0.0015, y: y + Math.sin(at * 3.1) * 0.0015, z: Math.sin(at * 2.2) * 0.004, radius: 0.005 + 0.007 * Math.abs(Math.sin(at * 1.7)) }));
+  return [...puffs, ...CLOUD_CORNERS];
 }
 export const findClodBump = (x: number, y: number, z: number): number => 1 + 0.34 * Math.sin(x * 9 + 2) * Math.sin(y * 7 + 1) + 0.22 * Math.sin(z * 8 + x * 5);
 /// Частини накладок на тіло; окремо їх не ставлять, лише набором із plate-sets.ts.

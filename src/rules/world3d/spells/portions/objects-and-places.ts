@@ -49,14 +49,16 @@ const REWRITTEN_GLYPHS = ["bone", "ring", "chevron", "rune"] as const;
 const SCRIPT_PHASES = [0, 1, 2, 3, 4] as const;
 /// Знаки повзуть зі сплутаних місць у рівні рядки й на півдорозі стають іншою азбукою.
 const SCRIPT_TURN = 0.45;
+const SCRIPT_SCALE = 1.45;
+const SCRIPT_FRONT = 0.22 * SCRIPT_SCALE;
 const writeGlyph = (cell: number): PropStep[] => SCRIPT_PHASES.map((phase) => {
   const astray = 1 - phase / (SCRIPT_PHASES.length - 1);
   const isRewritten = phase > 2;
   const form = (isRewritten ? REWRITTEN_GLYPHS : JUMBLED_GLYPHS)[(cell * 3 + Math.floor(cell / 4)) % 4];
-  const side = ((cell % 4) - 1.5) * 0.22 + (((cell * 7 + 3) % 11) - 5) * 0.05 * astray;
-  const rise = (1.5 - Math.floor(cell / 4)) * 0.28 + (((cell * 5 + 1) % 9) - 4) * 0.055 * astray;
+  const side = (((cell % 4) - 1.5) * 0.22 + (((cell * 7 + 3) % 11) - 5) * 0.05 * astray) * SCRIPT_SCALE;
+  const rise = ((1.5 - Math.floor(cell / 4)) * 0.28 + (((cell * 5 + 1) % 9) - 4) * 0.055 * astray) * SCRIPT_SCALE;
   const tint = isRewritten ? "body" : "dark";
-  return prop(form, "cloth", "center", "body", 0.19, phase === 4 ? 1700 : 900, { at: 400 + phase * 700, turn: SCRIPT_TURN + Math.atan2(side, 0.22), radius: Math.hypot(side, 0.22), lift: 0.75 + rise, points: form === "bone" ? "along" : "up", motion: phase === 4 ? "hang" : "tremble", opensMs: 100, tint, trim: tint });
+  return prop(form, isRewritten ? "light" : "cloth", "center", "body", 0.19 * SCRIPT_SCALE, phase === 4 ? 1700 : 900, { at: 400 + phase * 700, turn: SCRIPT_TURN + Math.atan2(side, SCRIPT_FRONT), radius: Math.hypot(side, SCRIPT_FRONT), lift: 0.75 + rise, points: form === "bone" ? "along" : "up", motion: phase === 4 ? "hang" : "tremble", opensMs: 100, tint, trim: tint, glow: isRewritten ? 0.7 : 0 });
 });
 
 const FEAST = [
@@ -280,9 +282,9 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("missile-note", 0.4, 900), hear("missile-note", 0.45, 1900), hear("missile-note", 0.5, 2900)]), castFrom: "palm" },
 
   "illusory-script": stage("touch", paint("#fbf0d8", "#7a2ac8", "#3fc8b8", "#241a34"), [
-    prop("scroll", "bone", "center", "body", 1.6, 5000, { turn: SCRIPT_TURN, lift: 0.75, tint: "core", trim: "edge", motion: "open", opensMs: 450 }),
+    prop("scroll", "bone", "center", "body", 1.6 * SCRIPT_SCALE, 5000, { turn: SCRIPT_TURN, lift: 0.75, tint: "core", trim: "edge", motion: "open", opensMs: 450 }),
     ...[...Array(16).keys()].flatMap(writeGlyph),
-    ...(["rune", "chevron", "crescent"] as const).map((form, index) => prop(form, "light", "center", "body", 0.46, 3400, { at: 1500 + index * 250, count: 2, radius: 1.15 + index * 0.1, turns: 0.3, turn: index * 1.05, lift: index * 0.5 + 0.2, tint: "edge", trim: "body", glow: 1, opensMs: 500 })),
+    ...(["rune", "chevron", "crescent"] as const).map((form, index) => prop(form, "light", "center", "body", 0.46, 3400, { at: 1500 + index * 250, count: 2, radius: 1.6 + index * 0.1, turns: 0.3, turn: index * 1.05, lift: index * 0.5 + 0.2, tint: "edge", trim: "body", glow: 1, opensMs: 500 })),
     { ...lightUp("center", 1.8, 3, 2600), at: 1500 },
   ], [hear("veil-fall", 0.55), hear("weave-hum", 0.35, 1900)]),
 

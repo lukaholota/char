@@ -5,7 +5,7 @@ import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/
 
 const EDITIONS: readonly Ruleset[] = ["RULES_2014", "RULES_2024"];
 const LIMITS: { [Kind in EffectStepKind]?: Record<string, readonly [number, number]> } = {
-  prop: { size: [0.06, 2], count: [1, 16], radius: [0, 2.5], glow: [0, 1], lasts: [900, 8000] },
+  prop: { size: [0.06, 6], count: [1, 16], radius: [0, 2.5], glow: [0, 1], lasts: [250, 8000] },
   plates: { opensMs: [500, 1500], glow: [0, 1], lasts: [1800, 8000] },
   swarm: { amount: [60, 2000], size: [0.04, 0.14], height: [0.8, 3], whirls: [1, 6] },
   ribbon: { count: [1, 6], radius: [0.45, 1.3], width: [0.06, 0.3], turns: [0.2, 1.2] },

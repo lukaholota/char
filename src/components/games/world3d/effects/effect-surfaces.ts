@@ -103,9 +103,10 @@ void main(){
     color=behind*(cover-vBody.a)+vBody.rgb*vBody.a*(air*.7+.25)+air*(sheen*.16+ripple*.45)+vEdge.rgb*lip*(.5+.5*air);
     if(isDome&&vEdge.w>0.){ float skim=pow(1.-abs(dot(normalize(cross(dFdx(vWorld),dFdy(vWorld))),normalize(cameraPosition-vWorld))),2.)*vEdge.w; cover=min(.95,cover+skim*.55); color+=mix(vBody.rgb,vEdge.rgb,.5)*skim*(.45+.4*air); }
   } else {
-    /// Кожне полотно фарбує лише свою сьому висоти, тож сім шарів коштують як одне.
-    const vec3 HUES[7]=vec3[7](${HUES}); float band=look-9., share=(1.-vUv.y)*7.-band; if(share<-.06||share>1.06) discard;
-    float line=smoothstep(.11,.02,min(abs(share),abs(share-1.))); float flow=.5+.5*sin(m.x*1.1+share*1.4-t*2.2+band*1.7);
-    cover=vBody.a*side*(.75+.4*n.x+.2*flow+.4*line); color=HUES[int(band+.5)]*cover*(1.+.5*flow+1.2*line+2.*lead);
+    /// Сім завіс світла одна за одною: кожна має свій гребінь на своїй висоті й звисає з нього трохи більше ніж на ярус, тож накладання майже не дорожче за один шар.
+    const vec3 HUES[7]=vec3[7](${HUES}); float band=look-9.;
+    float wave=.022*sin(m.x*1.5-t*1.7+band*1.9)+.012*sin(m.x*3.9+t*2.4+band*4.), share=((6.65-band)/7.+wave-vUv.y)*7.; if(share<-.06||share>1.3) discard;
+    float line=smoothstep(.2,.02,abs(share-.14)), veil=share>.14?1.-(share-.14)/1.16:0.; float ray=pow(.5+.5*sin(m.x*6.+2.2*sin(m.x*1.7+t*1.4+band*2.3)),2.);
+    cover=side*min(.92,2.*vBody.a*(.82*line+veil*(.28+.34*ray+.2*(n.x-.5)))); color=HUES[int(band+.5)]*cover*(1.15+.55*line+.5*ray+2.*lead)+vec3(.22)*line*line*ray*side;
   }
   cover*=fade; color*=fade; if(cover<.006&&max(color.r,max(color.g,color.b))<.006) discard; gl_FragColor=vec4(color,cover); }`;

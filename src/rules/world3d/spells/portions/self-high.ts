@@ -6,7 +6,7 @@ const EYE_SIZE = 1.5;
 const EYE_HEIGHT = 0.6;
 const openEye = ([at, lasts, gap]: readonly [number, number, number]): EffectStep[] => {
   const held = { at, turn: 0, motion: "open", opensMs: 120, ends: "melt" } as const;
-  const lid = (points: "up" | "down", side: 1 | -1) => prop("lower-lip", "metal", "source", "overhead", EYE_SIZE, lasts, { ...held, radius: 0.12, points, lift: EYE_HEIGHT - EYE_SIZE / 2 + side * (0.13 * EYE_SIZE + gap), tint: "edge", trim: "body", glow: 0.7 });
+  const lid = (points: "up" | "down", side: 1 | -1) => prop("lower-lip", "metal", "source", "overhead", EYE_SIZE, lasts, { ...held, radius: 0.12, points, lift: EYE_HEIGHT - EYE_SIZE / 2 + side * (0.13 * EYE_SIZE + gap), tint: "dark", trim: "body", glow: 0.35 });
   return [lid("down", 1), lid("up", -1)];
 };
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
@@ -101,16 +101,16 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(300, leave("ring", "source", 1.8, 2200, 1200)),
     burst("source", "rise", 40, 0.5, { at: 400, lasts: 2800, pull: -0.2, size: 0.03, tint: "core" }),
   ]),
-  eyebite: stage("aura", paint("#f4d8ff", "#c040ff", "#4a1470", "#08000c"), [say("psychic-hit", "source", 0.5, { at: 600 }), say("necrotic-hit", "source", 0.4)], [
+  eyebite: stage("aura", paint("#c79cf0", "#521486", "#230838", "#040008"), [say("psychic-hit", "source", 0.5, { at: 600 }), say("necrotic-hit", "source", 0.4)], [
     ...([[0, 950, -0.06], [700, 3600, 0.08]] as const).flatMap(openEye),
     prop("coin", "stone", "source", "overhead", 0.66, 3600, { at: 700, turn: 0, motion: "open", opensMs: 300, lift: EYE_HEIGHT - 0.33, tint: "dark", trim: "dark" }),
     prop("orb", "light", "source", "overhead", 0.48, 3600, { at: 800, turn: 0, radius: 0.1, motion: "open", opensMs: 350, lift: EYE_HEIGHT - 0.24, tint: "body", trim: "core", glow: 1 }),
     prop("shard", "stone", "source", "overhead", 0.56, 3600, { at: 900, turn: 0, radius: 0.36, motion: "open", opensMs: 350, lift: EYE_HEIGHT - 0.28, tint: "dark", trim: "dark" }),
-    puff("murk", "source", 0.9, 4200, 500, { strength: 0.25 }),
+    puff("murk", "source", 1.3, 4200, 500, { strength: 0.6 }),
     burst("source", "fan", 60, 3.4, { at: 900, lasts: 900, pull: 1, size: 0.06, tint: "body" }),
     wind("front", "source", 2, 3.2, 0.34, 1200, { at: 950, opensMs: 600, to: 1.1, tint: "body" }),
     leave("pool", "source", 1.4, 4000, 700),
-    lightUp("source", 3.5, 5, 2600, { at: 900 }),
+    lightUp("source", 1.4, 5, 2600, { at: 900 }),
   ]),
   "find-the-path": stage("aura", paint("#ffd44c", "#fffce4", "#9a9486", "#4a453c"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
     ...PATH_STONES.map(layStone),

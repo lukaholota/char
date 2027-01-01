@@ -23,17 +23,14 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
     later(jerksAt, toss("grain", "center", "rise", 8, 2.2, 0.05, { lasts: 700, pull: 8, tint: "edge" })),
   ];
 };
-/// Чотири стихійні вогники плетуться коло ніг: кожен — голова з двома меншими слідом.
-type Spirit = { form: "shard" | "orb" | "snowball" | "crescent"; matter: "light" | "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number };
-const MINOR_SPIRITS: readonly Spirit[] = [
-  { form: "shard", matter: "light", size: 0.8, turn: 0, lift: -0.25, tint: "body", trim: "core", glow: 1 },
-  { form: "snowball", matter: "stone", size: 0.66, turn: 1.57, lift: -0.55, tint: "dark", trim: "body", glow: 0.35 },
-  { form: "orb", matter: "light", size: 0.58, turn: 3.14, lift: -0.15, tint: "edge", trim: "core", glow: 1 },
-  { form: "crescent", matter: "light", size: 0.8, turn: 4.71, lift: -0.4, tint: "core", trim: "core", glow: 1 },
-];
-const SPIRIT_TAIL = [[0, 1], [-0.28, 0.62], [-0.5, 0.4]] as const;
-const weaveSpirit = ({ form, matter, size, turn, lift, tint, trim, glow }: Spirit, index: number) =>
-  SPIRIT_TAIL.map(([behind, share]) => prop(form, matter, "source", "body", size * share, 4400, { at: index * 120, turn: turn + behind, turns: 0.5, radius: 1.15, lift, motion: "open", opensMs: 450, ends: "break", tint, trim, glow }));
+const MINOR_ELEMENTALS = [
+  { form: "flame", matter: "fire", tall: 1.7, aside: -1.5, ahead: 0.2, palette: paint("#fff0c2", "#ff7a1c", "#c22a06", "#4d4139") },
+  { form: "golem", matter: "stone", tall: 1.8, aside: -0.3, ahead: 1.5, palette: paint("#d8c49a", "#8a6a44", "#5a4430", "#2a1e12") },
+  { form: "flame", matter: "wisp", tall: 1.6, aside: 0.5, ahead: -0.9, palette: paint("#f4fcff", "#38b4ff", "#1462d8", "#0a2a5a") },
+  { form: "shade", matter: "smoke", tall: 1.6, aside: 1.5, ahead: 0.2, palette: paint("#ffffff", "#dce6ee", "#aabccc", "#8898a8") },
+] as const;
+const raiseElemental = ({ aside, ahead, tall, form, matter, palette }: (typeof MINOR_ELEMENTALS)[number], index: number) =>
+  limb(form, matter, "center", tall, 4400 - index * 250, { at: 150 + index * 250, opensMs: 800, aside, ahead, turn: aside * 0.3, glow: 0.7, palette });
 const DELERIUM_CRYSTALS = [
   { turn: 1.57, radius: 0.22, size: 0.85, up: 0, at: 0 }, { turn: -1.57, radius: 0.22, size: 0.75, up: 0, at: 80 },
   { turn: 0, radius: 0.05, size: 0.95, up: 0.55, at: 350 }, { turn: 2.4, radius: 0.18, size: 0.65, up: 0.85, at: 500 }, { turn: -0.9, radius: 0.2, size: 0.5, up: 0.9, at: 600 },
@@ -72,12 +69,11 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("ring", "center", 1.3, 2600, 700), circle("sigil", "center", 0.6, 0, 1, 2600), circle("wrap", "center", 0.75, 0, 3, 2600),
   ]),
   "conjure-minor-elementals": arrive(paint("#fff6dc", "#ff8a1e", "#30b8ff", "#6a4424"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
-    ...MINOR_SPIRITS.flatMap(weaveSpirit),
-    wind("spiral", "source", 2, 1.15, 0.2, 4200, { to: 0.6, turns: 1.2, opensMs: 900, tint: "body" }),
-    wind("rings", "source", 2, 1.2, 0.16, 4200, { at: 300, opensMs: 800, tint: "edge" }),
-    toss("grain", "source", "swirl", 60, 2.2, 0.06, { lasts: 3400, pull: -0.1, tint: "core" }),
-    leave("ring", "source", 1.6, 4200, 600),
-    later(200, lightUp("source", 4, 5, 3600)),
+    ...MINOR_ELEMENTALS.map(raiseElemental),
+    wind("rings", "center", 2, 1.3, 0.16, 4200, { at: 300, opensMs: 800, tint: "edge" }),
+    toss("grain", "center", "swirl", 60, 2.2, 0.06, { lasts: 3400, pull: -0.1, tint: "core" }),
+    leave("ring", "center", 2.2, 4200, 600),
+    later(200, lightUp("center", 3, 5, 3600)),
   ]),
   "conjure-woodland-beings": arrive(paint("#c9b98a", "#7c5f42", "#6f8f42", "#2c2618"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
     ...([[0, 0.6, 2.05, 0], [-1.15, -0.5, 1.6, 300], [1.35, -0.2, 1.75, 550]] as const).map(([aside, ahead, tall, at]) => limb("dryad", "hide", "center", tall, 4600 - at, { at, opensMs: 1000, aside, ahead, turn: aside * 0.35, glow: 0.25 })),
