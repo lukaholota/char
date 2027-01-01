@@ -1,5 +1,5 @@
-import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, puff, rift, say, thread, toss, drape, pour, prop, grow, overgrow, summon, wind } from "../presentation-parts";
+import type { CirclesStep, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
+import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, puff, rift, say, thread, toss, drape, pour, prop, grow, overgrow, summon, wind, standAt } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
@@ -49,8 +49,19 @@ const moveLips = () => LIP_PHASES.slice(0, -1).flatMap(([at, isOpen], index) => 
 
 const CLUB_LEAVES = [{ turn: 0.8, lift: 0.34 }, { turn: 2.9, lift: 0.52 }, { turn: 4.9, lift: 0.44 }] as const;
 
-const WORDS = [[-2.3, -1.95, -1.6, -1.25], [-0.75, -0.4, -0.05, 0.3, 0.65], [1.2, 1.55, 1.9, 2.25]] as const;
-const SKY_SCRIPT = WORDS.flatMap((word) => word.map((across, index) => ({ across, lift: index % 2 ? 0.55 : index % 3 ? 0.95 : 0.7 })));
+const SKY_LETTERS = [{ form: "cloud-a", aside: -1.05, lift: 0.05, at: 0 }, { form: "cloud-be", aside: 0.05, lift: 0.22, at: 850 }, { form: "cloud-ve", aside: 1.1, lift: 0.1, at: 1700 }] as const;
+const writeLetter = ({ form, aside, lift, at }: (typeof SKY_LETTERS)[number]): EffectStep[] => [
+  prop(form, "snow", "center", "overhead", 1.05, 5600 - at, { ...standAt(aside, 1.9), at, lift, motion: "open", opensMs: 650, tint: "core", trim: "body", glow: 0.3 }),
+  { ...toss("grain", "center", "swirl", 24, 1.4, 0.03, { at, lasts: 900, pull: -1.5, tint: "core" }) },
+];
+const FURROW_SIZES = [0.46, 0.6, 0.5, 0.64, 0.48, 0.56] as const;
+const FURROWS = [-0.75, 0, 0.75].flatMap((ahead, row) => FURROW_SIZES.map((_, index) => ({
+  ahead: ahead + (index % 2 ? 0.05 : -0.04), aside: -1.1 + index * 0.44, at: row * 280 + index * 150, size: FURROW_SIZES[(index + row * 2) % FURROW_SIZES.length],
+})));
+const raiseClod = ({ aside, ahead, at, size }: (typeof FURROWS)[number], index: number): EffectStep[] => [
+  prop("clod", "stone", "center", "ground", size, 5200 - at, { ...standAt(aside, ahead), at, lift: -size * 0.22, motion: "open", opensMs: 320, tint: index % 3 ? "body" : "edge", trim: "dark" }),
+  ...(index % 6 ? [] : [toss("grain", "center", "rise", 24, 2, 0.06, { at, lasts: 1100, pull: 9, tint: "edge" })]),
+];
 
 export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "light": present("touch", LAMP, [
@@ -133,11 +144,10 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   ], [say("mist-in", "center", 0.35), say("step-gravel", "center", 0.4, { at: 900 })]),
   "mold-earth": present("cast", FURROW, [
     gather(0.12, 10),
-    drape("rock", "plate", "center", 3.2, 3.2, 4600, { motion: "roll", bend: 0.24, turn: 0.5, opacity: 0.95 }),
-    toss("grain", "center", "rise", 60, 2, 0.07, { lasts: 1400, pull: 9, tint: "edge" }),
+    ...FURROWS.flatMap(raiseClod),
     toss("grain", "center", "ball", 40, 1.6, 0.05, { at: 900, lasts: 1200, pull: 8, tint: "dark" }),
-    { ...leave("dust", "center", 2.2, 3600, 700), at: 300 },
-  ], [say("step-gravel", "center", 0.8), say("step-gravel", "center", 0.6, { at: 500 })]),
+    { ...leave("dust", "center", 1.6, 3600, 700), at: 300 },
+  ], [say("step-gravel", "center", 0.8), say("step-gravel", "center", 0.6, { at: 500 }), say("step-gravel", "center", 0.5, { at: 1000 })]),
   "rope-trick": present("touch", ROPE, [
     gather(0.12, 10),
     thread("coil", "center", 3, 0.036, 4200, { radius: 0.036, tall: 2.25, opensMs: 700, glow: 0.6 }),
@@ -165,9 +175,8 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   // waits for cloud-shaped letters
   "skywrite": present("cast", SKY, [
     gather(0.12, 10),
-    ...SKY_SCRIPT.map(({ across, lift }, index) => prop("snowball", "snow", "center", "overhead", 0.42 + (index % 3) * 0.07, 5200 - index * 190, { at: 300 + index * 190, turn: Math.sign(across) * Math.PI / 2, radius: Math.abs(across), lift, motion: "open", opensMs: 500, tint: "core", trim: "body", ends: "melt" })),
-    puff("mist", "center", 2.4, 3600, 900, { strength: 0.35, swirl: 0.4, lean: 0 }),
-  ], [say("mist-out", "center", 0.6)]),
+    ...SKY_LETTERS.flatMap(writeLetter),
+  ], [say("mist-out", "center", 0.6), say("mist-out", "center", 0.4, { at: 1150 })]),
   "snare": present("touch", FILAMENT, [
     gather(0.1, 10),
     circle("sigil", "center", 1.2, 0, 1, 600),

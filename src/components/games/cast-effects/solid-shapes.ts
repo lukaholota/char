@@ -1,4 +1,4 @@
-import { PLATE_SHAPES, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
+import { findClodBump, listCloudPuffs, PLATE_SHAPES, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 export type Point = readonly [x: number, y: number, z: number];
 /// block — тесаний камінь мурування: рівні боки, щоб сусіди сходилися впритул; drum — барабан колони, cone — гострий дах.
@@ -78,6 +78,7 @@ function joinRings(rings: readonly (readonly Point[])[], isLooped = false): Poin
 /// Рівень леза — [висота, півширина, півтовщина].
 const loft = (role: SolidRole, rings: readonly Point[], from: number): Part => [role, joinRings(rings.map(([y, wide, deep]) => [[wide, y + from, 0], [0, y + from, deep], [-wide, y + from, 0], [0, y + from, -deep]]))];
 const turnProfile = (role: SolidRole, points: readonly Flat[], around = 16): Part => [role, joinRings(points.map(([radius, y]) => Array.from({ length: around }, (_, at): Point => [Math.sin(at / around * TURN) * radius, y, Math.cos(at / around * TURN) * radius])))];
+const puffLetter = (letter: Parameters<typeof listCloudPuffs>[0]): Part[] => listCloudPuffs(letter).map(({ x, y, z, radius }) => move(ball("main", radius, [3, 6]), [x, y, z]));
 const rod = (role: SolidRole, long: number, top: number, bottom = top): Part => turnProfile(role, [[bottom, -long / 2], [top, long / 2]], 6);
 const ball = (role: SolidRole, radius: number, [rows, around] = [4, 8]): Part => turnProfile(role, Array.from({ length: rows + 1 }, (_, row): Flat => [Math.sin(row / rows * Math.PI) * radius, Math.cos(row / rows * Math.PI) * radius]), around);
 /// Обідок лежить у площині лиця.
@@ -161,6 +162,13 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   scythe: () => [tube("grip", [[0, 0, 0], [0.03, 0.35, 0], [-0.02, 0.7, 0], [0.02, 0.98, 0]], 0.014), move(rod("trim", 0.08, 0.024), [0.02, 0.96, 0]), move(sickle(0.55, [-0.03, 1.2], 0.1), [0.02, 0.41, 0])],
   shield: () => [sheet("main", 8, 8, placeHeater), tube("trim", [[-0.4, 0.5, 0], [-0.4, 0.05, 0], [-0.24, -0.3, 0.05], [0, -0.5, 0.08], [0.24, -0.3, 0.05], [0.4, 0.05, 0], [0.4, 0.5, 0]], 0.028), move(ball("trim", 0.09), [0, 0.06, 0.12])],
   log: stackLogs,
+  clod: () => [bend(ball("main", 0.5, [4, 7]), ([x, y, z]) => { const bump = findClodBump(x, y, z); return [x * bump, y * bump * 0.75, z * bump]; })],
+  parcel: () => [bar("main", 0.92, 0.6, 0.68), bar("trim", 0.06, 0.63, 0.71), bar("trim", 0.95, 0.06, 0.71), bar("trim", 0.95, 0.63, 0.06), ...[-1, 1].map((side) => move(lean(hoop("trim", 0.08, 0.022), side * 0.7), [side * 0.07, 0.36, 0.06]))],
+  chain: () => [-0.33, -0.11, 0.11, 0.33].map((height, at) => move(twist(bend(hoop("main", 0.11, 0.036), ([x, y, z]) => [x, y * 1.5, z]), (at % 2) * (Math.PI / 2)), [0, height, 0])),
+  padlock: () => [move(bar("main", 0.68, 0.5, 0.24), [0, -0.22, 0]), tube("trim", [[-0.21, 0.02, 0], [-0.22, 0.3, 0], [0, 0.46, 0], [0.22, 0.3, 0], [0.21, 0.02, 0]], 0.065), move(ball("trim", 0.07, [4, 8]), [0, -0.18, 0.12]), ...[-0.44, -0.01].map((height) => move(bar("trim", 0.72, 0.055, 0.28), [0, height, 0]))],
+  "cloud-a": () => puffLetter("cloud-a"),
+  "cloud-be": () => puffLetter("cloud-be"),
+  "cloud-ve": () => puffLetter("cloud-ve"),
   ray: () => [splinter("main", [[-0.5, 0.003], [0.18, 0.042], [0.5, 0.001]], 5)],
   shard: () => [splinter("main", [[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0.001]], 5)],
   star: () => [burst("main", 4, 0.5, 0.115, 0.1), twist(burst("main", 4, 0.34, 0.08, 0.07), Math.PI / 2)],

@@ -1,6 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, LatheGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { PlateShape, PropForm } from "@/rules/world3d/spells/prop-forms";
+import { findClodBump, listCloudPuffs, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 /// Номер частини читає шейдер: тіло, оздоба, жарина, руків'я, скло.
 const ROLES = { main: 0, trim: 1, heart: 2, grip: 3, pane: 4 };
@@ -27,6 +27,13 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   hammer: () => [["grip", rod(0.78, 0.02, 0.024).translate(0, 0.39, 0)], ["trim", ball(0.034)], ["main", bar(0.3, 0.16, 0.16).translate(0.02, 0.84, 0)], ["trim", bar(0.045, 0.2, 0.2).translate(0.18, 0.84, 0)], ["trim", bar(0.06, 0.19, 0.19).translate(0, 0.84, 0)], ["main", loft([[0, 0.07, 0.06], [0.2, 0, 0]], 0).rotateZ(Math.PI / 2).translate(-0.12, 0.84, 0)], ["main", loft([[0, 0.03, 0.03], [0.1, 0, 0]], 0.92)]],
   scythe: () => [["grip", tube([[0, 0, 0], [0.03, 0.35, 0], [-0.02, 0.7, 0], [0.02, 0.98, 0]], 0.014)], ["grip", rod(0.13, 0.011, 0.011).rotateX(Math.PI / 2).translate(0.02, 0.5, 0.06)], ["trim", rod(0.08, 0.024, 0.024).translate(0.02, 0.96, 0)], ["main", sickle(0.55, [-0.03, 1.2], 0.1).translate(0.02, 0.41, 0)]],
   shield: () => [["main", shell(14, 14, placeHeater(1), 0.03)], ["trim", heaterRim()], ["trim", ball(0.09).scale(1, 1, 0.55).translate(0, 0.06, 0.13)]],
+  clod: () => [["main", breakClod()]],
+  parcel: () => [["main", bar(0.92, 0.6, 0.68)], ...[[0.06, 0.63, 0.71], [0.95, 0.06, 0.71], [0.95, 0.63, 0.06]].map(([width, height, depth]): Part => ["trim", bar(width, height, depth)]), ...[-1, 1].map((side): Part => ["trim", hoop(0.08, 0.022).rotateZ(side * 0.7).translate(side * 0.07, 0.36, 0.06)])],
+  chain: () => [-0.33, -0.11, 0.11, 0.33].map((height, at): Part => ["main", hoop(0.11, 0.036).scale(1, 1.5, 1).rotateY((at % 2) * (Math.PI / 2)).translate(0, height, 0)]),
+  padlock: () => [["main", bar(0.68, 0.5, 0.24).translate(0, -0.22, 0)], ["trim", tube([[-0.21, 0.02, 0], [-0.22, 0.3, 0], [0, 0.46, 0], [0.22, 0.3, 0], [0.21, 0.02, 0]], 0.065)], ["trim", ball(0.07).translate(0, -0.18, 0.12)], ["trim", bar(0.045, 0.14, 0.02).translate(0, -0.28, 0.125)], ...[-0.44, -0.01].map((height): Part => ["trim", bar(0.72, 0.055, 0.28).translate(0, height, 0)])],
+  "cloud-a": () => puffLetter("cloud-a"),
+  "cloud-be": () => puffLetter("cloud-be"),
+  "cloud-ve": () => puffLetter("cloud-ve"),
   ray: () => [["main", splinter([[-0.5, 0.003], [0.18, 0.042], [0.5, 0.001]], 5)]],
   shard: () => [["main", splinter([[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0]], 5)]],
   star: () => [["main", burst(4, 0.5, 0.115, 0.1)], ["main", burst(4, 0.34, 0.08, 0.07).rotateY(Math.PI / 2)]],
@@ -80,6 +87,20 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
 const ringOf = (count: number, build: (turn: number, at: number) => Part[]) => Array.from({ length: count }, (_, at) => build((at / count) * TURN, at)).flat();
 const ball = (radius: number) => new SphereGeometry(radius, 16, 12);
 /// Грудка, стиснута в жмені: вм'ятини від пальців і нерівні боки.
+const puffLetter = (letter: Parameters<typeof listCloudPuffs>[0]): Part[] => listCloudPuffs(letter).map(({ x, y, z, radius }): Part => ["main", new IcosahedronGeometry(radius, 2).translate(x, y, z)]);
+
+function breakClod(): BufferGeometry {
+  const shape = new IcosahedronGeometry(0.5, 1);
+  const spots = shape.getAttribute("position");
+  for (let at = 0; at < spots.count; at += 1) {
+    const spot = new Vector3().fromBufferAttribute(spots, at);
+    spot.multiplyScalar(findClodBump(spot.x, spot.y, spot.z)).y *= 0.75;
+    spots.setXYZ(at, spot.x, spot.y, spot.z);
+  }
+  shape.computeVertexNormals();
+  return shape;
+}
+
 function packSnow(): BufferGeometry {
   const shape = new IcosahedronGeometry(0.5, 3);
   const spots = shape.getAttribute("position");

@@ -172,6 +172,7 @@ export const grow = (form: GrowthStep["form"], place: GrowthStep["place"], amoun
 /// Зміна на поверхні: cover 0.3–0.6 для острівців і жилок, 1 для суцільного. Менш як за 1500 мс її не встигають роздивитися.
 export const overgrow = (pattern: SkinStep["pattern"], on: SkinStep["on"], cover: number, lasts: number, more: Partial<SkinStep> = {}): SkinStep => ({ kind: "skin", from: "impact", at: 0, lasts, place: "targets", pattern, course: "spots", on, cover, glow: 0.6, opensMs: Math.round(lasts * 0.5), ...more });
 /// Річ із матерії. size: на долоні 0.06–0.2, на голові 0.24–0.34, перед тілом чи над ним 0.3–0.9, за спиною до 2. Кільце — more { count 3–16, radius 0.5–2.5 }. Менш як за 900 мс річ не роздивитися.
+export const standAt = (aside: number, ahead: number) => ({ turn: Math.atan2(aside, ahead), radius: Math.hypot(aside, ahead) });
 export const prop = (form: PropStep["form"], matter: PropStep["matter"], place: PropStep["place"], stands: PropStep["stands"], size: number, lasts: number, more: Partial<PropStep> = {}): PropStep =>
   ({ kind: "prop", from: "impact", at: 0, lasts, place, form, matter, stands, size, count: 1, radius: 0, tall: 0, turns: 0, points: "up", motion: "hang", ends: "melt", tint: "body", trim: "edge", glow: 0, opensMs: 350, ...more });
 /// Накладки на тілі: opensMs 500–1500, lasts від 1800. Лише для людських постатей; решта отримує їх на приблизних висотах.

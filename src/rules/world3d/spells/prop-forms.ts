@@ -2,9 +2,27 @@
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
   "shard", "star", "thorn", "orb", "snowball",
-  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log", "quiver", "ray",
+  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log", "quiver", "ray", "clod", "parcel", "chain", "padlock", "cloud-a", "cloud-be", "cloud-ve",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
+
+type Stroke = readonly (readonly [number, number])[];
+const CLOUD_STROKES = {
+  "cloud-a": [[[-0.32, -0.5], [0, 0.5], [0.32, -0.5]], [[-0.17, -0.12], [0.17, -0.12]]],
+  "cloud-be": [[[0.26, 0.5], [-0.22, 0.5], [-0.22, -0.5], [0.12, -0.5], [0.28, -0.36], [0.28, -0.1], [0.12, 0.04], [-0.22, 0.04]]],
+  "cloud-ve": [[[-0.22, -0.5], [-0.22, 0.5], [0.1, 0.5], [0.24, 0.36], [0.22, 0.16], [0.08, 0.04], [-0.22, 0.04]], [[0.08, 0.04], [0.28, -0.12], [0.28, -0.36], [0.12, -0.5], [-0.22, -0.5]]],
+} satisfies Record<string, readonly Stroke[]>;
+export type CloudPuff = { x: number; y: number; z: number; radius: number };
+export function listCloudPuffs(letter: keyof typeof CLOUD_STROKES): CloudPuff[] {
+  const strokes: readonly Stroke[] = CLOUD_STROKES[letter];
+  const spots = strokes.flatMap((stroke) => stroke.slice(1).flatMap(([x, y], index) => {
+    const [fromX, fromY] = stroke[index];
+    const steps = Math.ceil(Math.hypot(x - fromX, y - fromY) / 0.085);
+    return Array.from({ length: steps + 1 }, (_, step) => [fromX + ((x - fromX) * step) / steps, fromY + ((y - fromY) * step) / steps]);
+  }));
+  return spots.map(([x, y], at) => ({ x: x + Math.sin(at * 5.3) * 0.018, y: y + Math.sin(at * 3.1) * 0.018, z: Math.sin(at * 2.2) * 0.03, radius: 0.07 + 0.028 * Math.abs(Math.sin(at * 1.7)) }));
+}
+export const findClodBump = (x: number, y: number, z: number): number => 1 + 0.34 * Math.sin(x * 9 + 2) * Math.sin(y * 7 + 1) + 0.22 * Math.sin(z * 8 + x * 5);
 /// Частини накладок на тіло; окремо їх не ставлять, лише набором із plate-sets.ts.
 export const PLATE_SHAPES = ["plate", "slab", "bark", "collar", "clamp"] as const;
 export type PlateShape = (typeof PLATE_SHAPES)[number];

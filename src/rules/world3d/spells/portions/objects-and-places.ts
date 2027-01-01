@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, PropStep, SlashStep } from "../effect-steps";
-import { burst, circle, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, puff, say, thread, toss, prop, wind, FLAME, ACID, rune, build } from "../presentation-parts";
+import { burst, circle, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, puff, say, thread, toss, prop, wind, FLAME, ACID, rune, build, standAt } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
@@ -72,8 +72,6 @@ const setDown = ({ form, matter, size, at, turn, radius, lift, points, tint }: (
 ];
 
 const ROCKFALLS = [{ at: 700, size: 0.75 }, { at: 2300, size: 1 }] as const;
-
-const standAt = (aside: number, ahead: number) => ({ turn: Math.atan2(aside, ahead), radius: Math.hypot(aside, ahead) });
 
 const QUIVER = { aside: -0.62, ahead: 0.3, size: 0.8, sunk: 0.3 };
 const QUIVER_ARROWS = [
@@ -311,15 +309,15 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     gather(0.2, 16),
     fly("straight", "dart", 0.06, 260, 34),
     burst("center", "inward", 70, 1.4, { pull: 0, lasts: 800, size: 0.025 }),
-    thread("rise", "center", 1, 0.016, 1200, { tall: 2.25, radius: 0.1, sag: 0, glow: 1.2, opensMs: 300, snaps: true }),
-    prop("shard", "metal", "center", "body", 0.14, 1700, { at: 1000, count: 6, radius: 0.35, tall: 0.3, lift: 0.1, points: "out", motion: "spread", opensMs: 200, ends: "break", tint: "edge" }),
-    { ...sweep("blow", 0.9, 1000, 350) },
-    toss("grain", "center", "ball", 40, 4, 0.03, { at: 1000, lasts: 1100, pull: 6, tint: "dark" }),
-    { ...leave("dust", "center", 1.2, 1900, 300), at: 1000 },
-    { ...lightUp("center", 3, 5, 280), at: 1000 },
+    prop("padlock", "metal", "center", "body", 0.55, 900, { turn: 0, radius: 0.28, lift: 0.22, motion: "tremble", opensMs: 150, ends: "break", tint: "core", trim: "edge", glow: 0.25 }),
+    prop("shard", "metal", "center", "body", 0.34, 1300, { at: 900, count: 9, radius: 0.85, tall: 0.8, lift: 0.22, points: "out", motion: "spread", opensMs: 300, ends: "break", tint: "edge", trim: "core", glow: 0.6 }),
+    { ...sweep("blow", 1.1, 900, 350) },
+    toss("grain", "center", "ball", 40, 4, 0.03, { at: 900, lasts: 1100, pull: 6, tint: "dark" }),
+    { ...leave("dust", "center", 1.2, 1900, 300), at: 900 },
+    { ...lightUp("center", 3.2, 5, 420), at: 900 },
   ], [
     { name: "arcane-gather", from: "start", at: 0, gain: 0.4, place: "source" },
     hear("heavy-thump", 0.7),
-    hear("door-open", 0.8, 1000),
+    hear("door-open", 0.8, 900),
   ]),
 };
