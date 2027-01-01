@@ -72,14 +72,17 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
     ...[0, 260, 520].map((at) => toss("grain", "source", "fan", 30, 2.4, 0.04, { at, lasts: 700, pull: 9, tint: "edge" })), leave("dust", "source", 1.7, 2600, 300), lightUp("source", 2.4, 7, 900), burst("source", "rise", 24, 1.8, { lasts: 1100, pull: -0.4 }),
   ]),
   /// Слово спалахує навколо заклинача й печеться на кожному, кого він обрав.
-  "word-of-radiance": present("burst", paint("#fff6d8", "#ffd878", "#e8902c", "#4a3418"), [
-    gather(0.16, 14),
-    puff("mist", "source", 0.3, 600, 200, { from: "start", strength: 0.55, swirl: 0.3 }),
-    { ...leave("ring", "source", 3, 550, 400), at: 0 },
-    lightUp("source", 5, 6, 700),
-    onHit(overgrow("islands", "body", 0.45, 2600, { at: 300, glow: 1, opensMs: 300, palette: paint("#fffbe4", "#ffc040", "#e06010", "#4a1a02") })),
-    onHit(puff("murk", "targets", 0.3, 1500, 500, { at: 700, strength: 0.5, swirl: 0.6, palette: paint("#c8c0b4", "#8c847a", "#5c5650", "#302c28") })),
+  "word-of-radiance": present("burst", paint("#fffbe0", "#ffcc38", "#e87c10", "#4a2a04"), [
+    gather(0.24, 20),
+    ...([[1.5, 0], [1.1, 90]] as const).map(([size, at]) => prop("spear", "light", "source", "chest", size, 900, { at, motion: "volley", count: 16, radius: 2.5, opensMs: 520, glow: 1, tint: "body", trim: "core", ends: "break" })),
+    puff("shaft", "source", 0.95, 1500, 220, { tall: 5, strength: 1.8, swirl: 0, glow: 1 }),
+    lick("bright", "source", 34, 0.55, 1.1, 1100, { at: 80 }),
+    burst("source", "ball", 80, 7, { lasts: 800, pull: 2, size: 0.06, tint: "core" }),
+    { ...leave("light", "source", 3, 1300, 300), at: 0 },
+    lightUp("source", 6, 7, 900),
+    onHit(puff("shaft", "targets", 0.42, 1600, 200, { at: 320, tall: 3.4, strength: 1.4, swirl: 0, glow: 1 })),
+    onHit(burst("targets", "rise", 30, 2.4, { at: 380, lasts: 1200, pull: -0.3, size: 0.055, tint: "body" })),
     onHit(react("flinch", 1, 350, { at: 350 })),
-    onHit(lightUp("targets", 4.5, 1.6, 900, { at: 300 })),
+    onHit(lightUp("targets", 4.5, 2.6, 900, { at: 350 })),
   ], [say("radiant-hit", "center", 0.7), say("mock-voice", "source", 0.3)]),
 };

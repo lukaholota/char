@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep } from "../effect-steps";
-import { breath, burst, double, fly, leave, lightUp, onHit, paint, present, puff, say, tie, toss, plate, prop, react, overgrow, thread, pour, limb, wind, flyBack, lick, whirl, enchant, gather, drape, fume, rift } from "../presentation-parts";
+import { breath, burst, double, fly, leave, lightUp, onHit, paint, present, puff, say, tie, toss, plate, prop, react, overgrow, thread, pour, limb, wind, flyBack, lick, whirl, enchant, gather, drape, fume, rift, shine } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -8,11 +8,14 @@ const afflict = (palette: EffectPalette, sounds: readonly EffectSound[], steps: 
   enchant(palette, [...sounds.map((sound) => ({ ...sound, when: "hit" as const })), say("spell-pass", "targets", 0.35, { when: "miss" })], [...steps.map(onHit), SHRUG], "curse");
 
 export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "aid": enchant(paint("#ffe2c0", "#e08850", "#a84c24", "#46200a"), [say("veil-fall", "targets", 0.3), say("heavy-thump", "targets", 0.35, { at: 200 }), say("heavy-thump", "targets", 0.3, { at: 950 })], [
-    lightUp("targets", 2, 1.6, 400),
-    ...[200, 950].flatMap((at) => [overgrow("whole", "body", 0.3, 700, { at, course: "up", matter: "flush", opensMs: 550, glow: 0.2 }), lightUp("targets", 0.9, 1.2, 300, { at })]),
-    toss("grain", "targets", "ball", 55, 1.4, 0.04, { at: 1000, lasts: 900, pull: 5, tint: "core" }),
-    react("glance", 0.3, 1300, { at: 1100, course: "up" }),
+  "aid": enchant(paint("#fff3cc", "#ffb628", "#d0620c", "#3a1a04"), [say("veil-fall", "targets", 0.3), say("heavy-thump", "targets", 0.35, { at: 200 }), say("heavy-thump", "targets", 0.3, { at: 950 })], [
+    ...shine("targets", 0.5, 3.2, 2200),
+    prop("shield", "metal", "targets", "overhead", 0.85, 2300, { turn: 0, motion: "open", opensMs: 400, tint: "body", trim: "core", glow: 0.6, ends: "break" }),
+    lick("bright", "targets", 18, 0.34, 0.42, 1700, { at: 150, on: "body" }),
+    wind("spiral", "targets", 3, 0.75, 0.11, 1400, { at: 150, to: 0.8, turns: 1.2, opensMs: 500, tint: "body" }),
+    ...[200, 950].map((at) => lightUp("targets", 4, 2.6, 450, { at })),
+    toss("grain", "targets", "rise", 30, 2.2, 0.06, { at: 950, lasts: 1300, pull: 0.5, tint: "core" }),
+    react("lift", 0.35, 900, { at: 950 }),
   ]),
   "air-bubble": enchant(paint("#ffffff", "#c8eef8", "#6fb6cc", "#17333c"), [say("mist-in", "targets", 0.5), say("shield-glass", "targets", 0.35, { at: 450 })], [
     fly("straight", "drops", 0.04, 250, 8),
@@ -87,14 +90,16 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     react("freeze", 1, 2600, { at: 700 }), lightUp("targets", 2, 3, 600, { at: 450 }),
     burst("targets", "ball", 14, 1.6, { at: 250, lasts: 350, size: 0.014, tint: "core" }),
   ]),
-  "incite-greed": { ...present("curse", paint("#fff4cc", "#ffc04c", "#30c48a", "#1c2408"), [
-    gather(0.1, 8),
-    prop("shard", "glass", "hand", "palm", 0.2, 3200, { from: "start", turn: 0, turns: 0.3, lift: 0.14, opensMs: 300, glow: 1, tint: "edge", trim: "core" }),
-    prop("shard", "glass", "hand", "palm", 0.14, 3200, { from: "start", turn: 0, turns: 0.3, lift: 0.02, points: "down", opensMs: 300, glow: 1, tint: "edge", trim: "core" }),
-    lightUp("source", 3.5, 2, 2800, { from: "start" }),
+  "incite-greed": { ...present("curse", paint("#fff6c8", "#ffc21c", "#e07c00", "#3a2000"), [
+    gather(0.16, 14),
+    prop("shard", "glass", "source", "overhead", 0.8, 3200, { from: "start", turn: 0, turns: 0.25, motion: "open", opensMs: 400, glow: 1, tint: "body", trim: "core", ends: "break" }),
+    prop("coin", "metal", "source", "overhead", 0.24, 3100, { from: "start", at: 100, count: 7, radius: 0.72, turns: 0.35, lift: -0.25, opensMs: 500, glow: 0.5, tint: "body", trim: "core" }),
+    lightUp("source", 4.5, 4, 3000, { from: "start" }),
     ...[
-      prop("shard", "light", "targets", "face", 0.09, 2300, { at: 300, count: 6, radius: 0.24, tall: 0.8, turns: 0.35, lift: -0.35, opensMs: 300, glow: 1, tint: "body", trim: "core" }),
-      ...[350, 850, 1350, 1850].map((at, index) => lightUp("targets", 4, 2.6, 400, { at: at + (index % 2) * 120 })),
+      thread("hand", "targets", 3, 0.024, 2300, { on: "head", sag: 0.1, opensMs: 450, glow: 1.5, pulse: -1 }),
+      ...[150, 650, 1150].map((at) => toss("coin", "targets", "rise", 26, 3.4, 0.14, { at, lasts: 1100, pull: 8, tint: "body" })),
+      ...[150, 900].map((at) => lightUp("targets", 4, 3, 700, { at })),
+      leave("light", "targets", 1.1, 2400, 400),
       react("freeze", 1, 2200, { at: 300 }),
     ].map(onHit), SHRUG,
   ], [say("shield-glass", "source", 0.45, { from: "start" }), say("arcane-hit", "targets", 0.35, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]), castFrom: "palm" },
@@ -119,16 +124,17 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     react("freeze", 0.5, 900, { at: 150 }),
     toss("grain", "source", "inward", 14, 0.7, 0.02, { at: 1700, lasts: 700, pull: 0, tint: "core", when: "hit" }),
   ], [say("spell-pass", "source", 0.22), say("weave-hum", "targets", 0.2)], 160), castFrom: "finger" },
-  "motivational-speech": present("voice", paint("#fff0d8", "#f0b060", "#9c6434", "#2a1804"), [
-    gather(0.12, 10),
-    wind("front", "source", 2, 3.2, 0.4, 1200, { to: 1, opensMs: 700, tint: "body" }),
-    burst("source", "cone", 50, 6, { lasts: 900, pull: 0, size: 0.035, tint: "body" }),
-    toss("grain", "source", "fan", 40, 3, 0.05, { lasts: 1300, pull: 1.2, tint: "edge" }),
-    react("lift", 0.3, 700, { at: 700 }),
-    burst("targets", "ball", 80, 1, { at: 650, lasts: 1900, pull: 1.4, size: 0.075, tint: "body" }),
-    lick("bright", "targets", 16, 0.28, 0.24, 1700, { at: 700, on: "shoulders" }),
-    { ...leave("light", "targets", 1.4, 1800, 400), at: 700 },
-    lightUp("targets", 4.5, 3, 1400, { at: 700 }),
+  "motivational-speech": present("voice", paint("#fff0c8", "#ffa024", "#c0280c", "#380a04"), [
+    gather(0.16, 14),
+    prop("banner", "cloth", "source", "overhead", 1.5, 3000, { from: "start", turn: 0, motion: "open", opensMs: 500, tint: "edge", trim: "core", glow: 0.35, ends: "break" }),
+    lightUp("source", 4, 4, 2600, { from: "start" }),
+    wind("front", "source", 2, 3.2, 0.5, 1200, { to: 1, opensMs: 700, tint: "body" }),
+    burst("source", "cone", 60, 6, { lasts: 900, pull: 0, size: 0.06, tint: "body" }),
+    react("lift", 0.4, 700, { at: 700 }),
+    lick("bright", "targets", 26, 0.44, 0.38, 1900, { at: 650, on: "body" }),
+    burst("targets", "rise", 40, 2.4, { at: 700, lasts: 1500, pull: -0.5, size: 0.06, tint: "core" }),
+    { ...leave("light", "targets", 1.4, 2200, 400), at: 650 },
+    lightUp("targets", 5, 3.5, 1700, { at: 650 }),
   ], [say("mock-voice", "source", 0.4, { from: "start" }), say("heavy-thump", "source", 0.3), say("shield-block", "targets", 0.4, { at: 800 })]),
   "prayer-of-healing": enchant(paint("#fff8e8", "#d8a860", "#8a5a2c", "#2c1a0c"), [say("heal-breath", "targets", 0.55), say("weave-hum", "targets", 0.3, { at: 500 }), say("heal-breath", "targets", 0.5, { at: 1400 })], [
     prop("orb", "wood", "targets", "chest", 0.11, 3200, { count: 14, radius: 0.5, turns: 0.2, motion: "close", opensMs: 1200, tint: "body", trim: "edge" }),
@@ -142,13 +148,22 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     lightUp("targets", 3.2, 2.2, 220, { at: 1400 }),
     burst("targets", "rise", 22, 0.6, { at: 2400, lasts: 1200, pull: -0.2, size: 0.024, tint: "body" }),
   ]),
-  "sending": { ...present("cast", paint("#fff6e8", "#d8c4a4", "#8c7458", "#261c12"), [
-    gather(0.1, 8),
-    breath("source", "out", 0.6, 900, { from: "start" }),
+  "sending": { ...present("cast", paint("#fff8e0", "#ffca48", "#e07c10", "#3a2004"), [
+    gather(0.18, 16),
+    breath("source", "out", 0.9, 900, { from: "start" }),
     react("glance", 1, 1100, { at: 350 }),
-    breath("targets", "ear", 0.55, 1000, { at: 600 }),
-    breath("targets", "out", 0.5, 900, { at: 1700 }),
-  ], [say("arcane-gather", "source", 0.45, { from: "start" }), say("missile-note", "targets", 0.5), say("missile-note", "source", 0.4, { at: 1700 })], 420), castFrom: "palm" },
+    fly("arc", "orb", 0.22, 750, 5, { minMs: 650, maxMs: 900 }),
+    ...shine("targets", 0.7, 3.8, 1900, { strength: 1.8, glow: 1 }),
+    prop("orb", "light", "targets", "overhead", 0.5, 1500, { motion: "open", opensMs: 250, glow: 1, tint: "body", trim: "core", ends: "break" }),
+    prop("shard", "light", "targets", "overhead", 0.22, 1500, { count: 7, radius: 0.6, turns: 0.6, lift: -0.1, opensMs: 300, glow: 1, tint: "body", trim: "core" }),
+    burst("targets", "ball", 40, 2.6, { lasts: 700, pull: 2, size: 0.055, tint: "core" }),
+    lightUp("targets", 5, 3.5, 1500),
+    breath("targets", "ear", 0.8, 1000, { at: 100 }),
+    breath("targets", "out", 0.8, 900, { at: 1000 }),
+    flyBack("arc", "flame", 0.2, 650, 5, 1, { at: 2200, minMs: 650, maxMs: 900 }),
+    ...shine("source", 0.4, 3, 900, { at: 2200 }),
+    lightUp("source", 4, 3, 700, { at: 2200 }),
+  ], [say("arcane-gather", "source", 0.45, { from: "start" }), say("missile-note", "targets", 0.5), say("missile-note", "source", 0.4, { at: 2200 })], 420), castFrom: "palm" },
   "speak-with-dead": enchant(paint("#eafff0", "#8fd8b0", "#5c7048", "#10160c"), [say("spirits-rise", "targets", 0.5), say("weave-hum", "targets", 0.3, { at: 900 })], [
     double("ghost", "targets", "split", [0, 0.2, 0.5], 2100, { spirit: "soul", pose: "lag", count: 2, opensMs: 1100, glow: 1 }),
     double("ghost", "targets", "join", [0, 0.2, 0.5], 1000, { at: 2100, spirit: "soul", pose: "lag", opensMs: 800, glow: 1 }),
@@ -157,12 +172,15 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     puff("mist", "targets", 0.3, 700, 250, { at: 2500, strength: 0.7, swirl: -1.5 }),
     react("shake", 0.35, 800, { at: 1500 }),
   ]),
-  "true-strike": present("boon", paint("#f4fbff", "#a8d4ff", "#5a86b8", "#0c1a2c"), [
-    gather(0.08, 6),
+  "true-strike": present("boon", paint("#ffffff", "#7cc8ff", "#1c68e8", "#04163a"), [
+    gather(0.14, 12),
     react("freeze", 0.5, 1900),
-    thread("meet", "targets", 3, 0.012, 520, { at: 200, radius: 0.45, motion: "pull", opensMs: 180, glow: 1.5 }),
-    thread("meet", "targets", 2, 0.018, 1000, { at: 900, radius: 0.15, opensMs: 120, glow: 1.8 }),
-    lightUp("targets", 1.6, 0.9, 700, { at: 900 }),
+    limb("eye", "spirit", "targets", 0.75, 1900, { rise: 2.4, opensMs: 450, glow: 1.2 }),
+    prop("sword", "light", "targets", "chest", 1.8, 1300, { at: 600, turn: 0, motion: "fall", opensMs: 320, points: "down", lift: 0.2, glow: 1, tint: "body", trim: "core", ends: "break" }),
+    thread("meet", "targets", 5, 0.03, 900, { at: 900, radius: 0.6, opensMs: 140, glow: 1.5 }),
+    burst("targets", "ball", 45, 3.6, { at: 920, lasts: 700, pull: 3, size: 0.055, tint: "body" }),
+    { ...leave("light", "targets", 1, 1600, 300), at: 920 },
+    lightUp("targets", 5, 3, 800, { at: 920 }),
   ], [say("spark-gather", "source", 0.45, { from: "start" }), say("pierce-hit", "targets", 0.45, { at: 900 })], 170),
   "vortex-warp": afflict(paint("#c4d6ff", "#22347e", "#5a80e8", "#05081a"), [say("mist-out", "targets", 0.6), say("mist-in", "targets", 0.55, { at: 1700 })], [
     toss("grain", "targets", "inward", 70, 2, 0.04, { lasts: 900, pull: 0, tint: "body" }),

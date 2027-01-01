@@ -11,20 +11,19 @@ const touch = (palette: EffectPalette, sounds: readonly EffectSound[], steps: re
 const coverBody = (lasts: number, at = 0, coat?: VeilStep["coat"]): VeilStep => ({ kind: "veil", from: "impact", at, lasts, coat });
 
 export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "divine-word": present("curse", paint("#fffef2", "#ffeaa0", "#c8891a", "#4a3608"), [
-    gather(0.2, 16),
-    lick("bright", "source", 6, 0.11, 0.03, 600, { from: "start", at: 150, on: "head" }),
-    { ...leave("ring", "source", 5, 800, 600), from: "start", at: 200 },
-    burst("source", "ball", 90, 9, { from: "start", at: 200, lasts: 600, pull: 0, size: 0.045, tint: "core" }),
-    lightUp("source", 4, 7, 600, { from: "start", at: 200 }),
-    onHit(lick("bright", "targets", 14, 0.28, 0.2, 800, { on: "body" })),
-    onHit(leave("ring", "targets", 1.7, 800, 350)),
-    onHit(toss("grain", "targets", "fan", 45, 3, 0.06, { lasts: 1400, pull: 2, tint: "edge" })),
-    onHit(burst("targets", "ball", 50, 4, { lasts: 700, pull: 5, size: 0.045, tint: "core" })),
-    onHit(leave("dust", "targets", 1.2, 1800, 300)),
-    onHit(react("flinch", 1, 350)),
-    onHit(react("sink", 0.35, 1900, { at: 500 })),
-    onHit(lightUp("targets", 3.2, 3, 450)), SHRUG,
+  "divine-word": present("curse", paint("#fffbe0", "#ffd240", "#d88400", "#4a3004"), [
+    gather(0.24, 20),
+    prop("bell", "metal", "source", "overhead", 1.25, 2600, { from: "start", turn: 0, motion: "swing", opensMs: 250, glow: 0.65, tint: "body", trim: "core", ends: "break" }),
+    lightUp("source", 5, 7, 1400, { from: "start", at: 150 }),
+    ...[0, 240, 480].map((at) => wind("front", "source", 2, 5, 0.5, 900, { at, opensMs: 600, to: 1, tint: "body" })),
+    { ...leave("ring", "source", 5, 900, 600), at: 0 },
+    onHit(puff("shaft", "targets", 0.6, 1800, 180, { at: 250, tall: 5, strength: 1.6, swirl: 0, glow: 1 })),
+    onHit(leave("cracks", "targets", 1.5, 2600, 250)),
+    onHit(lick("bright", "targets", 18, 0.34, 0.4, 1100, { at: 300, on: "body" })),
+    onHit(burst("targets", "ball", 60, 4.5, { at: 300, lasts: 800, pull: 5, size: 0.06, tint: "core" })),
+    onHit(react("flinch", 1, 350, { at: 300 })),
+    onHit(react("sink", 0.5, 1900, { at: 550 })),
+    onHit(lightUp("targets", 5, 3.5, 1000, { at: 300 })), SHRUG,
   ], [say("radiant-hit", "source", 0.8, { from: "start", at: 200 }), say("thunder-hit", "targets", 0.55, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]),
   "heal": enchant(paint("#fffbe4", "#ffcf45", "#ee9d18", "#5c4a1e"), [say("heal-breath", "targets", 0.75), say("radiant-hit", "targets", 0.35, { at: 500 })], [
     coverBody(2600, 100, "hot"),
@@ -101,9 +100,16 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     lick("bright", "hand", 9, 0.11, 0.025, 2000, { at: 900 }),
     react("freeze", 1, 2000, { at: 350 }),
   ]), castFrom: "palm" },
-  "telepathy": enchant(paint("#ffffff", "#bcd8f4", "#7c98c4", "#1c2840"), [say("weave-hum", "targets", 0.55), say("psychic-hit", "targets", 0.3, { at: 700 })], [
-    thread("links", "source", 1, 0.007, 3200, { on: "head", sag: 0.04, opensMs: 600, glow: 1.2, pulse: 2 }),
-    ...(["source", "targets"] as const).map((place) => react("glance", 0.4, 2600, { at: 300, place, course: "down" })),
+  "telepathy": enchant(paint("#f8ecff", "#b46cff", "#6420e0", "#1c0a44"), [say("weave-hum", "targets", 0.55), say("psychic-hit", "targets", 0.3, { at: 700 })], [
+    fly("arc", "orb", 0.16, 700, 7, { minMs: 350, maxMs: 600 }),
+    thread("links", "source", 4, 0.032, 3200, { on: "head", sag: -0.18, opensMs: 500, glow: 1.5, pulse: 2 }),
+    ...(["source", "targets"] as const).flatMap((place) => [
+      thread("knot", place, 6, 0.018, 2900, { on: "head", radius: 0.34, glow: 1.5, opensMs: 500 }),
+      prop("shard", "light", place, "brow", 0.14, 2900, { count: 6, radius: 0.36, turns: 0.5, lift: 0.12, opensMs: 500, glow: 0.7, tint: "body", trim: "core" }),
+      lightUp(place, 3.2, 2.4, 2400),
+      react("glance", 0.4, 2600, { at: 300, place, course: "down" }),
+    ]),
+    flyBack("arc", "flame", 0.15, 600, 6, 2, { at: 1000, minMs: 550, maxMs: 750 }),
   ]),
   "word-of-recall": enchant(paint("#fff5dc", "#f2a748", "#a8541c", "#38200c"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1400 })], [
     fly("arc", "flame", 0.025, 350, 8, { gapMs: 450, minMs: 250, maxMs: 350 }),
