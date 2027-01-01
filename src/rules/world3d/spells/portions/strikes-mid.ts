@@ -1,12 +1,11 @@
 import type { EffectPalette, EffectPresentation, EffectStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { burst, buildShot, cast, enchant, fly, leave, lightUp, onHit, paint, puff, say, STEEL, toss, lick, overgrow, react, pour, thread, flyBack, summon, limb, prop, double, plate, dreamOver } from "../presentation-parts";
+import { burst, buildShot, cast, enchant, fly, leave, lightUp, onHit, paint, puff, say, STEEL, toss, lick, overgrow, react, pour, thread, flyBack, summon, limb, prop, double, plate, dreamOver, breath } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const afflict = (palette: EffectPalette, castSound: string, hitSound: string, steps: readonly EffectStep[]) => enchant(palette, [
   cast(castSound, 0.35), say(hitSound, "targets", 0.7, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" }),
 ], [...steps, SPILL_ON_MISS], "curse");
-const CALMED = paint("#fff4c0", "#e0a83a", "#a86a14", "#4a2a04");
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 
 export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -28,14 +27,13 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     onHit(leave("pool", "targets", 1.1, 3400, 900)),
     thread("hand", "targets", 1, 0.08, 800, { sag: 0.3, when: "miss" }),
   ]),
-  "charm-monster": afflict(paint("#ffe9a8", "#8c1f1c", "#551210", "#1c0505"), "weave-hum", "psychic-hit", [
-    onHit(summon("bear", "spirit", "targets", 1.3, 3000, { from: "start", ahead: -1, opensMs: 700, glow: 0.15 })),
-    onHit(thread("hand", "targets", 1, 0.028, 1900, { at: 1300, on: "head", sag: 0.16, pulse: -1, glow: 1, opensMs: 600 })),
-    onHit(summon("bear", "spirit", "targets", 1.2, 2500, { at: 1300, ahead: -0.7, opensMs: 600, glow: 0.3, palette: CALMED })),
-    onHit(burst("targets", "inward", 60, 1.6, { at: 2600, lasts: 900, pull: 0, size: 0.022, tint: "core" })),
-    onHit(lightUp("targets", 2, 3, 900, { at: 2600 })),
-    onHit(react("freeze", 0.6, 1600, { at: 1400 })),
-    summon("bear", "smoke", "targets", 1.3, 1900, { ahead: -1, opensMs: 500, when: "miss" }),
+  "charm-monster": afflict(paint("#ffe6c0", "#e09058", "#94503a", "#2c160e"), "weave-hum", "psychic-hit", [
+    onHit(breath("source", "across", 0.7, 1700, { from: "start", at: 60, glow: 1 })),
+    breath("source", "out", 0.5, 900, { from: "start", at: 60, glow: 0.6, when: "miss" }),
+    onHit(breath("targets", "in", 0.45, 800, { at: 550, glow: 0.5 })),
+    onHit(overgrow("whole", "body", 0.42, 2800, { at: 700, matter: "flush", course: "down", opensMs: 900, glow: 0.12, palette: paint("#ffd6a0", "#cf7a58", "#7a2a1c", "#2a0f0a") })),
+    ...[900, 1140, 2000, 2240].map((at, index) => onHit(lightUp("targets", index % 2 ? 1.1 : 1.8, 1.2, 240, { at }))),
+    onHit(breath("targets", "out", 0.4, 1000, { at: 2300, glow: 0.3 })),
   ]),
   "dominate-beast": afflict(paint("#fff0b8", "#a87c28", "#5a4a1a", "#181206"), "weave-hum", "force-hit", [
     onHit(summon("wolf", "smoke", "targets", 1.5, 2600, { ahead: -1, opensMs: 700, glow: 0.4 })),

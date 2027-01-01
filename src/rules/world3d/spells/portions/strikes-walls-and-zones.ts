@@ -10,6 +10,7 @@ const PATTERN = paint("#c0902c", "#96264e", "#1a6e74", "#43347e");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
 const MUSTARD = paint("#c9c6a6", "#868a60", "#5a5c3e", "#2e2b20");
 const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
+const SLIVER = paint("#6f8f5c", "#2f5222", "#1e3a16", "#0e1c0a");
 const WISP = paint("#ffffff", "#ffeea0", "#7fa6ff", "#1c2448");
 
 export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -69,12 +70,12 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     fume("center", null, 2.1, 5800, { form: "seethe", opensMs: 1500, strength: 1.1 }),
     react("shake", 0.35, 1200, { at: 1500 }),
   ]),
-  "poison-needle": buildShot(VENOM, fly("straight", "shaft", 0.04, 280, 30), "arrow-loose", [
-    onHit(prop("thorn", "metal", "targets", "chest", 1.1, 2400, { radius: 0.3, points: "in", opensMs: 120, ends: "break", tint: "core", trim: "edge", glow: 0.35 })),
-    onHit({ kind: "slash", from: "impact", at: 0, lasts: 500, form: "thrust", size: 0.32 }),
-    onHit(puff("murk", "targets", 0.22, 1400, 300, { at: 500, strength: 0.8, swirl: 0 })),
-    onHit(toss("grain", "targets", "ball", 3, 0.7, 0.22, { lasts: 3400, pull: 0, tint: "dark" })),
-    onHit(react("flinch", 0.6, 300)),
+  "poison-needle": buildShot(SLIVER, [fly("straight", "shaft", 0.024, 160, 11, { minMs: 420 })], "arrow-loose", [
+    onHit(prop("pointer", "metal", "targets", "body", 0.65, 3400, { points: "in", radius: 0.32, turn: -0.8, lift: 0.45, opensMs: 60, tint: "dark", trim: "core", glow: 0 })),
+    onHit(react("flinch", 0.45, 300)),
+    onHit(overgrow("veins", "body", 0.34, 3200, { at: 150, glow: 0, course: "down", opensMs: 1200 })),
+    onHit(pour("runs", "targets", 2, 0.04, 2600, { at: 500, on: "body", clear: 0.1, opensMs: 1200 })),
+    onHit(react("shake", 0.45, 1600, { at: 900 })),
   ], [say("pierce-hit", "targets", 0.7, { when: "hit" })]),
   "starry-wisp": buildShot(WISP, fly("arc", "orb", 0.17, 620, 15, { maxMs: 700 }), "missile-note", [
     onHit(prop("star", "glass", "targets", "chest", 0.7, 3400, { motion: "swing", opensMs: 200, ends: "break", tint: "body", trim: "core", glow: 0.7 })),
