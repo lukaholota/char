@@ -13,18 +13,25 @@ const BULGE = 0.07;
 const FOLDED = { l: { aside: -0.018, gap: 0.066 }, r: { aside: 0.02, gap: 0.03 } };
 
 type Slice = { wide: number; back: number; front: number };
+export type TrunkSpots = { spots: ArrayLike<number>; boneIds: ArrayLike<number>; count: number };
 
 /// Обхват тулуба саме цього героя: руки лягають на тіло, а не проходять крізь нього, хоч який він кремезний.
 export class BodyGirth {
   private readonly slices = new Map<number, Slice>();
+  private readonly round: number;
 
-  constructor(private readonly rig: HeroRig, core: RigCore, { spots }: RigBody) {
+  /// worn — речі поверх тіла, щоб обхват рахувався по одягу.
+  constructor(private readonly rig: HeroRig, core: RigCore, body: RigBody, worn: readonly TrunkSpots[] = []) {
+    // Одягнений кремезний тулуб у перерізі квадратніший за еліпс.
+    this.round = worn.length ? 3 : 2;
     const widens = core.bones.map(({ name }) => WIDENS.has(name));
-    for (let at = 0; at < core.body; at += 1) {
-      if (!widens[core.boneIds[at * 4]]) continue;
-      const [x, y, z] = [Math.abs(spots[at * 3]), Math.floor(spots[at * 3 + 1] / SLICE), spots[at * 3 + 2]];
-      const slice = this.slices.get(y) ?? { wide: 0, back: z, front: z };
-      this.slices.set(y, { wide: Math.max(slice.wide, x), back: Math.min(slice.back, z), front: Math.max(slice.front, z) });
+    for (const { spots, boneIds, count } of [{ spots: body.spots, boneIds: core.boneIds, count: core.body }, ...worn]) {
+      for (let at = 0; at < count; at += 1) {
+        if (!widens[boneIds[at * 4]]) continue;
+        const [x, y, z] = [Math.abs(spots[at * 3]), Math.floor(spots[at * 3 + 1] / SLICE), spots[at * 3 + 2]];
+        const slice = this.slices.get(y) ?? { wide: 0, back: z, front: z };
+        this.slices.set(y, { wide: Math.max(slice.wide, x), back: Math.min(slice.back, z), front: Math.max(slice.front, z) });
+      }
     }
   }
 
@@ -58,7 +65,7 @@ export class BodyGirth {
     const isBulging = -slice.front - slice.back > BULGE && local.y < rig.findRest("spine_02").y;
     const back = isBulging ? -slice.front : slice.back;
     const middle = (slice.front + back) / 2;
-    const round = isBulging ? 4 : 2;
+    const round = isBulging ? 4 : this.round;
     const far = (Math.abs(local.x / (slice.wide + gap)) ** round + Math.abs((local.z - middle) / ((slice.front - back) / 2 + gap)) ** round) ** (1 / round);
     if (far < 0.2 || (far >= 1 && pull === null)) return null;
     local.set(local.x / far, local.y, middle + (local.z - middle) / far);

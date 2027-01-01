@@ -4,6 +4,7 @@ import type { Cage } from "./cage";
 import { readCardSpots, type CardPack, type HairRoom } from "./card-hair";
 import { COSTUME_KINDS } from "./costume-material";
 import { dropCovered, markCovered, readCover, type CoverFacts } from "./cover";
+import type { LimbSeat } from "./limb-seat";
 import { bindPart, findBoneIndex, findSmoothNormals } from "./compile-hero";
 import type { BoundPart, HeroCore, MorphPack, OpenMorphs } from "./hero-library";
 import type { HeroPack } from "./hero-pack";
@@ -31,16 +32,20 @@ export type HeadShape = { rests: Float32Array; plain: Float32Array; normals: Int
 const readBound = (pack: HeadPack): BoundPart => ({ scales: pack.scales, offsetStep: pack.offsetStep, sources: pack.read("sources"), shares: pack.read("shares"), offsets: pack.read("offsets"), boneIds: pack.read("boneIds"), boneShares: pack.read("boneShares") });
 
 /// Ланцюжки кісток, які ця збірка додає до скелета; номери йдуть у порядку речей.
-export function listSways(packs: readonly WearPack[], cage: Cage): Sway[] {
+export function listSways(packs: readonly WearPack[], cage: Cage, limbs?: LimbSeat): Sway[] {
   return packs.filter(({ extras }) => extras?.length).map((pack) => {
     const { slot, extras = [], links = 1 } = pack;
-    const move = (spot: readonly number[]) => [...(slot === "wings" ? placeWings(pack, Float32Array.from(spot), cage) : cage.push(Float32Array.from(spot)))];
+    const move = (spot: readonly number[]) => {
+      if (slot === "wings") return [...placeWings(pack, Float32Array.from(spot), cage)];
+      const pushed = cage.push(Float32Array.from(spot));
+      return [...(slot === "limbs" && limbs ? limbs(pushed, spot) : pushed)];
+    };
     return { slot, links, bones: extras.map((bone) => ({ ...bone, head: move(bone.head), tail: move(bone.tail) })) };
   });
 }
 
 /// author — місце голови на зразковому тілі: за ним власна шия нелюда лягає на тіло героя.
-type WearCages = { body: Cage; head: Cage | null; chest?: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number; isGirthy?: boolean; butt?: number; skin?: Float32Array; plainSkin?: Float32Array };
+type WearCages = { body: Cage; head: Cage | null; chest?: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number; isGirthy?: boolean; butt?: number; skin?: Float32Array; plainSkin?: Float32Array; limbs?: LimbSeat };
 
 /// Увесь одяг — одна сітка з одним матеріалом: герой у шести шарах малюється за один виклик. yield — після кожної припасованої речі.
 export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: WearCages, headPlace: Matrix4): Generator<void, BufferGeometry> {
@@ -211,9 +216,10 @@ function* placeWear(pack: WearPack, cages: WearCages, headPlace: Matrix4, hem?: 
   if (waistCut && (pack.slot === "torso" || pack.slot === "legs")) cinchWaist(spots, waistCut);
   if (pack.slot === "wings") return placeWings(pack, spots, cages.body);
   const cage = pack.space !== "head" ? cages.body : pack.eyes ? null : cages.head;
-  const rests = cages.chest && cage === cages.body ? spots.slice() : null;
+  const rests = spots.slice();
   if (cage) yield* cage.pushSteps(spots);
-  if (rests) yield* followChest(spots, rests, cages.chest!, cages.feminine ?? 0);
+  if (cages.chest && cage === cages.body) yield* followChest(spots, rests, cages.chest, cages.feminine ?? 0);
+  if (pack.slot === "limbs") cages.limbs?.(spots, rests);
   if (pack.space !== "head") return spots;
   const author = pack.eyes && cages.author;
   const worn = author && spots.map((value, at) => value * author.size + author.move[at % 3]);

@@ -96,6 +96,21 @@ describe("друга пара рук три-кріна", () => {
     walker.go([{ speed: 3.1, way: "walk", seconds: 1 }]);
     for (const side of ["l", "r"]) expect(rig.findSpot(`limb_fore_${side}`).distanceTo(rig.findSpot("spine_02")) / rest).toBeCloseTo(1, 0);
   }, 60_000);
+  it("на кремезному тілі плечі виходять на поверхню разом з одягом, а рука не гнеться кліткою тіла", async () => {
+    const dress = (femininity: number, build: Partial<HeroRecipe["body"]["build"]>) => {
+      const recipe = suggestHeroRecipe({ seed: 3, race: "THRI_KREEN_SPELLJAMMER", className: "MONK_2014", femininity })!;
+      return raise({ ...recipe, body: { ...recipe.body, build: { ...recipe.body.build, ...build } } }, () => 0);
+    };
+    const findBone = ({ rig }: Awaited<ReturnType<typeof raise>>, side: "l" | "r") => rig.findRest(`limb_fore_${side}`).clone().sub(rig.findRest(`limb_upper_${side}`));
+    for (const [femininity, build] of [[0, { muscle: 2.5, weight: 2.5 }], [1, { muscle: 2.5, weight: 2.5, bust: 2.5 }]] as const) {
+      const [plain, heavy] = [await dress(femininity, {}), await dress(femininity, build)];
+      for (const side of ["l", "r"] as const) {
+        const findShoulder = ({ rig }: typeof heavy) => rig.findRest(`limb_upper_${side}`).z - rig.findRest("spine_02").z;
+        expect(findShoulder(heavy) - findShoulder(plain)).toBeGreaterThan(0.2);
+        expect(findBone(heavy, side).distanceTo(findBone(plain, side))).toBeLessThan(0.02);
+      }
+    }
+  }, 60_000);
 });
 
 it("автогном не показує вибраної раніше зачіски, але памʼятає її для іншої раси", () => {

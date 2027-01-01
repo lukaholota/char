@@ -5,6 +5,7 @@ import { findButtShare, findExtremes, type HeroBuild } from "@/rules/world3d/her
 import type { HeroGear, HeroPose } from "@/rules/world3d/heroes/items";
 import { isOnBack } from "@/rules/world3d/heroes/species";
 import { createDice } from "../mesh-writer";
+import { BodyGirth } from "../motion/body-girth";
 import { BowDraw } from "../motion/bow-draw";
 import { CapeCloth } from "../motion/cape-cloth";
 import type { FindGround } from "../motion/foot-planter";
@@ -31,6 +32,7 @@ import { needsMarkSamples } from "./skin-marks";
 import { createSkinMaterial } from "./skin-material";
 import { findCardHair, findStrandDetail, findStrandFile, findStrandKind } from "./strand-detail";
 import { buildStrands, type StrandLook } from "./strand-hair";
+import { seatLimbs, type LimbSeat } from "./limb-seat";
 import { LimbSway } from "./limb-sway";
 import { SteedGait } from "./steed-gait";
 import { TailSway } from "./tail-sway";
@@ -61,6 +63,8 @@ export const listParts = ({ head, morphs, build, strands, wear, gear }: HeroLook
 const PALM_SECONDS = 0.32;
 /// У скільки разів тулуб ширший чи глибший за зразок відносно росту, щоб шкіру під одягом ховати ще раз.
 const GIRTHY = 1.15;
+/// З такого обхвату друга пара рук три-кріна сидить уже на поверхні одягу.
+const STOUT = 1.6;
 /// Герой у власному вбранні: спільний скелет і рухи, виліплена голова, волосся пасмами, плащ із вагою та речі в руках.
 export class TailoredHero {
   readonly root = new Group();
@@ -83,6 +87,7 @@ export class TailoredHero {
   private growing: { level: Level; steps: Iterator<void> } | null = null;
   private readonly cage: Cage;
   private readonly isGirthy: boolean;
+  private readonly limbs?: LimbSeat;
   private readonly sways: { update: (place: Matrix4, wind: Vector3, seconds: number, lean: number, findFloor: FindFloor, bearing: Bearing) => void }[];
   private readonly carry: HeroCarry;
   private reach: { wear: HeroGrade["wear"]; reach: ClothReach } | null = null;
@@ -111,12 +116,17 @@ export class TailoredHero {
     this.cage = new Cage(links, this.body.spots, scales);
     this.isGirthy = Math.max(scales[0], scales[2]) > scales[1] * GIRTHY || look.build.butt > 0;
     this.chest = look.build.feminine ? new Cage(chestLinks, this.body.spots, scales) : null;
-    const sways = listSways(first.wear.filter(({ slot }) => slot !== "wings"), this.cage);
-    this.rig = new HeroRig(core, this.body, sways.flatMap(({ bones }) => bones));
+    this.rig = new HeroRig(core, this.body);
+    const worn = first.wear.filter(({ slot }) => slot !== "wings");
+    const girth = Math.max(scales[0], scales[2]) / scales[1];
+    const limbs = this.seatSecondArms(worn, look.height / AUTHOR_HEIGHT, MathUtils.smoothstep(girth, GIRTHY, STOUT));
+    this.limbs = limbs?.seat;
+    const sways = listSways(worn, this.cage, this.limbs);
+    this.rig.grow(sways.flatMap(({ bones }) => bones));
     this.motion = new HeroMotion(this.rig, motion, findGround, seed, sways.some(({ slot }) => slot === "steed"));
     this.sways = sways.map(({ slot, bones, links: length }) => {
       if (slot === "steed") return new SteedGait(this.rig, bones, seed);
-      if (slot === "limbs") return new LimbSway(this.rig, bones, seed);
+      if (slot === "limbs") return new LimbSway(this.rig, bones, seed, limbs?.clothed);
       return slot === "tail" ? new TailSway(this.rig, bones, seed) : new CapeCloth(this.rig, bones, length);
     });
     const stoop = look.stoop !== undefined ? look.stoop : look.isSkeleton ? "bones" : look.worn === "grave" ? "grave" : null;
@@ -293,7 +303,7 @@ export class TailoredHero {
     const { wear } = coarse ?? own;
     if (this.reach?.wear === wear) return this.reach.reach;
     const cloth = coarse
-      ? yield* buildWear(this.assets.library.core, wear.filter(({ space, slot }) => space !== "head" && slot !== "wings"), { body: this.cage, chest: this.chest, head: null, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build), skin: this.body.spots, plainSkin: this.assets.library.author.spots }, this.headPlace)
+      ? yield* buildWear(this.assets.library.core, wear.filter(({ space, slot }) => space !== "head" && slot !== "wings"), { body: this.cage, chest: this.chest, head: null, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build), skin: this.body.spots, plainSkin: this.assets.library.author.spots, limbs: this.limbs }, this.headPlace)
       : new BufferGeometry().setAttribute("position", sewn.getAttribute("position")).setIndex(sewn.userData.drape as number[]);
     const hasCards = [...own.strands.keys()].some(findCardHair);
     const reach = yield* measureCloth(cloth, this.headPlace, hasCards ? COLLAR_TOP : undefined);
@@ -345,6 +355,18 @@ export class TailoredHero {
     level.bow?.pull(place, string === null ? null : this.carry.findFingers(place), string ?? 0);
   }
 
+  /// Обхват рахуємо по одягу, що лежить на тулубі й стегнах: на кремезному він відстає від тіла.
+  private seatSecondArms(worn: readonly WearPack[], size: number, share: number) {
+    const bones = worn.find(({ slot }) => slot === "limbs")?.extras;
+    if (!bones || !share) return null;
+    const cloth = worn.filter(({ slot }) => slot === "torso" || slot === "legs").map((pack) => {
+      const spots = this.cage.push(readRests(pack, null));
+      return { spots, boneIds: pack.read("boneIds"), count: spots.length / 3 };
+    });
+    const clothed = new BodyGirth(this.rig, this.assets.library.core, this.body, cloth);
+    return { seat: seatLimbs(bones, this.cage, clothed, size, share), clothed: { girth: clothed, share } };
+  }
+
   /// Крила приходять уже по першому кадрі: кістки до них доростають тоді ж.
   private growWings(packs: readonly WearPack[]) {
     if (this.sways.some((sway) => sway instanceof WingSway)) return;
@@ -381,7 +403,7 @@ export class TailoredHero {
     const cages = { head: links && new Cage(links.wide, head.rests), lids: links && new Cage(links.lids, head.rests) };
     const ownHead = grade.wear.find((pack) => pack.eyes?.length);
     yield;
-    const cloth = yield* buildWear(core, grade.wear, { body: this.cage, chest: this.chest, head: cages.head, author: grade.head, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build), skin: this.body.spots, plainSkin: this.assets.library.author.spots }, this.headPlace);
+    const cloth = yield* buildWear(core, grade.wear, { body: this.cage, chest: this.chest, head: cages.head, author: grade.head, feminine: this.look.build.feminine, isGirthy: this.isGirthy, butt: findButtShare(this.look.build), skin: this.body.spots, plainSkin: this.assets.library.author.spots, limbs: this.limbs }, this.headPlace);
     yield;
     /// До dropUnusedCorners: він перенумеровує точки.
     const reach = yield* this.measureClothes(grade, cloth);

@@ -1,4 +1,5 @@
 import { Line3, Matrix4, Quaternion, Vector3 } from "three";
+import type { BodyGirth } from "../motion/body-girth";
 import type { HeroRig, Side } from "../motion/hero-rig";
 import type { SwayBone } from "./tailored-parts";
 
@@ -23,6 +24,7 @@ const RAISED: readonly Fold[] = ["spread", "wide", "high", "cup", "prayer", "low
 /// Відрізки справжньої руки й найменша відстань від них до осі другої.
 const MAIN_ARM = [["upperarm", "lowerarm", 0.09], ["lowerarm", "hand", 0.085], ["hand", "middle_03", 0.075]] as const;
 const TORSO_GAP = 0.04;
+const CLOTH_GAP = 0.025;
 /// Сума заглиблень, яку під одягом не видно.
 const UNSEEN = 0.05;
 /// Обрану позу тримають, поки справжні руки не зрушили й заглиблення мале, щоб друга пара не смикалася від дихання й у такт.
@@ -46,7 +48,7 @@ export class LimbSway {
   private chosenFor = [new Vector3(NaN), new Vector3(NaN)];
   private held = 0;
 
-  constructor(private readonly rig: HeroRig, bones: readonly SwayBone[], seed: number) {
+  constructor(private readonly rig: HeroRig, bones: readonly SwayBone[], seed: number, private readonly clothed?: { girth: BodyGirth; share: number }) {
     const first = rig.findBone(bones[0].name);
     this.arms = [1, -1].map((side, at) => {
       const ways = bones.slice(at * 2, at * 2 + 2).map(({ head, tail }) => new Vector3().fromArray(tail).sub(new Vector3().fromArray(head)));
@@ -108,8 +110,14 @@ export class LimbSway {
     const outer = [elbow, elbow.clone().lerp(wrist, 0.33), elbow.clone().lerp(wrist, 0.66), wrist, hand];
     const nearest = new Vector3();
     const crossing = [shoulder.clone().lerp(elbow, 0.7), ...outer].flatMap((spot) => blockers.map(({ line, gap }) => Math.max(0, gap - line.closestPointToPoint(spot, true, nearest).distanceTo(spot))));
-    const sunk = outer.map((spot) => this.rig.girth.settle(spot, TORSO_GAP)?.distanceTo(spot) ?? 0);
+    const sunk = outer.map((spot) => this.measureSunk(spot));
     return [...crossing, ...sunk].reduce((sum, depth) => sum + depth, 0);
+  }
+
+  private measureSunk(spot: Vector3): number {
+    const skin = this.rig.girth.settle(spot, TORSO_GAP)?.distanceTo(spot) ?? 0;
+    const { girth, share = 0 } = this.clothed ?? {};
+    return share ? Math.max(skin, share * (girth!.settle(spot, CLOTH_GAP)?.distanceTo(spot) ?? 0)) : skin;
   }
 
   private move(arm: Arm, fold: Fold, seconds: number) {
