@@ -24,12 +24,13 @@ export async function loadMannequins() {
   library.bodies = { male: await loadBody(ROOT, "male"), female: await loadBody(ROOT, "female") };
   const links = new CageLinks(library.author.spots, library.core.body, 0.03, 0.035, 0.02);
   const chestLinks = linkChest(library.author.spots, library.core.body);
-  return { library, dress: (figure: Figure) => dressMannequin(library, links, chestLinks, figure) };
+  return { library, dress: (figure: Figure, build?: object) => dressMannequin(library, links, chestLinks, figure, build) };
 }
 
-function dressMannequin(library: HeroLibrary, links: CageLinks, chestLinks: CageLinks, figure: Figure) {
+function dressMannequin(library: HeroLibrary, links: CageLinks, chestLinks: CageLinks, figure: Figure, build?: object) {
   const { core, author } = library;
-  const look = buildLookFromRecipe({ ...DEFAULT_APPEARANCE, body: { ...DEFAULT_APPEARANCE.body, femininity: figure === "female" ? 1 : 0 } });
+  const { body: usual } = DEFAULT_APPEARANCE;
+  const look = buildLookFromRecipe({ ...DEFAULT_APPEARANCE, body: { ...usual, femininity: figure === "female" ? 1 : 0, build: { ...usual.build, ...build } } });
   const body = shapeBody(library, look.build, look.height, look.scales);
   const normals = findSmoothNormals(body.spots, core.corners, core.index);
   const [wide, plain] = [measureTorso(body, core), measureTorso(author, core)];

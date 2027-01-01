@@ -1,10 +1,14 @@
 """Інкуб і сукуб: чокер із кільцем, ремені на голому торсі, корсет зі шнурівкою й спідниця з розрізом, манжети з кільцями, батіг на поясі."""
+from pathlib import Path
 from layers import *
 from cut_gear import around,buckle,stud
 from outfit_barbarian import harness
 from outfit_warlock import chain
+from mend_rims import read_rows
+from binary_pack import read_pack
 from scipy.interpolate import PchipInterpolator
 
+WEAR=Path(__file__).resolve().parents[4]/"public/world3d/figures/wear"
 HIPS=np.array([0,1.050,.032])
 
 def list_circle(center,u,v,r,n=48):
@@ -17,6 +21,10 @@ def choker(b):
     band_=ribbon(s,loop,.026,.0032,LEATHER,closed=True,cols=11); u=Surface(band_); studs=[stud(u,q,.0040,.0034,STEEL) for q in loop[8:83:9]]
     front=u.drop(np.array([[0,1.528,.4]]*2),[0,0,-1.])[0]
     return [band_]+studs+hang_ring(front+[0,-.019,.006]),front+[0,-.036,.006]
+def read_trousers():
+    """Уже піднятий верх штанів: пояс лягає поверх нього, інакше штани проколюють пояс ззаду."""
+    rows=[read_rows(read_pack(WEAR/f"{name}-0.bin")) for name in ("bard-trousers","knight-greaves")]
+    return [Cloth(spots,spots[:,:2],faces) for _,spots,faces in rows]
 def hip_belt(b,under):
     u=Surface(*under); loop=around(u,HIPS,[1,0,0],[0,0,1],260,.36,5); w=ribbon(u,loop,.052,.0060,LEATHER,closed=True,cols=17,gap=.004); s=Surface(w)
     front=s.drop(np.array([[0,1.050,.6]]*2),[0,0,-1.])[0]; out=[w]+[stitches(s,loop+[0,g,0],.0090,.0055,.0007,closed=True) for g in (.019,-.019)]
@@ -36,7 +44,7 @@ def whip(over):
 def make_harness(b):
     skin=trunk(b); legs=legs_cloth(LEATHER); straps=harness(b,skin); neck,hook=choker(b)
     s=Surface(skin); chest_ring=s.drop(np.array([[0,1.300,.4]]*2),[0,0,-1.])[0]+[0,.028,.010]
-    lead=chain(np.array([hook,(hook+chest_ring)/2+[0,0,.016],chest_ring]),.0052); belt,w=hip_belt(b,[skin]+legs)
+    lead=chain(np.array([hook,(hook+chest_ring)/2+[0,0,.016],chest_ring]),.0052); belt,w=hip_belt(b,[skin]+legs+read_trousers())
     return Part("torso",hold(straps+lead,["only","spine_01","spine_02","spine_03","clavicle_l","clavicle_r"])+hold(neck,["only","neck_01","spine_03"])+hold(belt+whip([w,skin]+legs),"belt"),np.zeros(len(b.v),bool),[90000,11000,4200,1400])
 
 TOP_X,TOP_Y=(0,.028,.048,.070,.094,.116,.160),(1.332,1.372,1.388,1.393,1.387,1.370,1.342)
@@ -79,6 +87,13 @@ def make_corset(b):
     y,arm,leg,hand=skin_parts(b)
     return Part("torso",hold(laced,"body")+hold(halter(b,shell,hook),["only","spine_02","spine_03","neck_01"])+hold(neck,["only","neck_01","spine_03"])+hold(skirt,"skirt")+hold(belt+whip([w,shell]+legs+skirt[:1]),"belt"),covered(b,shell)&(y>1.0)&(hand<.5),[170000,15000,5200,1600])
 
+def make_band(b):
+    """Смуга на груди жінки під збрую: носиться поверх ременів, кільце переходить на неї."""
+    shell=lift_off_skin(b,chest(b,.0085,LEATHER,cut_line,low=1.215),.008); s=Surface(shell); out=line_cloth(shell,SATIN,.0030,LEATHER)
+    out+=[rim(s,soften(spread(e,.003,True)[0][:-1],2,True),.012,.0022,DARK) for e in list_edges(shell)]
+    front=s.drop(np.array([[0,1.300,.4]]*2),[0,0,-1.])[0]
+    return Part("torso",hold(out+hang_ring(front+[0,.012,.008],.028,.0050),"body"),covered(b,shell)&(skin_parts(b)[3]<.5),[30000,4200,1500,480])
+
 def make_cuffs(b):
     """Широкі манжети на зап'ястях і вузький ремінь над ліктем, усюди по кільцю."""
     skin=Surface(Cloth(b.v,b.v[:,:2],b.f)); out=[]
@@ -88,4 +103,4 @@ def make_cuffs(b):
         out+=hang_ring(at,.012,.0024)+[lathe(dome(.0075,.006),at-sh.o[mid,side]*.011,sh.o[mid,side],16,STEEL)]
     return Part("arms",both(hold(out,"body")),np.zeros(len(b.v),bool),[30000,4200,1500,420])
 
-PARTS={"fiend-harness":make_harness,"fiend-corset":make_corset,"fiend-cuffs":make_cuffs}
+PARTS={"fiend-harness":make_harness,"fiend-band":make_band,"fiend-corset":make_corset,"fiend-cuffs":make_cuffs}

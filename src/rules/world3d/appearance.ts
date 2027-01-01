@@ -81,13 +81,16 @@ export function isClashing(parts: HeroRecipe["parts"], slot: WearSlot): boolean 
   return Boolean(part && parts.torso && readPart(parts.torso).clashes?.includes(part));
 }
 
+/// Збруя лишає груди голими, тож жінці під неї йде смуга.
+const listChestCovers = ({ parts, body }: Pick<HeroRecipe, "parts" | "body">) => (parts.torso === "fiend-harness" && body.femininity > 0 ? ["fiend-band"] : []);
+
 export function listWear(recipe: HeroRecipe): string[] {
   const { parts, body } = recipe;
   const torso = parts.torso && readPart(parts.torso);
   const isHidden: Partial<Record<WearSlot, boolean>> = { helm: !findHelm(recipe), legs: Boolean(torso?.closesLegs) || hasSteedBody(body.species), feet: Boolean(recipe.beast) || !fitsBoots(body.species), cloak: hasSteedBody(body.species) || (recipe.monster !== "dread" && (!torso?.takesCloak || (parts.shoulders !== null && !isClashing(parts, "shoulders")))) || findBackCover(body.species) !== null };
   const worn = WEAR_SLOTS.map((slot) => (isHidden[slot] || isClashing(parts, slot) ? null : parts[slot])).filter((part): part is WearPart => part !== null);
   const isGloved = parts.arms !== null && readPart(parts.arms).closesHands;
-  return [...worn, ...listFeatures(recipe).filter((feature) => !(feature.endsWith("-hands") && isGloved))];
+  return [...worn, ...listChestCovers(recipe), ...listFeatures(recipe).filter((feature) => !(feature.endsWith("-hands") && isGloved))];
 }
 export const growsOwnHair = ({ body, beast }: HeroRecipe) => !beast && growsHair(body.species);
 export const showsHair = (recipe: HeroRecipe) => growsOwnHair(recipe) && !findHelm(recipe)?.closesHair;
