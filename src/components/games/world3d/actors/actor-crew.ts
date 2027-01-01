@@ -5,7 +5,7 @@ import { readBlow, readLift } from "@/rules/world3d/combat/impacts";
 import { buildModelKey, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import type { RoofNode, StairsNode, WorldNode } from "@/rules/world3d/nodes";
 import type { WorldPath } from "@/rules/world3d/path";
-import type { WorldActorView, WorldMoveResult } from "@/rules/world3d/protocol";
+import type { WorldActorMove, WorldActorView, WorldMoveResult } from "@/rules/world3d/protocol";
 import { findDragMm, findMoveDurationMs } from "@/rules/world3d/turn";
 import { measureLength } from "@/rules/world3d/movement/line";
 import type { Vec3Mm } from "@/rules/world3d/units";
@@ -91,6 +91,8 @@ const EVENT_GRACE_SECONDS = 0.6;
 const HOLD_LIMIT_SECONDS = 10;
 /// Нуль часу зламав би тканину й пружини: завмерла фігура живе ледь-ледь.
 const FROZEN_SECONDS = 1 / 240;
+/// Сигнал і читання знімка запізнюються: такий свіжий чужий хід граємо з початку. Давніший — доганяємо.
+const LATE_MOVE_MS = 3000;
 const FLASH = new Color();
 
 /// Хто впав чи довантажився на місці, не рухається, тож тіні від ліхтарів час від часу оновлюємо всім.
@@ -132,9 +134,10 @@ export class ActorCrew {
     [this.views, this.people, this.turnKey] = [views, people, turnKey];
     const known = new Set(views.filter((view) => people.has(view.key)).map((view) => view.key));
     for (const [key, actor] of this.actors) if (!known.has(key)) this.remove(actor);
+    const lagMs = this.findLagMs(views);
     for (const view of views) {
       const person = people.get(view.key);
-      if (person) this.put(view, person);
+      if (person) this.put(view, person, lagMs);
     }
     if (this.carried) this.carry(this.carried.view);
     this.paintMarks();
@@ -529,14 +532,33 @@ export class ActorCrew {
     return best;
   }
 
-  private put(view: WorldActorView, person: WorldPerson) {
+  /// Одне запізнення на весь знімок: так черга загону лишається чергою.
+  private findLagMs(views: readonly WorldActorView[]): number {
+    const ages = views.flatMap((view) => {
+      const known = this.actors.get(view.key);
+      return known && !known.ahead && view.move && view.move.ageMs <= LATE_MOVE_MS && hasMoved(known, view) ? [view.move.ageMs] : [];
+    });
+    return Math.max(0, ...ages);
+  }
+
+  private replayFromStart(known: CrewActor, move: WorldActorMove, lagMs: number): WorldActorMove {
+    const replay = { ...move, ageMs: move.ageMs - lagMs };
+    if (!known.walk) return replay;
+    const points = [toVec3Mm(known.spot), ...move.points.slice(1)];
+    const lengthMm = measureLength(points) + findDragMm({ points, mode: move.mode }, this.props.stage.nodes);
+    return { ...replay, points, durationMs: findMoveDurationMs(lengthMm, move.mode, known.person.conditions) };
+  }
+
+  private put(view: WorldActorView, person: WorldPerson, lagMs: number) {
     const known = this.actors.get(view.key);
     const { key: figureKey, build } = this.chooseFigure(view, person, known?.figureKey ?? "");
     if (!known) return this.add(view, person, figureKey, build);
     const isNewer = view.revision > known.view.revision;
     if (isNewer) {
       /// Знімок міг обігнати відповідь на команду: хід, уже пройдений наперед, назад не відмотуємо.
-      const move = view.move && known.ahead ? { ...view.move, ageMs: Math.max(view.move.ageMs, known.ahead.ageMs) } : view.move;
+      let { move } = view;
+      if (move && known.ahead) move = { ...move, ageMs: Math.max(move.ageMs, known.ahead.ageMs) };
+      else if (move && move.ageMs <= LATE_MOVE_MS && hasMoved(known, view)) move = this.replayFromStart(known, move, lagMs);
       known.ahead = null;
       known.walk = isWalkAlive(move) ? new Walk(move, this.props.stage.nodes) : null;
       known.view = view;
@@ -718,6 +740,7 @@ function isInFrame({ spot, figure }: CrewActor, camera: PerspectiveCamera, edge:
   return Math.abs(x) < edge && Math.abs(y) < edge && z < 1;
 }
 
+const hasMoved = (known: CrewActor, view: WorldActorView) => view.revision > known.view.revision && String(view.at) !== String(known.view.at);
 const isHealthChanged = (before: WorldPerson, after: WorldPerson) => before.isDown !== after.isDown || before.health?.label !== after.health?.label;
 const hashKey = (key: string) => [...key].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7);
 export const toVec3Mm = ({ x, y, z }: Vector3): Vec3Mm => [Math.round(x * 1000), Math.round(y * 1000), Math.round(z * 1000)];

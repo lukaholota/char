@@ -596,6 +596,18 @@ it("хто чекає своєї черги в загоні, стоїть на �
   expect(readBearing().speed).toBeCloseTo(3, 1);
 });
 
+it("чужий хід, що прийшов із запізненням, грається з початку, а давній — доганяється", () => {
+  const move = (ageMs: number) => ({ points: [[0, 0, 0], [3000, 0, 0]], durationMs: 1000, ageMs, mode: "walk" }) as unknown as WorldActorMove;
+  const findX = (ageMs: number) => {
+    const { crew } = openCrew(buildView());
+    crew.show([buildView({ revision: 2, at: [3000, 0, 0], move: move(ageMs) })], PEOPLE, null);
+    crew.update(0, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+    return crew.find("creature:1")!.spot.x;
+  };
+  expect(findX(1500)).toBe(0);
+  expect(findX(5000)).toBe(3);
+});
+
 it("фігура знає, наскільки широкий той, кого вона бʼє", () => {
   const { crew, readFigure } = openCrew(buildView());
   const target = new Vector3(0, 1, 2);
