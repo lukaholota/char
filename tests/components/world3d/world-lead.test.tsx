@@ -427,14 +427,14 @@ describe("миша стоїть, а світ під нею міняється", 
     opened.under.value = [door];
     opened.hands.hover(spot);
     opened.hands.update(1);
-    expect(document.body.style.cursor).toBe("pointer");
+    expect(opened.host.style.cursor).toBe("pointer");
     return opened;
   };
-  const change = ({ hands, under }: ReturnType<typeof openHovered>, now: Picked[]) => {
+  const change = ({ hands, host, under }: ReturnType<typeof openHovered>, now: Picked[]) => {
     under.value = now;
     hands.refresh();
     hands.update(1);
-    return document.body.style.cursor;
+    return host.style.cursor;
   };
   afterEach(() => useMapTargetingStore.setState({ targeting: null }));
 

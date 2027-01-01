@@ -15,7 +15,6 @@ import { formatFeet } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { ToolPanel } from "../MapToolbar";
 import { showRoomTab } from "../room-tabs";
-import { centreInFreeArea } from "./actors/label-walls";
 import { useRovingFocus } from "./roving-focus";
 import { SettingsPanel, type GraphicsChoice } from "./SettingsPanel";
 import { canUseHands, HELPLESS } from "./session/can-lead";
@@ -77,6 +76,11 @@ export function WorldRail({ view, session, hud, choice, onChoice, onPerson, isFu
   const isAiming = isTargeting || hasZone;
   /// Відкрита панель лежить поверх поля: дотик по цілі влучав би в її кнопки.
   useEffect(() => { if (isAiming) setPanel(null); }, [isAiming]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  /// Панель, що ховалася на час «у руці» (телефон), після вдалого кидка не вертається: вона накрила б того, хто щойно став.
+  useEffect(() => hud.subscribe((now, before) => {
+    if (before.placingKey && !now.placingKey && now.isPlacingDropped && panelRef.current?.offsetParent === null) setPanel(null);
+  }), [hud]);
   const isDirecting = view.myRole === "GM" && !view.isArchived;
   const toggle = (next: Panel) => setPanel(panel === next ? null : next);
   const goToHero = () => {
@@ -84,7 +88,6 @@ export function WorldRail({ view, session, hud, choice, onChoice, onPerson, isFu
     const key = session.hands.findFocusKey();
     if (!key) return void toast.info("На цій сцені ще немає героїв");
     session.navigator.goToActor(key);
-    centreInFreeArea(session.context);
     session.wake();
   };
   const stepLevel = (direction: 1 | -1) => {
@@ -136,7 +139,7 @@ export function WorldRail({ view, session, hud, choice, onChoice, onPerson, isFu
       </div>
       {emoterKey ? <EmoteWheel onPick={(emote) => void showEmote(emoterKey, emote)} onClose={() => setEmoterKey(null)} /> : null}
       {panel ? (
-        <div data-hud data-rail-panel className={cn("absolute right-16 z-10 w-[min(20rem,calc(100%-4.75rem))] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 [@container(min-width:40rem)]:right-[5.75rem]", isShort && "!right-16", isTight && "!right-[7.25rem]", panel === "add" && isPlacing && HIDDEN_ON_NARROW, isUnderStrip ? "top-[calc(var(--world-strip,0px)+0.5rem)] max-h-[calc(100%-var(--world-strip,0px)-1rem)] [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:max-h-[calc(100%-1rem)]" : "top-2 max-h-[calc(100%-1rem)]")}>
+        <div ref={panelRef} data-hud data-rail-panel className={cn("absolute right-16 z-10 w-[min(20rem,calc(100%-4.75rem))] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 [@container(min-width:40rem)]:right-[5.75rem]", isShort && "!right-16", isTight && "!right-[7.25rem]", panel === "add" && isPlacing && HIDDEN_ON_NARROW, isUnderStrip ? "top-[calc(var(--world-strip,0px)+0.5rem)] max-h-[calc(100%-var(--world-strip,0px)-1rem)] [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:max-h-[calc(100%-1rem)]" : "top-2 max-h-[calc(100%-1rem)]")}>
           {session && panel === "camera" ? <CameraPanel session={session} hud={hud} mode={cameraMode} onClose={close} /> : null}
           {session && panel === "add" ? <AddPanel view={view} session={session} hud={hud} onPerson={showPerson} onHero={() => { setPanel(null); onFullscreen(false); showRoomTab("room"); }} onClose={close} /> : null}
           {session && panel === "scene" ? <ScenePanel session={session} hud={hud} onClose={close} /> : null}

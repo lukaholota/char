@@ -26,7 +26,7 @@ function openHands({ at = START, mode = "walk", flyFeet = 60 }: { at?: Vec3Mm; m
   const [hud, orders, stepLevel] = [createWorldHudStore(), [] as WorldOrder[], vi.fn()];
   const under: { value: Picked[] } = { value: [] };
   const hands = new WorldHands({
-    crew, hud, host: document.body,
+    crew, hud, host: document.body, overlay: document.createElement("div"),
     sync: { document: { nodes: [] }, snapshot: { turn: null, geometryKey: "g", zones: [] }, refresh: async () => {}, order: async (order: WorldOrder) => (orders.push(order), { ok: true }) },
     stage: { scene: new Scene(), space, walkSpace: space, rig: { want: { yaw: 0 } }, cutaway: { highlight: () => {} } },
     picker: { pick: () => under.value[0] ?? null, listAll: () => under.value },

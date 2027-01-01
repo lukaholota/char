@@ -5,10 +5,12 @@ import { findActorBody } from "@/rules/world3d/actor-body";
 import { listEntranceSpots } from "@/rules/world3d/inspect";
 import { dropLeftRequests } from "@/rules/world3d/mechanisms";
 import type { WorldRuntime, ZoneNode } from "@/rules/world3d/nodes";
+import { isTaken } from "@/rules/world3d/movement/crowd";
+import { PLACE_PROBLEMS, settlePlace } from "@/rules/world3d/movement/place";
 import type { Occupant } from "@/rules/world3d/path";
 import { buildActorKey, refuseCommand, type WorldActorRef, type WorldCommand, type WorldReply } from "@/rules/world3d/protocol";
 import { buildTurnKey } from "@/rules/world3d/turn";
-import { findFlatDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
+import type { Vec3Mm } from "@/rules/world3d/units";
 import { removeKeepingTurn } from "@/server/db/game-combat";
 import { insertJournalMessage } from "@/server/db/game-roll-events";
 import { signalWithin } from "@/server/db/game-session-signals";
@@ -185,14 +187,20 @@ async function planPlace(scene: Scene, { actor: ref, goal }: Extract<WorldComman
   const placed = known ?? (await findNewcomer(scene, ref));
   if (!placed) return refuse("gone");
   const body = findActorBody(placed.size);
-  const surface = scene.space.findSurfaceNear(goal, 700);
-  const at: Vec3Mm = [goal[0], surface ? Math.round(surface.y) : goal[1], goal[2]];
-  if (!surface && !(known && (await findActorMoveStats(known)).speeds.fly)) return refuse("invalid");
-  if (!scene.space.isBodyClear(at, body)) return refuse("invalid");
-  if (isTaken(listOccupants(scene, known ?? null, true), at, body)) return refuse("occupied");
-  const plan: Plan = { isHidden: placed.isHidden, owners: placed.ownerUserId === null ? [] : [placed.ownerUserId], apply: (tx) => placeActor(tx, scene, ref, at, surface?.supportId ?? null) };
+  const occupants = listOccupants(scene, known ?? null, true);
+  const settled = (known && (await findAirPlace(scene, known, goal, occupants))) ?? settlePlace(scene.space, goal, body, occupants);
+  if (!settled.ok) return refuse(settled.reason, PLACE_PROBLEMS[settled.reason]);
+  const { at, supportId } = settled.place;
+  const plan: Plan = { isHidden: placed.isHidden, owners: placed.ownerUserId === null ? [] : [placed.ownerUserId], apply: (tx) => placeActor(tx, scene, ref, at, supportId) };
   const trapped = callGm(plan, known ? findSprungTrap(scene, known, [known.at, at]) : findTrapUnder(scene, placed, at), () => ref);
   return ref.kind === "hero" && placed.ownerUserId !== null ? planTransfer(scene, { memberId: ref.memberId, userId: placed.ownerUserId, isHidden: placed.isHidden }, trapped) : trapped;
+}
+
+/// Літуна, що вже на сцені, можна лишити просто в повітрі.
+async function findAirPlace({ space }: Scene, flier: WorldActor, at: Vec3Mm, occupants: readonly Occupant[]) {
+  const body = findActorBody(flier.size);
+  if (space.findSurfaceNear(at, 700) || !(await findActorMoveStats(flier)).speeds.fly) return null;
+  return space.isBodyClear(at, body) && !isTaken(at, body, occupants) ? { ok: true as const, place: { at, supportId: null } } : null;
 }
 
 async function planTransfer(scene: Scene, hero: { memberId: number; userId: number; isHidden: boolean }, plan: Plan): Promise<Plan> {
@@ -219,9 +227,6 @@ async function findNewcomer({ sessionId, sceneId }: Scene, ref: WorldActorRef): 
   const creature = await prisma.gameMapCreature.findFirst({ where: { id: ref.creatureId, gameSceneId: sceneId, gameSessionId: sessionId }, select: { conditions: true, creatureKey: true, isAlly: true, ruleset: true, tokenSize: true, controller: { select: { userId: true } } } });
   return creature && { isAlly: creature.isAlly || creature.controller !== null, size: findActorSize(await loadRoomCreatures([creature]), creature, undefined, creature.tokenSize), isHidden: isTokenInvisible(creature.conditions), ownerUserId: creature.controller?.userId ?? null };
 }
-
-const isTaken = (occupants: Occupant[], at: Vec3Mm, body: Occupant["body"]) =>
-  occupants.some((other) => findFlatDistanceMm(other.at, at) < other.body.radius + body.radius && at[1] < other.at[1] + other.body.height && other.at[1] < at[1] + body.height);
 
 function planRemove(scene: Scene, ref: WorldActorRef): Planned {
   if (!scene.viewer.isGm) return refuse("forbidden");

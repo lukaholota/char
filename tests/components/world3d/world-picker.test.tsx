@@ -9,6 +9,7 @@ import { RockCut } from "@/components/games/world3d/rock-cut";
 import { WorldPicker } from "@/components/games/world3d/session/world-picker";
 import type { WorldStage } from "@/components/games/world3d/world-stage";
 import { buildWorldSpace } from "@/rules/world3d/space";
+import type { WorldNode } from "@/rules/world3d/nodes";
 import { buildSaltWorld } from "@/rules/world3d/templates/salt";
 import type { WorldThing } from "@/rules/world3d/things";
 
@@ -67,5 +68,23 @@ describe("дотик у печері крізь зрізану породу", ()
 
   it("палець на самому зрізі не веде ні на вершину зрізаної скелі, ні на підлогу за нею", () => {
     expect(UNDER_WALLS.map((view) => findTouched(view, true, { x: 400, y: 500 }))).toEqual(UNDER_WALLS.map(() => null));
+  });
+});
+
+describe("дотик до боку стіни", () => {
+  const nodes: WorldNode[] = [
+    { id: "floor", kind: "slab", at: [0, 0, 0], yaw: 0, size: [20_000, 300, 20_000], material: "planks", holes: [] },
+    { id: "wall", kind: "wall", at: [0, 0, 0], yaw: 0, size: [10_000, 3000, 219], material: "planks", openings: [] },
+  ];
+  const camera = new PerspectiveCamera(50, SIZE.width / SIZE.height, 0.1, 500);
+  camera.position.set(0.37, 4.1, 8.3);
+  camera.lookAt(0, 1.2, 0);
+  camera.updateMatrixWorld();
+  const stage = { rig: { camera }, cutaway: { findTopLimit: () => Infinity }, space: buildWorldSpace(nodes), rock: { skip: (from: unknown) => from }, world: {} } as unknown as WorldStage;
+  const picker = new WorldPicker(stage, { list: () => [] } as unknown as ActorCrew, () => []);
+
+  it("веде до її підніжжя з цього боку, хоч би де торкнулися", () => {
+    const touched = Array.from({ length: 60 }, (_, index) => picker.findGround({ x: 250 + index * 5, y: 270 + (index % 7) * 9 }, SIZE));
+    expect(touched.filter((at) => !at || at[2] < 109)).toEqual([]);
   });
 });

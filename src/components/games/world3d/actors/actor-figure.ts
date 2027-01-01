@@ -28,6 +28,8 @@ export interface ActorFigure {
   setAlert(isAlert: boolean): void;
   /// Відблиск удару поверх власного кольору; чорний — згас.
   glow?(tint: Color): void;
+  /// Скільки стоп стало на землю від минулого запиту; undefined — фігура цього не знає.
+  takeFootfalls?(): number | undefined;
   jumpTo(): void;
   dispose(): void;
 }

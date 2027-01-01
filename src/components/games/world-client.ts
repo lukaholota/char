@@ -1,5 +1,5 @@
 import type { BagItem, LootOffer } from "@/rules/world3d/loot";
-import type { WorldCommand, WorldReply, WorldSnapshot } from "@/rules/world3d/protocol";
+import type { WorldCommand, WorldNewcomer, WorldReply, WorldSnapshot } from "@/rules/world3d/protocol";
 import type { ExplorationReply, ExplorationSave, ExplorationView } from "@/rules/world3d/sight/exploration";
 import type { FloorSide, FloorView } from "@/rules/world3d/sight/floor";
 import { findAllowedProfile, GPU_LOST_KEY, pickWorldProfile, QUALITY_KEY, readStored, readStoredTuning, readWorldQuality, TUNING_KEY, WORLD_PROFILES, writeStored, type WorldProfile, type WorldQuality } from "./world-profile";
@@ -66,6 +66,13 @@ export async function readExploration(ref: WorldRef, heroId: number | null, sign
   const response = await fetch(`${buildWorldUrl(ref)}/exploration${heroId === null ? "" : `?hero=${heroId}`}`, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_LIMIT_MS)]) });
   if (!response.ok) throw new WorldRequestError(response.status);
   return (await response.json()) as ExplorationView;
+}
+
+/// key — hero:12 чи creature:5: саме так сервер його й питає.
+export async function readNewcomer(ref: WorldRef, key: string, signal: AbortSignal): Promise<WorldNewcomer> {
+  const response = await fetch(`${buildWorldUrl(ref)}/newcomer?${key.replace(":", "=")}`, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_LIMIT_MS)]) });
+  if (!response.ok) throw new WorldRequestError(response.status);
+  return (await response.json()) as WorldNewcomer;
 }
 
 /// Повтор безпечний: сервер лише додає побачене. Без keepalive: браузер не пускає так тіла понад 64 КіБ.

@@ -127,7 +127,7 @@ function openSession(server: DraftServer, myUserId: number) {
   camera.updateMatrixWorld();
   const stage = {
     scene: new Scene(), space: buildWorldSpace(server.published.nodes), world: { show: vi.fn(), findPart: vi.fn(), ground: readGround([]), land: { get hollowTiles() { return listHollowTiles(server.published.nodes); } } }, rock: new RockCut(),
-    shared: { uDeep: { value: 0.055 } }, cutaway: { show: vi.fn(), findTopLimit: () => Infinity, isWhole: false }, rig: { camera, now: { distance: 28 }, want: { yaw: 0, pitch: 0.8, target: { x: 0, y: 0, z: 0 } }, look: vi.fn() },
+    shared: { uDeep: { value: 0.055 } }, cutaway: { show: vi.fn(), findTopLimit: () => Infinity, isWhole: false }, rig: { camera, now: { distance: 28 }, want: { yaw: 0, pitch: 0.8, target: { x: 0, y: 0, z: 0 } }, arm: { pitch: 0.8 }, look: vi.fn() },
   };
   Object.defineProperty(stage, "walkSpace", { get: () => stage.space });
   const hud = createWorldHudStore();

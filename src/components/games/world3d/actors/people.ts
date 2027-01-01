@@ -3,9 +3,11 @@ import type { TokenConditions } from "@/rules/token-conditions";
 import type { GameSessionView, LastingAura } from "@/server/db/game-sessions";
 
 export type PersonTone = "own" | "ally" | "foe" | "neutral";
+/// Подоба звіра: герой лишається собою, а його фігура у світі виглядає так.
+export type PersonForm = { name: string; imageUrl: string | null };
 /// Те, що кімната вже знає про учасника: імʼя, портрет, стан. Місце у світі приходить окремо зі знімком світу.
 export type WorldPerson = {
-  key: string; name: string; imageUrl: string | null; tone: PersonTone; isMine: boolean; target: RollTargetRef | null; persId: number | null; creatureId: number | null;
+  key: string; name: string; imageUrl: string | null; form: PersonForm | null; tone: PersonTone; isMine: boolean; target: RollTargetRef | null; persId: number | null; creatureId: number | null;
   isDown: boolean; isTurn: boolean; isFighting: boolean; health: { share: number; label: string } | null;
   lasting: LastingAura | null;
 } & TokenConditions;
@@ -17,8 +19,9 @@ export function listWorldPeople(view: GameSessionView): Map<string, WorldPerson>
   const myHeroIds = new Set(view.members.filter(({ userId }) => userId === view.myUserId).map(({ heroId }) => heroId));
   const heroes = view.members.filter((member) => member.role === "PLAYER" || member.persId !== null).map((member): WorldPerson => ({
     key: `hero:${member.heroId}`,
-    name: member.beastForm?.name ?? member.persName ?? member.name,
-    imageUrl: member.beastForm?.imageUrl ?? member.avatarUrl,
+    name: member.persName ?? member.name,
+    imageUrl: member.avatarUrl,
+    form: member.beastForm && { name: member.beastForm.name, imageUrl: member.beastForm.imageUrl },
     tone: member.userId === view.myUserId ? "own" : "ally",
     isMine: member.userId === view.myUserId,
     target: member.persId === null ? null : { persId: member.persId },
@@ -35,6 +38,7 @@ export function listWorldPeople(view: GameSessionView): Map<string, WorldPerson>
     key: `creature:${creature.id}`,
     name: creature.label,
     imageUrl: creature.imageUrl,
+    form: null,
     tone: creature.borderColor === "red" ? "foe" : creature.borderColor === "green" || creature.controllerHeroId !== null ? "ally" : "neutral",
     isMine: creature.controllerHeroId !== null && myHeroIds.has(creature.controllerHeroId),
     target: { creatureId: creature.id },
@@ -53,6 +57,6 @@ export function listWorldPeople(view: GameSessionView): Map<string, WorldPerson>
 const describeHealth = (current: number, max: number) => ({ share: max > 0 ? Math.min(1, Math.max(0, current / max)) : 0, label: `${current} / ${max}` });
 
 export function findInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const words: string[] = name.match(/[\p{L}\p{N}][^\s()]*/gu) ?? [];
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toLocaleUpperCase("uk");
 }

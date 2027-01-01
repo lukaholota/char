@@ -46,6 +46,7 @@ export class WorldRoute {
   }
 
   hasPins = () => this.pins.length > 0;
+  hasPlan = () => this.search !== null || this.plan !== null;
   hasGoal = () => (this.search ?? this.plan) !== null;
 
   isAt(at: Vec3Mm): boolean {
@@ -115,8 +116,11 @@ export class WorldRoute {
   private findDeparture({ key }: CrewActor): Vec3Mm | undefined {
     const stride = this.pins.length || isSceneFighting() || !readQuickMove() ? null : this.kit.crew.findStride(key);
     const floor = stride && this.kit.stage.space.findSurfaceNear(stride.at);
-    return floor ? [stride.at[0], floor.y, stride.at[2]] : undefined;
+    return floor ? [stride.at[0], Math.round(floor.y), stride.at[2]] : undefined;
   }
+
+  /// false — тіло ще в повітрі чи на драбині, або звертати на ходу зараз не можна.
+  canTurn = (mover: CrewActor) => this.findDeparture(mover) !== undefined;
 
   private stepPlan(mover: CrewActor, asked: Vec3Mm) {
     const { stage, crew, sync } = this.kit;

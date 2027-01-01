@@ -51,10 +51,12 @@ export class CreatureFigure implements ActorFigure {
     this.motion.update({ spot, yaw, lookAt: this.isDown ? null : lookAt, isAlert: this.isAlert && !this.isDown }, seconds);
     this.member.spot.copy(spot);
     this.member.detail = this.pickDetail(camera.distanceTo(spot) / Math.max(1, this.height / 1.4));
-    this.rig.write(this.herd.rows, this.rowAt, placeCreature(this.motion.stand.spot, this.motion.stand.yaw, this.look.scale));
+    this.rig.write(this.herd.rows, this.rowAt, placeCreature(this.motion.stand.spot, this.motion.stand.yaw, this.look.scale).premultiply(this.root.matrixWorld));
     this.writeMood();
     this.isShown = true;
   }
+
+  takeFootfalls = () => this.motion.takeFootfalls?.();
 
   play(act: ActName) {
     if (this.isDown) return 0;

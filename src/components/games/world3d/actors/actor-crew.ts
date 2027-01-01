@@ -65,6 +65,7 @@ export type CrewActor = {
 };
 /// way — одиничний напрямок від удару, tint — спалах у мить дотику.
 export type Blow = { stopSeconds: number; kickMeters: number; way: Vector3; tint: Color };
+type Carried = { view: WorldActorView; person: WorldPerson; figure: ActorFigure; figureKey: string };
 type Marks = { selectedKey: string | null; hoveredKey: string | null; targetKeys: ReadonlySet<string> };
 type Props = { stage: WorldStage; overlay: HTMLElement; isCalm: boolean; isEconomy?: boolean; wake: () => void };
 
@@ -119,6 +120,7 @@ export class ActorCrew {
   private readonly portraits: PortraitYard;
   private readonly rings = new RingField();
   private readonly offHold = watchWorldHold((isHeld, seconds) => (isHeld ? this.releaseAll() : this.catchUp(seconds)));
+  private carried: Carried | null = null;
   hiddenKey: string | null = null;
 
   constructor(private readonly props: Props) {
@@ -134,8 +136,32 @@ export class ActorCrew {
       const person = people.get(view.key);
       if (person) this.put(view, person);
     }
+    if (this.carried) this.carry(this.carried.view);
     this.paintMarks();
   }
+
+  /// Кого майстер тримає над полем: на місці його не видно, а тіло веде рука.
+  carry(view: WorldActorView | null) {
+    const old = this.carried;
+    const person = view && this.people.get(view.key);
+    if (!view || !person) {
+      this.carried = null;
+      old?.figure.dispose();
+      return;
+    }
+    const isSame = old?.view.key === view.key;
+    const { key: figureKey, build } = this.chooseFigure(view, person, isSame ? old.figureKey : "");
+    if (isSame && old.figureKey === figureKey) this.carried = { ...old, view, person };
+    else {
+      const figure = this.stand(build());
+      takePosture(figure, STANDING, person, true);
+      this.carried = { view, person, figure, figureKey };
+      old?.figure.dispose();
+    }
+    this.askModel(view);
+  }
+
+  findCarried = () => this.carried;
 
   showPeople(people: ReadonlyMap<string, WorldPerson>) {
     this.show(this.views, people, this.turnKey);
@@ -152,7 +178,7 @@ export class ActorCrew {
     this.show(this.views, this.people, this.turnKey);
   }
 
-  needsHeroAssets = () => !this.assets && this.views.some((view) => view.look?.model === "bard" && !view.model);
+  needsHeroAssets = () => !this.assets && [...this.views, ...(this.carried ? [this.carried.view] : [])].some((view) => view.look?.model === "bard" && !view.model);
 
   mark(marks: Partial<Marks>) {
     this.marks = { ...this.marks, ...marks };
@@ -260,7 +286,7 @@ export class ActorCrew {
       if (actor.holdSeconds > 0 && (actor.holdSeconds -= seconds) <= 0) this.release(actor.key);
       /// Своїх героїв та істот гравець бачить завжди, хоч би який поверх розрізала камера.
       const isCut = !actor.person.isMine && this.props.stage.cutaway.isPointHidden([actor.spot.x * 1000, actor.spot.y * 1000 + 100, actor.spot.z * 1000]);
-      const isSeen = !isCut && actor.key !== this.hiddenKey;
+      const isSeen = !isCut && actor.key !== this.hiddenKey && actor.key !== this.carried?.view.key;
       actor.place.visible = isSeen;
       const afloat = findAfloat(this.props.stage.space, actor.spot, actor.figure.height, actor.view.mode);
       const { y, top } = afloat;
@@ -330,6 +356,7 @@ export class ActorCrew {
     this.leaving.abort();
     this.offHold();
     for (const actor of [...this.actors.values()]) this.remove(actor);
+    this.carry(null);
     this.yard?.dispose();
     this.portraits.dispose();
     this.rings.dispose();
@@ -622,7 +649,8 @@ export class ActorCrew {
     const look = isEconomy && view.look ? swapCardHair(view.look) : view.look;
     const { models, assets, findGround } = this;
     const seed = hashKey(view.key);
-    const portrait = { key: `portrait:${view.size}:${person.tone}:${person.name}:${person.imageUrl}`, build: () => new PortraitFigure(stage.shared, person, findActorBody(view.size), isCalm, this.portraits) };
+    const looks = person.form ? { ...person, name: person.form.name, imageUrl: person.form.imageUrl ?? person.imageUrl } : person;
+    const portrait = { key: `portrait:${view.size}:${person.tone}:${looks.name}:${looks.imageUrl}`, build: () => new PortraitFigure(stage.shared, looks, findActorBody(view.size), isCalm, this.portraits) };
     const waitAs = (kind: string) => ({ ...portrait, key: shown.startsWith(kind) ? shown : portrait.key });
     if (model) {
       const loaded = this.readyModels.has(buildAssetKey(model)) && models?.peek(model, FIRST_LEVEL);

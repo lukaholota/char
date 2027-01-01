@@ -407,7 +407,7 @@ it("герой став ведмедем у тісному кутку: сам н
   expect(await walk(yard)).toMatchObject({ ok: false, reason: "blocked" });
   const tight: Vec3Mm = [-10_480, 0, 933];
   expectStandable(await openSpace(mill), [nook, tight, yard]);
-  expect(await place(tight)).toMatchObject({ ok: false, reason: "invalid" });
+  expect(await place(tight)).toMatchObject({ ok: false, reason: "blocked" });
   expect(await findActorView(mill)).toMatchObject({ at, revision });
   expect(await place(yard)).toMatchObject({ ok: true });
   expect(await walk([-9000, 0, 5500])).toMatchObject({ ok: true });
@@ -418,7 +418,7 @@ it("майстер уперше ставить велику істоту: тіс
   expect(await addMapCreatures(mill.sessionId, mill.gm.id, { creatureKey: "brown-bear", ruleset: "RULES_2014", count: 1 })).toMatchObject({ ok: true });
   const { id } = await prisma.gameMapCreature.findFirstOrThrow({ where: { gameSceneId: mill.sceneId }, orderBy: { id: "desc" } });
   const place = (goal: Vec3Mm) => send(mill, mill.gm.id, { kind: "place", actor: { kind: "creature", creatureId: id }, goal });
-  expect(await place([-10_480, 0, 933])).toMatchObject({ ok: false, reason: "invalid" });
+  expect(await place([-10_480, 0, 933])).toMatchObject({ ok: false, reason: "blocked" });
   expect(await place([-8000, 0, 5000])).toMatchObject({ ok: true });
 });
 
@@ -427,7 +427,7 @@ it("герой уперше стає на поле вже в подобі вед
   const { persId } = await prisma.gameSessionMember.findUniqueOrThrow({ where: { id: mill.actor.memberId } });
   const { persWildshapeId } = await prisma.persWildshape.create({ data: { persId: persId!, creatureKey: "brown-bear", isActive: true } });
   const place = () => send(mill, mill.gm.id, { kind: "place", actor: mill.actor, goal: [-10_480, 0, 933] });
-  expect(await place()).toMatchObject({ ok: false, reason: "invalid" });
+  expect(await place()).toMatchObject({ ok: false, reason: "blocked" });
   await prisma.persWildshape.update({ where: { persWildshapeId }, data: { isActive: false } });
   expect(await place()).toMatchObject({ ok: true });
 });

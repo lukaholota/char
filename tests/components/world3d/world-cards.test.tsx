@@ -180,3 +180,18 @@ it("майстрові «Стійте…» — лише відповідь на 
   see({ isHeld: false });
   expect(read()).toBeNull();
 });
+
+it("картка постановки каже, хто в руці, чому сюди не стати, і дає скасувати", () => {
+  const hud = createWorldHudStore();
+  const druid = { heroId: 7, userId: 20, role: "PLAYER", persId: 3, name: "Гравець", persName: "Панас", beastForm: { name: "Мавпа", imageUrl: null }, avatarUrl: null, lifeState: { kind: "up" }, conditions: { conditions: [], exhaustionLevel: 0 } };
+  hud.setState({ placingKey: "hero:7", placingProblem: "Тут затісно" });
+  render(<WorldCards view={{ myRole: "GM", myUserId: 10, members: [druid], creatures: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} sheet={SHEET} />);
+  expect(screen.getByText("«Панас»")).toBeTruthy();
+  expect(screen.getByText("у подобі: Мавпа")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("Тут затісно");
+  expect(screen.queryByText(/фігурка з портретом/)).toBeNull();
+  act(() => hud.setState({ isPlacingBodiless: true, isPlacingDropped: true }));
+  expect(screen.getByText(/стане фігурка з портретом/)).toBeTruthy();
+  expect(screen.getByText(/Ставимо/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
+});

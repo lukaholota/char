@@ -8,6 +8,7 @@ const SHADOW_SIDES = { [FrontSide]: BackSide, [BackSide]: FrontSide, [DoubleSide
 const POLL_MS = 10;
 const SLICE_MS = 40;
 const QUEUE_TRIES = 5;
+const QUEUE_PATIENCE_MS = 5000;
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /// Меш без власного матеріалу тіні three малює звичайним, а сторону й виріз бере з основного. Повторюємо цей вибір, щоб програму зібрати наперед.
@@ -55,28 +56,29 @@ function listShadowKinds(scene: Scene): ShadowKind[] {
 export async function awaitPrograms(renderer: Pick<WebGLRenderer, "info" | "getContext">, known: ReadonlySet<WebGLProgram> = new Set(), sliceMs = SLICE_MS, tries = QUEUE_TRIES) {
   const programs = ((renderer.info.programs ?? []) as (WebGLProgram & { isReady: () => boolean })[]).filter((program) => !known.has(program));
   for (const program of programs) while (program.program && !program.isReady()) await pause(POLL_MS);
-  await awaitQueue(renderer, tries);
+  const deadline = performance.now() + QUEUE_PATIENCE_MS;
+  await awaitQueue(renderer, tries, deadline);
   let startedAt = performance.now();
   for (const program of programs) {
     if (!program.program) continue;
     program.getUniforms();
     program.getAttributes();
     if (performance.now() - startedAt < sliceMs) continue;
-    await awaitQueue(renderer, tries);
+    await awaitQueue(renderer, tries, deadline);
     startedAt = performance.now();
   }
 }
 
-/// Перші кадри світу відеокарта готує секундами. Кадр, намальований під час чекання, знову займає чергу, тож пробуємо ще; втрачений контекст відповідає null.
-async function awaitQueue({ info, getContext }: Pick<WebGLRenderer, "info" | "getContext">, limit: number) {
+/// Перші кадри світу відеокарта готує секундами. Кадр, намальований під час чекання, знову займає чергу, тож пробуємо ще; втрачений контекст відповідає null. Друга вкладка зі сценою може тримати чергу без кінця, тож після deadline ідемо далі.
+async function awaitQueue({ info, getContext }: Pick<WebGLRenderer, "info" | "getContext">, limit: number, deadline: number) {
   const gl = getContext() as WebGL2RenderingContext;
   let frame = -1;
-  for (let tries = 0; tries < limit && frame !== info.render.frame; tries += 1) {
+  for (let tries = 0; tries < limit && performance.now() < deadline && frame !== info.render.frame; tries += 1) {
     frame = info.render.frame;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!fence) return;
     gl.flush();
-    do await pause(POLL_MS); while (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    do await pause(POLL_MS); while (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED && performance.now() < deadline);
     gl.deleteSync(fence);
   }
 }

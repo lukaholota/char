@@ -17,6 +17,8 @@ const GROUND_REACH_MM = 500;
 const GROUND_LAYERS = 6;
 const SEAM_MM = 60;
 const FOOT_GAP_MM = 600;
+/// Точка дотику через похибку числа буває і в самій стіні, а звідти будь-який промінь «закритий».
+const OFF_WALL_MM = 2;
 /// Центр зони стоїть перед поверхнею, а не в ній: інакше та сама підлога закрила б усе довкола.
 const POINT_GAP_MM = 40;
 /// Фігурку легше влучити, ніж її тінь: палець товстіший за курсор.
@@ -107,10 +109,11 @@ export class WorldPicker {
   private findFoot(from: Vec3Mm, { point: [x, y, z], supportId }: RayHit): Vec3Mm | null {
     const away = Math.hypot(from[0] - x, from[2] - z);
     if (away < 1) return null;
-    const [footX, footZ] = [x + ((from[0] - x) / away) * FOOT_GAP_MM, z + ((from[2] - z) / away) * FOOT_GAP_MM];
+    const stepBack = (gap: number): Vec3Mm => [x + ((from[0] - x) / away) * gap, y, z + ((from[2] - z) / away) * gap];
+    const [footX, , footZ] = stepBack(FOOT_GAP_MM);
     const heights = this.stage.space.listSurfaces(footX, footZ).filter((surface) => surface.supportId !== supportId && surface.y <= y + SEAM_MM).map((surface) => surface.y);
     /// Річ під стіною, торкнута з-за стіни: місце перед нею було б у самій стіні.
-    if (!this.stage.space.isRayClear([x, y, z], [footX, y, footZ], BLOCKS_MOVE)) return null;
+    if (!this.stage.space.isRayClear(stepBack(OFF_WALL_MM), [footX, y, footZ], BLOCKS_MOVE)) return null;
     return heights.length ? [footX, Math.max(...heights), footZ] : null;
   }
 }

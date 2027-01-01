@@ -97,31 +97,36 @@ export function findActorSize(findCreature: RoomCreatureLookup, statblock: Statb
 }
 
 export async function listWorldActors(worldId: number): Promise<WorldActor[]> {
-  const rows = await listWorldActorRows(worldId);
+  return describeActors(await listWorldActorRows(worldId));
+}
+
+export async function describeActors(rows: WorldActorRow[]): Promise<WorldActor[]> {
   const statblocks = rows.flatMap((row) => [...(row.creature ? [row.creature] : []), ...(row.member?.pers?.wildshapes ?? [])]);
   const findCreature = await loadRoomCreatures(statblocks);
-  return rows.map((row): WorldActor => {
-    const form = row.member?.pers?.wildshapes[0];
-    const statblock = form ?? row.creature;
-    const conditions = row.member?.conditions ?? row.creature?.conditions ?? [];
-    return {
-      id: row.id,
-      ref: row.memberId === null ? { kind: "creature", creatureId: row.creatureId ?? 0 } : { kind: "hero", memberId: row.memberId },
-      row,
-      name: row.member?.pers?.name ?? row.creature?.customName ?? "Істота",
-      at: [row.xMm, row.yMm, row.zMm],
-      size: findActorSize(findCreature, statblock, row.member?.pers?.race.size[0], row.creature?.tokenSize),
-      conditions,
-      /// Рівень у кімнаті й на листі — той самий стан, тому більший, а не сума.
-      exhaustion: Math.max(row.member?.exhaustionLevel ?? 0, row.member?.pers?.exhaustionLevel ?? 0, row.creature?.exhaustionLevel ?? 0),
-      ruleset: row.member?.pers?.ruleset ?? row.creature?.ruleset ?? "RULES_2014",
-      ownerUserId: row.member?.userId ?? row.creature?.controller?.userId ?? null,
-      isAlly: row.member !== null || row.creature?.isAlly === true || row.creature?.controllerMemberId != null,
-      isHidden: isTokenInvisible(conditions),
-      /// Непритомність на листі не завжди має свій стан, а без відомих хітів істота вважається живою.
-      isDown: (row.member?.pers?.currentHp ?? row.creature?.hpCurrent ?? 1) <= 0,
-    };
-  });
+  return rows.map((row) => toWorldActor(row, findCreature));
+}
+
+function toWorldActor(row: WorldActorRow, findCreature: RoomCreatureLookup): WorldActor {
+  const form = row.member?.pers?.wildshapes[0];
+  const statblock = form ?? row.creature;
+  const conditions = row.member?.conditions ?? row.creature?.conditions ?? [];
+  return {
+    id: row.id,
+    ref: row.memberId === null ? { kind: "creature", creatureId: row.creatureId ?? 0 } : { kind: "hero", memberId: row.memberId },
+    row,
+    name: row.member?.pers?.name ?? row.creature?.customName ?? "Істота",
+    at: [row.xMm, row.yMm, row.zMm],
+    size: findActorSize(findCreature, statblock, row.member?.pers?.race.size[0], row.creature?.tokenSize),
+    conditions,
+    /// Рівень у кімнаті й на листі — той самий стан, тому більший, а не сума.
+    exhaustion: Math.max(row.member?.exhaustionLevel ?? 0, row.member?.pers?.exhaustionLevel ?? 0, row.creature?.exhaustionLevel ?? 0),
+    ruleset: row.member?.pers?.ruleset ?? row.creature?.ruleset ?? "RULES_2014",
+    ownerUserId: row.member?.userId ?? row.creature?.controller?.userId ?? null,
+    isAlly: row.member !== null || row.creature?.isAlly === true || row.creature?.controllerMemberId != null,
+    isHidden: isTokenInvisible(conditions),
+    /// Непритомність на листі не завжди має свій стан, а без відомих хітів істота вважається живою.
+    isDown: (row.member?.pers?.currentHp ?? row.creature?.hpCurrent ?? 1) <= 0,
+  };
 }
 
 /// Швидкості без виснаження й Сила, від яких залежить рух: героя — з листа зі спорядженням, у подобі й істоти — зі статблока.

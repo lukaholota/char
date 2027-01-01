@@ -8,7 +8,7 @@ import { createWorldHudStore, type CameraMode, type WorldHudStore } from "@/comp
 import { WorldNavigator } from "@/components/games/world3d/session/world-navigator";
 import type { WorldSession } from "@/components/games/world3d/session/world-session";
 
-const HERO = { key: "hero:5", spot: new Vector3(4, 3, -2), yaw: 1 };
+const HERO = { key: "hero:5", spot: new Vector3(4, 3, -2), yaw: 1, view: { size: "MEDIUM" } };
 const FRIEND = { key: "hero:6", spot: new Vector3(20, 0, 9), yaw: 0 };
 
 /// Камера й навігатор справжні: саме вони мають прийняти збережене.

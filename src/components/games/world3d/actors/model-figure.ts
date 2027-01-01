@@ -86,6 +86,7 @@ export class ModelFigure implements ActorFigure {
   }
 
   findContact = (act: ActName) => (this.body instanceof RoomBody && !this.isDown ? this.body.findContact(act) : 0);
+  takeFootfalls = () => (this.body instanceof RoomBody ? this.body.takeFootfalls() : undefined);
   findForwardHand = (part?: CastPart) => (this.body instanceof RoomBody ? this.body.findForwardHand(part) : null);
   findJoint = (bone: string) => (this.body instanceof RoomBody ? this.body.findJoint(bone) : null);
 
@@ -166,6 +167,7 @@ class RoomBody {
   setProne = (isProne: boolean, isInstant: boolean) => this.body.motion.setProne(isProne, isInstant);
   jumpTo = () => this.body.motion.jumpTo();
   findContact = (act: ActName) => this.body.motion.findContact(act);
+  takeFootfalls = () => this.body.motion.takeFootfalls();
   findForwardHand = (part?: CastPart) => this.body.motion.findForwardHand(part);
   findJoint = (bone: string) => this.body.motion.findJoint(bone);
   dispose = () => { this.held?.dispose(); this.body.dispose(); };

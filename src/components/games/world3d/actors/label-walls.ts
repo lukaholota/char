@@ -57,8 +57,7 @@ function measureWalls(walls: readonly Element[], overlay: HTMLElement): Rect[] {
 /// Панелі вужчають поле нерівно: те, на що дивиться камера, стає посередині справді видного.
 export function centreInFreeArea({ stage: { rig }, overlay }: Pick<WorldContext, "stage" | "overlay">) {
   const { x, y } = findFreeCentre(overlay);
-  const nearing = rig.want.distance / rig.now.distance;
-  rig.pan(x * nearing, y * nearing, overlay.clientHeight);
+  rig.pan(x, y, overlay.clientHeight, rig.want);
 }
 
 export function findFreeArea(overlay: HTMLElement): Rect {

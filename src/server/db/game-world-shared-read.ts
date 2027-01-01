@@ -62,7 +62,7 @@ async function readSceneFacts(sessionId: number, sceneId: number): Promise<Scene
 }
 
 /// Власна модель чи збережений вигляд важать більше за типовий.
-const listLooklessHero = ({ row: { member } }: WorldActor) => (member?.persId && !member.pers?.appearance?.recipe && !member.pers?.appearance?.assetId ? [member.persId] : []);
+export const listLooklessHero = ({ row: { member } }: WorldActor) => (member?.persId && !member.pers?.appearance?.recipe && !member.pers?.appearance?.assetId ? [member.persId] : []);
 
 const listSeats = (sessionId: number) => prisma.$queryRaw<SceneSeat[]>`
   SELECT m.user_id AS "userId", m.role, m.open_scene_id AS "openSceneId", s.active_scene_id AS "activeSceneId", s.archived_at IS NOT NULL AS "isArchived"

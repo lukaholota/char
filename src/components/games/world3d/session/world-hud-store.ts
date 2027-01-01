@@ -53,6 +53,12 @@ export type WorldHudState = {
   thing: { thing: WorldThing; reach: ThingReach } | null;
   nearby: readonly WorldThing[];
   placingKey: string | null;
+  /// Чому фігуру не поставлено й що робити далі.
+  placingProblem: string | null;
+  /// Власної 3D-моделі нема: на поле стане фігурка з портретом.
+  isPlacingBodiless: boolean;
+  /// Фігуру вже відпустили, а стіл ще не відповів.
+  isPlacingDropped: boolean;
   candidates: readonly Candidate[] | null;
   candidateId: string | null;
   aim: AimCard | null;
@@ -78,6 +84,6 @@ export type WorldHudStore = StoreApi<WorldHudState>;
 
 export const createWorldHudStore = (): WorldHudStore =>
   createStore<WorldHudState>(() => ({
-    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, isCardQuiet: false, picked: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
+    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, isCardQuiet: false, picked: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, placingProblem: null, isPlacingBodiless: false, isPlacingDropped: false, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
     cameraMode: "free", levelMm: 0, isLookingIn: false, trouble: null, isBusy: false, isGoing: false, isSoundOn: false, quickUndo: null,
   }));

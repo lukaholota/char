@@ -18,6 +18,7 @@ import { HeroConditionsDialog } from "../HeroConditionsDialog";
 import { useSpotlightControl } from "../use-token-conditions";
 import { listWorldPeople } from "./actors/people";
 import { BudgetButtons } from "./BudgetButtons";
+import { FormNote } from "./FormNote";
 import { LeapControl, PushControl, SummonControl } from "./PickPanels";
 import { useFocusReturn } from "./keep-focus";
 import { HELPLESS } from "./session/can-lead";
@@ -58,6 +59,7 @@ export function PersonCard({ view, actorKey, session, hud, sheet }: Props) {
     <>
       <div className={FACTS}>
         <p className="truncate text-base text-slate-100">{person.name}</p>
+        <FormNote form={person.form} />
         {person.health ? <p className="tabular-nums text-slate-300">{person.health.label} хітів</p> : null}
         {life ? <p className="tabular-nums text-rose-200 first-letter:uppercase">{life}</p> : null}
         {left ? <p className="tabular-nums text-slate-300">Рух до кінця ходу: {left}</p> : null}

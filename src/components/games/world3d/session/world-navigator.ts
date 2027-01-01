@@ -2,10 +2,13 @@ import { toast } from "sonner";
 import { MathUtils, Vector3 } from "three";
 import { findActorBody, findEyePoint } from "@/rules/world3d/actor-body";
 import { buildGroundCover, findClearView, findDeadZone, findNextLevel, findPitView, findRiseSpeed, findSmoothHeight, findSmoothRadius, LEVEL_GAP_MM, OPEN_VIEW } from "@/rules/world3d/camera-height";
+import { findAimHeight, findBodyFrame } from "@/rules/world3d/camera-frame";
+import { CAMERA_DISTANCE, findPanSpeed, findZoomedTilt } from "@/rules/world3d/camera-moves";
 import { isInsideVolume, STEP_UP_MM } from "@/rules/world3d/space";
 import { WORLD_LIMITS, type WorldNode, type WorldUnderlay, type ZoneNode } from "@/rules/world3d/nodes";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { ActorCrew, CrewActor } from "../actors/actor-crew";
+import { centreInFreeArea, findFreeArea } from "../actors/label-walls";
 import { isInCut } from "../build-terrain";
 import type { CameraRig } from "../camera-rig";
 import type { WorldStage } from "../world-stage";
@@ -13,9 +16,9 @@ import { readWholeBuildings } from "../../world-client";
 import { findOpenYaw } from "./open-side";
 import type { CameraMode } from "./world-hud-store";
 
-type Held = { right: number; back: number; turn: number };
+type Held = { right: number; back: number; turn: number; rise?: number };
 export type HeldLook = { yaw: number; pitch: number; distance: number };
-type Props = { stage: WorldStage; crew: ActorCrew; storageKey: string; onMode(mode: CameraMode): void; onLevel(levelMm: number): void; onLookIn?(isLookingIn: boolean): void };
+type Props = { stage: WorldStage; crew: ActorCrew; storageKey: string; overlay?: HTMLElement; onMode(mode: CameraMode): void; onLevel(levelMm: number): void; onLookIn?(isLookingIn: boolean): void };
 
 const TOP_PITCH = 1.484;
 const DEFAULT_PITCH = 0.82;
@@ -23,7 +26,6 @@ const DEFAULT_PITCH = 0.82;
 const OVERVIEW_PITCH = 1.25;
 /// Місце на край мапи, ближчий до камери, і на верх стін.
 const OVERVIEW_SPARE = 1.15;
-const HERO_DISTANCE = 15;
 const FOCUS_REACH = 8;
 /// Герой на краю уваги не має смикати розріз туди-сюди.
 const FOCUS_SLACK = 1.3;
@@ -54,6 +56,12 @@ export class WorldNavigator {
   /// Перемикач «Не прибирати дахи й стіни» з «Вигляду».
   keepsBuildings = readWholeBuildings();
   private levelMm = 0;
+  /// Наскільки гравець сам нахилив камеру проти звичного для цієї відстані.
+  private tilt = 0;
+  /// Постать узято в кадр кнопкою, і людина його ще не зрушила.
+  private isFramed = false;
+  /// Картка обраної істоти відкривається вже після дотику: наступний кадр рахує вільне місце наново.
+  private isFrameLate = false;
   private saveIn = SAVE_GAP_SECONDS;
   private savedText = "";
   /// До першого кадру камера ще типова: такий погляд затер би збережений.
@@ -96,18 +104,30 @@ export class WorldNavigator {
     }
   }
 
-  lookAt([x, y, z]: Vec3Mm, { distance, yaw, isInstant = false }: { distance?: number; yaw?: number; isInstant?: boolean } = {}) {
-    this.props.stage.rig.look({ target: new Vector3(x / 1000, y / 1000 + LIFT, z / 1000), distance, yaw }, isInstant);
+  lookAt([x, y, z]: Vec3Mm, { distance, yaw, pitch, aim = LIFT, isInstant = false }: { distance?: number; yaw?: number; pitch?: number; aim?: number; isInstant?: boolean } = {}) {
+    const { rig } = this.props.stage;
+    rig.look({ target: new Vector3(x / 1000, y / 1000 + aim, z / 1000), distance, yaw, pitch: pitch ?? (distance === undefined ? rig.arm.pitch : this.leanTo(distance)) }, isInstant);
     this.setLevel(y);
   }
 
+  /// Нахил для нової відстані: далі — вище й крутіше, ближче — нижче й пологіше, а власний нахил гравця лишається. «Згори» він чекає на вихід.
+  private leanTo(distance: number): number {
+    const { want } = this.props.stage.rig;
+    const isTop = this.mode === "top";
+    const next = findZoomedTilt({ pitch: isTop ? this.pitchBeforeTop : want.pitch, tilt: this.tilt }, want.distance, MathUtils.clamp(distance, CAMERA_DISTANCE.min, CAMERA_DISTANCE.max));
+    this.tilt = next.tilt;
+    if (!isTop) return next.pitch;
+    this.pitchBeforeTop = next.pitch;
+    return want.pitch;
+  }
+
   /// Біля стіни печери бажаний бік може лежати за скелею: півкадру забрав би її зріз, тож камера стає туди, звідки видно найбільше підлоги.
-  lookFromOpenSide(at: Vec3Mm, { distance, yaw, isInstant }: { distance: number; yaw: number; isInstant?: boolean }) {
+  lookFromOpenSide(at: Vec3Mm, { distance, yaw, pitch = this.leanTo(distance), aim = LIFT, isInstant }: { distance: number; yaw: number; pitch?: number; aim?: number; isInstant?: boolean }) {
     const { rig, world, nodes, cutaway } = this.props.stage;
-    const target = new Vector3(at[0] / 1000, at[1] / 1000 + LIFT, at[2] / 1000);
+    const target = new Vector3(at[0] / 1000, at[1] / 1000 + aim, at[2] / 1000);
     const isRockCut = world.isUnderground && !cutaway.isWhole && this.mode !== "top";
-    const openYaw = isRockCut ? findOpenYaw({ nodes, ground: world.ground, aspect: rig.camera.aspect }, at, { target, yaw, pitch: rig.want.pitch, distance }) : yaw;
-    this.lookAt(at, { distance, yaw: openYaw, isInstant });
+    const openYaw = isRockCut ? findOpenYaw({ nodes, ground: world.ground, aspect: rig.camera.aspect }, at, { target, yaw, pitch, distance }) : yaw;
+    this.lookAt(at, { distance, yaw: openYaw, pitch, aim, isInstant });
   }
 
   /// Уся мапа згори, північ угорі: так майстер бачить щойно створену сцену так само, як її картинку.
@@ -122,17 +142,41 @@ export class WorldNavigator {
   goToActor(key: string) {
     const actor = this.props.crew.find(key);
     if (!actor) return;
-    if (this.mode === "eyes") this.setMode("free", key);
+    if (this.mode === "eyes" || this.mode === "level") this.setMode("free", key);
     this.followKey = key;
     this.isLevelChosen = false;
-    const { distance, yaw } = this.props.stage.rig.want;
-    this.lookFromOpenSide(findSpotMm(actor), { distance: Math.min(HERO_DISTANCE, distance), yaw });
+    this.isEscorting = false;
+    this.frameActor(actor);
+    this.isFrameLate = !!this.props.overlay;
+  }
+
+  /// Уся постать, від миші до дракона, стоїть посеред незакритої частини кадру.
+  private frameActor(actor: CrewActor) {
+    const { stage, overlay } = this.props;
+    const { rig } = stage;
+    const { yaw, distance } = rig.want;
+    const { radius, height } = measureBody(actor);
+    const lens = { fov: rig.camera.fov, aspect: rig.camera.aspect, free: this.findFreeShare() };
+    const isTop = this.mode === "top";
+    const reach = findBodyFrame({ radius, height }, { pitch: rig.arm.pitch, distance }, lens, isTop).distance;
+    const frame = findBodyFrame({ radius, height }, { pitch: this.leanTo(reach), distance }, lens, isTop);
+    this.lookFromOpenSide(findSpotMm(actor), { ...frame, yaw, aim: findAimHeight(height) });
+    this.isFramed = true;
+    if (overlay) centreInFreeArea({ stage, overlay });
+  }
+
+  private findFreeShare(): { width: number; height: number } {
+    const { overlay } = this.props;
+    if (!overlay?.clientWidth || !overlay.clientHeight) return { width: 1, height: 1 };
+    const { left, right, top, bottom } = findFreeArea(overlay);
+    return { width: (right - left) / overlay.clientWidth, height: (bottom - top) / overlay.clientHeight };
   }
 
   /// Розріз слухається цього учасника, а кадр зсувається, лише якщо шлях веде за його край.
   attend(key: string, goal: Vec3Mm) {
     this.followKey = key;
     this.isLevelChosen = false;
+    this.isFramed = false;
     const { target, distance } = this.props.stage.rig.want;
     if (this.mode === "level") this.setMode("free", key);
     const isFar = Math.hypot(goal[0] / 1000 - target.x, goal[2] / 1000 - target.z, (goal[1] / 1000 + LIFT - target.y) * 2) > distance * 0.42;
@@ -175,12 +219,17 @@ export class WorldNavigator {
   }
 
   zoom(factor: number, towards: Vec3Mm | null) {
-    const isAnchored = this.mode === "follow" || this.mode === "eyes";
-    const goal = towards && !isAnchored ? towards : null;
+    if (this.mode === "eyes") return;
+    const goal = towards && this.mode !== "follow" ? towards : null;
     if (factor >= 1) this.enteredHall = null;
     else if (goal && this.zoomIntoHall(factor, goal)) return;
-    this.props.stage.rig.zoom(factor, goal && new Vector3(...goal).divideScalar(1000));
+    this.pull(factor, goal && new Vector3(...goal).divideScalar(1000));
     if (goal) this.settleHeight();
+  }
+
+  private pull(factor: number, towards?: Vector3 | null) {
+    const { rig } = this.props.stage;
+    rig.zoom(factor, towards, this.leanTo(rig.want.distance * factor));
   }
 
   /// Точка на даху вища за погляд, тож наближення «в неї» садило майстрову камеру в двір поруч: натомість летимо в середину будинку й не вилітаємо з нього.
@@ -199,7 +248,7 @@ export class WorldNavigator {
     const isOpen = rig.want.distance < LOOK_IN_METERS;
     const isHeld = pointed ? !isOpen : isOpen || centered.id === this.enteredHall;
     if (!isHeld) return false;
-    rig.zoom(factor);
+    this.pull(factor);
     return true;
   }
 
@@ -226,11 +275,11 @@ export class WorldNavigator {
   stepLevel(direction: 1 | -1) {
     const { target } = this.props.stage.rig.want;
     const current = this.levelMm;
-    const heights = LEVEL_RINGS_MM.flatMap((ring) => [[ring, 0], [-ring, 0], [0, ring], [0, -ring]]).flatMap(([x, z]) => this.listLevels(target.x * 1000 + x, target.z * 1000 + z));
+    const heights = this.listLevelsAround(target.x * 1000, target.z * 1000);
     this.isEscorting = false;
     const next = findNextLevel(heights, current, direction, WORLD_LIMITS.heightMm);
     if (next === undefined) {
-      if (direction > 0) toast.info(`Вище камера не піднімається: межа світу — ${WORLD_LIMITS.heightMm / 1000} м.`, { id: "world-ceiling" });
+      if (direction > 0) warnOfCeiling();
       return;
     }
     if (this.mode !== "top") this.setMode("level", null);
@@ -246,12 +295,16 @@ export class WorldNavigator {
     const { rig } = stage;
     if (held.turn) this.turn(held.turn * seconds * 1.7, 0);
     if ((held.right || held.back) && this.mode !== "eyes") {
-      this.takeOver();
-      const speed = Math.max(4, rig.now.distance * 0.75) * seconds;
-      /// «Згори» — це мапа: там W гортає на північ, а не пікірує.
-      if (this.mode === "top") rig.slide(held.right * speed, held.back * speed);
-      else rig.fly(held.right * speed, -held.back * speed);
-      this.settleHeight();
+      this.move(held.right, held.back, seconds);
+    }
+    if (held.rise && this.mode !== "eyes") {
+      const by = held.rise * findRiseSpeed(rig.now.distance) * seconds;
+      if (!this.rise(by)) this.sink(-by);
+    }
+    if (this.isFrameLate) {
+      this.isFrameLate = false;
+      const framed = this.isFramed ? crew.find(this.followKey) : null;
+      if (framed) this.frameActor(framed);
     }
     const actor = crew.find(this.followKey);
     if (this.mode === "follow" && actor) this.follow(actor, seconds);
@@ -272,10 +325,58 @@ export class WorldNavigator {
     this.keepAboveGround(actor);
     this.isShown = true;
     this.remember(seconds);
-    return Boolean(held.turn || held.right || held.back) || rig.isMoving || stage.cutaway.isMoving;
+    return Boolean(held.turn || held.right || held.back || held.rise) || rig.isMoving || stage.cutaway.isMoving;
+  }
+
+  /// Рух іде по землі, куди б униз не дивилася камера; лише погляд понад обрій веде ще й угору.
+  private move(right: number, back: number, seconds: number) {
+    const { rig } = this.props.stage;
+    this.takeOver();
+    const step = (findPanSpeed(rig.now.distance) * seconds) / Math.hypot(right, back);
+    const climb = this.mode === "top" ? 0 : Math.max(0, -rig.want.pitch);
+    rig.slide(right * step, back * step * Math.cos(climb));
+    if (climb && back) this.rise(-back * step * Math.sin(climb));
+    this.settleHeight();
+  }
+
+  /// false — нижче вже підлога.
+  private rise(by: number): boolean {
+    const { rig, cutaway } = this.props.stage;
+    const { target } = rig.want;
+    const [floor, ceiling] = [by < 0 ? this.findFloor(target) + LIFT : -Infinity, WORLD_LIMITS.heightMm / 1000 + LIFT];
+    if (by < 0 && target.y <= floor + 0.01) return false;
+    if (target.y < ceiling && target.y + by >= ceiling) warnOfCeiling();
+    if (this.mode !== "top" && this.mode !== "level") this.setMode("level", null);
+    this.isLevelChosen = true;
+    this.followKey = null;
+    this.isEscorting = false;
+    rig.riseSpeed = Infinity;
+    target.y = MathUtils.clamp(target.y + by, floor, ceiling);
+    this.setLevel((target.y - LIFT) * 1000);
+    /// На землі камера знову йде за рельєфом, а в домі лишається на обраному поверсі.
+    if (target.y === floor && this.mode === "level" && !cutaway.findHallAt([target.x * 1000, this.levelMm, target.z * 1000], this.levelMm)) this.setMode("free", null);
+    return true;
+  }
+
+  /// Ціль уже на підлозі, тож сідає сама камера: рівно вниз, з дедалі пологішим поглядом.
+  private sink(by: number) {
+    const { rig } = this.props.stage;
+    const { pitch, distance } = rig.arm;
+    const next = Math.max(CAMERA_DISTANCE.min, distance * (1 - by / (Math.sin(pitch) * distance)));
+    if (next >= distance) return;
+    rig.look({ distance: next, pitch: this.leanTo(next) });
+    rig.slide(0, distance * Math.cos(pitch) - next * Math.cos(rig.arm.pitch));
+    this.settleHeight();
+  }
+
+  private findFloor({ x, y, z }: Vector3): number {
+    const here = this.listLevels(x * 1000, z * 1000);
+    const levels = here.length ? here : this.listLevelsAround(x * 1000, z * 1000);
+    return levels.length ? Math.min(...levels) / 1000 : Math.min(0, y - LIFT);
   }
 
   private takeOver() {
+    this.isFramed = false;
     if (this.mode === "follow") this.setMode("free", null);
     this.followKey = null;
     this.isEscorting = false;
@@ -285,7 +386,7 @@ export class WorldNavigator {
     const { rig } = this.props.stage;
     const { want } = rig;
     rig.riseSpeed = Infinity;
-    want.target.set(actor.spot.x, MathUtils.lerp(want.target.y, actor.spot.y + LIFT, findShare(seconds, 7)), actor.spot.z);
+    want.target.set(actor.spot.x, MathUtils.lerp(want.target.y, actor.spot.y + findAim(actor), findShare(seconds, 7)), actor.spot.z);
     this.setLevel(actor.spot.y * 1000, actor.walk ? STEP_NOISE_MM : 50);
   }
 
@@ -295,7 +396,7 @@ export class WorldNavigator {
     const { rig } = this.props.stage;
     const { want } = rig;
     rig.riseSpeed = Infinity;
-    want.target.lerp(actor.spot.clone().setY(actor.spot.y + LIFT), this.isEscorting ? findShare(seconds, 5) : 1);
+    want.target.lerp(actor.spot.clone().setY(actor.spot.y + findAim(actor)), this.isEscorting ? findShare(seconds, 5) : 1);
     this.setLevel(actor.spot.y * 1000, this.isEscorting ? STEP_NOISE_MM : 50);
   }
 
@@ -306,20 +407,20 @@ export class WorldNavigator {
     const findTop = world.isUnderground ? this.cutRock() : this.findOpenGround;
     rig.findGroundCover = world.isUnderground ? findTop : this.coverGround();
     const { x, y, z } = rig.want.target;
-    const knees = y - LIFT + KNEES;
-    const isHeroHeld = !!actor && actor.spot.distanceTo(rig.want.target) < HERO_NEAR;
+    const isHeroHeld = !!actor && (this.isFramed || actor.spot.distanceTo(rig.want.target) < HERO_NEAR);
+    const knees = (this.isFramed && actor ? actor.spot.y : y - LIFT) + KNEES;
     const height = world.ground.findHeight(x, z);
     const isInPit = height !== null && knees < height && this.findPit(x, z, height) !== null;
-    if (isInPit) return void (rig.clear = findPitView(findTop, rig.want, knees));
+    if (isInPit) return void (rig.clear = findPitView(findTop, rig.arm, knees));
     /// Плавця видно з поверхні: вода над ним не скеля.
-    rig.clear = findClearView(findTop, rig.want, isHeroHeld ? Math.max(knees, findTop(x, z) ?? -Infinity) : null);
+    rig.clear = findClearView(findTop, rig.arm, isHeroHeld ? Math.max(knees, findTop(x, z) ?? -Infinity) : null);
   }
 
   /// Під землею ближню скелю зрізає RockCut: камера стоїть над тим, що від неї лишилося.
   private cutRock() {
     const { rig, rock, focus, world: { ground }, cutaway } = this.props.stage;
     const { x, y, z } = rig.want.target;
-    rock.update(focus ?? [x * 1000, y * 1000, z * 1000], rig.findPosition(rig.want, rig.want.pitch), ground, cutaway.isWhole);
+    rock.update(focus ?? [x * 1000, y * 1000, z * 1000], rig.findPosition(rig.want, rig.arm.pitch), ground, cutaway.isWhole);
     return (besideX: number, besideZ: number): number | null => {
       const height = ground.findHeight(besideX, besideZ);
       return height === null ? null : rock.findTop(besideX, besideZ, height);
@@ -398,6 +499,10 @@ export class WorldNavigator {
     return this.props.stage.space.listSurfaces(x, z).map(({ y }) => this.leaveAttic([x, y, z])[1]);
   }
 
+  private listLevelsAround(x: number, z: number): number[] {
+    return LEVEL_RINGS_MM.flatMap((ring) => [[ring, 0], [-ring, 0], [0, ring], [0, -ring]]).flatMap(([byX, byZ]) => this.listLevels(x + byX, z + byZ));
+  }
+
   /// Схил даху нижчий за верх горища, тож розріз мав би того, хто на ньому, за того, хто всередині, і ховав дах під ногами. Навіс у печері чи залі лишається всередині: над ним є стеля.
   private leaveAttic(at: Vec3Mm): Vec3Mm {
     const [x, y, z] = at;
@@ -418,8 +523,7 @@ export class WorldNavigator {
     const surfaces = this.listLevels(target.x * 1000, target.z * 1000);
     const near = this.findPorchFloor(target, surfaces) ?? surfaces.filter((height) => Math.abs(height - this.levelMm) < LEVEL_GAP_MM).sort((left, right) => Math.abs(left - this.levelMm) - Math.abs(right - this.levelMm))[0];
     /// Одразу за стіною погребу його підлога ще поряд. Коли рівня нема вже й довкола, погляд виходить нагору.
-    const isLevelLost = () => !LEVEL_RINGS_MM.flatMap((ring) => [[ring, 0], [-ring, 0], [0, ring], [0, -ring]])
-      .some(([x, z]) => this.listLevels(target.x * 1000 + x, target.z * 1000 + z).some((level) => Math.abs(level - this.levelMm) < LEVEL_GAP_MM));
+    const isLevelLost = () => !this.listLevelsAround(target.x * 1000, target.z * 1000).some((level) => Math.abs(level - this.levelMm) < LEVEL_GAP_MM);
     const below = surfaces.filter((candidate) => candidate < this.levelMm).sort((left, right) => right - left)[0];
     /// На кручі опори нема, але земля під поглядом та сама.
     const cliff = this.groundLevelMm === this.levelMm && this.findPit(target.x, target.z) === null ? this.findGround(target.x, target.z) : null;
@@ -462,7 +566,9 @@ export class WorldNavigator {
   private readonly saveLook = () => {
     if (!this.isShown || this.mode === "eyes") return;
     const { target, yaw, pitch, distance } = this.props.stage.rig.want;
-    const text = JSON.stringify([target.x, target.y, target.z, yaw, pitch, distance].map((value) => Math.round(value * 1000) / 1000));
+    /// Погляд на середину дракона висить вище за поверх, на якому той стоїть.
+    const y = Math.abs((target.y - LIFT) * 1000 - this.levelMm) < LEVEL_GAP_MM ? target.y : this.levelMm / 1000 + LIFT;
+    const text = JSON.stringify([target.x, y, target.z, yaw, pitch, distance].map((value) => Math.round(value * 1000) / 1000));
     if (text === this.savedText) return;
     this.savedText = text;
     try {
@@ -474,5 +580,14 @@ export class WorldNavigator {
 }
 
 export const findSpotMm = ({ spot }: CrewActor): Vec3Mm => [Math.round(spot.x * 1000), Math.round(spot.y * 1000), Math.round(spot.z * 1000)];
+const findAim = (actor: CrewActor) => findAimHeight(measureBody(actor).height);
+const warnOfCeiling = () => toast.info(`Вище камера не піднімається: межа світу — ${WORLD_LIMITS.heightMm / 1000} м.`, { id: "world-ceiling" });
+
+/// Справжня модель буває вища за клітинку свого розміру, а фігурка, що ще вантажиться, — нижча.
+function measureBody({ figure, view }: CrewActor): { radius: number; height: number } {
+  const { radius, height } = findActorBody(view.size);
+  return { radius: radius / 1000, height: Math.max(figure?.height ?? 0, height / 1000) };
+}
+
 /// Частка шляху за кадр: однакова плавність і на 30, і на 120 кадрах.
 const findShare = (seconds: number, rate: number) => 1 - Math.exp(-seconds * rate);
