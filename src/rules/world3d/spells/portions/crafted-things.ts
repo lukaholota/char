@@ -114,7 +114,7 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   "major-image": present("cast", PAINTED, [
     gather(0.16, 14),
     puff("mist", "center", 1.8, 3000, 800, { strength: 0.6, swirl: 0.4 }),
-    summon("drake", "veil", "center", 2.3, 4200, { at: 700, rise: 0.2, opensMs: 1700, glow: 0.5 }),
+    summon("drake", "veil", "center", 1.3, 4200, { at: 700, rise: 0.2, opensMs: 1700, glow: 0.5 }),
     { ...lightUp("center", 1.8, 5, 3000), at: 900 },
   ], [say("weave-hum", "center", 0.5), say("spirits-rise", "center", 0.35, { at: 900 })]),
   "maximilians-earthen-grasp": present("cast", WET_EARTH, [
