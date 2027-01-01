@@ -34,6 +34,9 @@ import { RingField } from "./ring-field";
 import { buildHeroSamples } from "./hero-samples";
 import { isWalkAlive, Walk } from "./walk";
 
+const findGlanceSpot = ({ spot, yaw, figure }: CrewActor, { aside, rise }: { aside: number; rise: number }) =>
+  new Vector3(spot.x + Math.sin(yaw + aside) * 2, spot.y + figure.height * 0.9 + rise * 2, spot.z + Math.cos(yaw + aside) * 2);
+
 export type CrewActor = {
   key: string; view: WorldActorView; person: WorldPerson; figure: ActorFigure; figureKey: string; place: Group; radius: number; ring: ActorRing; label: ActorLabel;
   spot: Vector3; yaw: number;
@@ -46,7 +49,7 @@ export type CrewActor = {
   supportId: string | null;
   /// Наскільки намальована опора вища за спот і як на ній лежить кільце. null — герой щойно став сюди.
   footing: { raise: number; ring: number; tilt: Quaternion } | null;
-  walk: Walk | null; faces: { spot: Vector3; radius?: number; seconds: number } | null;
+  walk: Walk | null; faces: { spot: Vector3; radius?: number; seconds: number } | null; glance: { aside: number; rise: number; seconds: number } | null;
   /// Прохід своєї команди, початий до відповіді сервера.
   ahead?: Walk | null;
   /// Поки > 0, на полі лишаються хіти й стан, що були до удару: новий стан чекає на його мить.
@@ -226,6 +229,11 @@ export class ActorCrew {
     if (person) this.dress(actor, person);
   }
 
+  glance(key: string, strength: number, course: "up" | "down" | undefined, seconds: number) {
+    const actor = this.actors.get(key);
+    if (actor) actor.glance = { aside: course ? strength * 0.35 : strength, rise: course ? (course === "up" ? strength : -strength) : 0, seconds };
+  }
+
   strike(key: string, blow: Blow) {
     const actor = this.actors.get(key);
     if (actor) actor.blow = { ...blow, at: 0 };
@@ -272,7 +280,7 @@ export class ActorCrew {
       const felt = this.feelBlow(actor, seconds);
       const isResting = isSeen && !felt && !actor.raised && !hasAppeared && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
       if (!isResting) {
-        actor.figure.update({ spot: felt ? spot.clone().add(felt.kick) : spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.faces?.spot ?? null, lookRadius: actor.faces?.radius, camera: camera.position, cameraPitch }, wind, felt?.isFrozen ? FROZEN_SECONDS : actor.owedSeconds);
+        actor.figure.update({ spot: felt ? spot.clone().add(felt.kick) : spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.glance ? findGlanceSpot(actor, actor.glance) : actor.faces?.spot ?? null, lookRadius: actor.faces?.radius, camera: camera.position, cameraPitch }, wind, felt?.isFrozen ? FROZEN_SECONDS : actor.owedSeconds);
         actor.owedSeconds = 0;
       }
       if (actor.person.tone === "own") this.showShape(actor, isSeen && isBuried(actor, camera.position, this.props.stage));
@@ -428,6 +436,7 @@ export class ActorCrew {
       if (floor) actor.spot.y = this.findStepOn(floor.supportId, actor.spot)?.way ?? floor.y;
     }
     if (actor.faces && (actor.faces.seconds -= seconds) <= 0) actor.faces = null;
+    if (actor.glance && (actor.glance.seconds -= seconds) <= 0) actor.glance = null;
     const goal = actor.faces ? Math.atan2(actor.faces.spot.x - actor.spot.x, actor.faces.spot.z - actor.spot.z) : isWalking && Math.hypot(HEADING.x, HEADING.z) > 0.01 ? Math.atan2(HEADING.x, HEADING.z) : actor.walk ? actor.yaw : MathUtils.degToRad(actor.view.facing);
     const turn = Math.atan2(Math.sin(goal - actor.yaw), Math.cos(goal - actor.yaw));
     actor.yaw += turn * (1 - Math.exp(-seconds * TURN_RATE * (1 + 2 * (actor.walk?.winding ?? 0))));
@@ -548,7 +557,7 @@ export class ActorCrew {
     const radius = findActorBody(view.size).radius / 1000;
     const actor: CrewActor = {
       key: view.key, view, person, figureKey, figure: this.stand(build()), place, radius, ring: new ActorRing(place, radius, person.tone, this.rings),
-      label: new ActorLabel(this.props.overlay), spot: new Vector3(), shadedSpot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, hoverRise: null, shape: null, supportId: view.supportId, footing: null, walk: isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null, faces: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
+      label: new ActorLabel(this.props.overlay), spot: new Vector3(), shadedSpot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, hoverRise: null, shape: null, supportId: view.supportId, footing: null, walk: isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null, faces: null, glance: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
     };
     this.settleSpot(actor);
     this.props.stage.scene.add(place);

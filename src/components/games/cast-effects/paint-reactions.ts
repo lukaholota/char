@@ -21,7 +21,7 @@ const REACTIONS: Record<ReactStep["motion"], (step: ReactStep, show: CastShow, a
   sink: ({ strength, lasts }, show, anchor) => paintSink(show, anchor, strength, lasts),
   flinch: ({ strength }, show, anchor) => paintFlinch(show, anchor, anchor.startsAt, strength),
   shake: paintShake, bend: paintCringe, brawl: paintBrawl,
-  cover: paintCringe, shove: ({ strength }, show, anchor) => paintFlinch(show, anchor, anchor.startsAt, strength * 2), swipe: paintBrawl,
+  cover: paintCringe, glance: ({ strength }, show, anchor) => paintFlinch(show, anchor, anchor.startsAt, strength), shove: ({ strength }, show, anchor) => paintFlinch(show, anchor, anchor.startsAt, strength * 2), swipe: paintBrawl,
 };
 
 const CRINGE = { every: 760, meters: 0.1, tilt: 0.2, shrink: 0.07 };

@@ -164,6 +164,13 @@ const WAYS: Record<Exclude<ThreadStep["way"], "net">, (loom: Loom) => Strand[]> 
     const left = x + (index - (step.count - 1) / 2 - 0.5) * radius * 0.3;
     return { delay: index * 0.08, points: hangLine({ x: left, y: y - radius * 0.3 }, { x: left + radius * 0.4, y: y + radius * 0.65 }, 0.06, 1) };
   }),
+  meet: ({ step, anchor, show, random }) => {
+    const gap = onRing(anchor, anchor.radius * 0.35, show.towards + Math.PI);
+    return Array.from({ length: step.count }, (_, index) => {
+      const angle = ((index + 0.25) / step.count) * FULL_TURN;
+      return { delay: 0, points: hangLine(gap, onRing(gap, anchor.radius * 0.4 + step.radius * (0.6 + random() * 0.4), angle), 0.02, 1) };
+    });
+  },
   coil: (loom) => layLoops(loom, (share, loop) => loom.anchor.radius * (1.04 + (loop + share) * 0.07)),
   /// Обручі стоять під різними кутами: рівні кола одне в одному читалися шиною.
   rings: (loom) => layLoops(loom, (_, loop) => loom.anchor.radius * (1.22 + loop % 2 * 0.16)).map((strand, loop) => tiltLoop(strand, loom.anchor, loop / loom.step.count * Math.PI)),

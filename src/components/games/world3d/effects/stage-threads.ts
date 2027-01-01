@@ -25,11 +25,14 @@ const LIMB_REACH = [0.075, 0.105];
 const GROWN_METERS = 1.8;
 const LIMB_TURNS = [3, 3.5];
 const LOOP_GAP = 0.13;
+const GLINT_GAP = 0.16;
 /// Рука з рукавом і груди з одягом, від осі, у метрах дорослого.
 const ARM_THICK = 0.065;
 const CHEST_DEEP = 0.2;
 /// Груди випинаються вперед від лінії плечей.
 const CHEST_AHEAD = 0.05;
+/// Від суглоба голови до поверхні чола.
+const FOREHEAD_AHEAD = 0.09;
 
 export function spinThreads(stage: EffectStage, show: EffectShow, step: ThreadStep) {
   if (step.way === "hand") return reachFromHand(stage, show, step);
@@ -42,7 +45,7 @@ export function spinThreads(stage: EffectStage, show: EffectShow, step: ThreadSt
     else if (step.way === "net") holdLimbs(stage, show, step, at, when);
     else if (step.way === "spokes" || step.way === "brow") tearOut(stage, show, step, at, when);
     else if (step.way === "rings") stage.wait(when, () => listLoops(stage, show, step, at).forEach((shape) => spin(stage, show, step, shape, when)));
-    else listShapes(stage, show, step, at).forEach((shape) => spin(stage, show, step, shape, when));
+    else listShapes(stage, show, step, at).forEach((shape, index) => spin(stage, show, step, shape, step.way === "meet" ? when + index * GLINT_GAP : when));
   }
 }
 
@@ -86,8 +89,13 @@ function reachFromHand(stage: EffectStage, show: EffectShow, step: ThreadStep) {
 
 function linkTargets(stage: EffectStage, show: EffectShow, step: ThreadStep) {
   const marks = show.marks.filter((mark) => isWanted(mark, step.when));
-  marks.slice(1).forEach((mark, index) => {
-    const [from, to] = [marks[index], mark].map(({ point }) => findBodySpot(stage, point, step.on));
+  const isFromSource = step.place === "source";
+  (isFromSource ? marks : marks.slice(1)).forEach((mark, index) => {
+    const [from, to] = [isFromSource ? show.origin : marks[index].point, mark.point].map((point) => findBodySpot(stage, point, step.on));
+    if (isFromSource) {
+      const skin = to.clone().sub(from).setY(0).setLength(FOREHEAD_AHEAD);
+      from.add(skin), to.sub(skin);
+    }
     Array.from({ length: step.count }, () => spin(stage, show, step, { path: hang(from.clone().add(scatter(show.roll, FINGER_SPREAD)), to.clone().add(scatter(show.roll, FINGER_SPREAD)), step.sag, (show.roll() - 0.5) * 0.12), coil: { ...STRAIGHT, phase: show.roll() * TURN } }, mark.impactAt + step.at / 1000));
   });
 }
@@ -96,6 +104,13 @@ function listShapes(stage: EffectStage, { roll, origin }: EffectShow, step: Thre
   const floor = stage.findFloor(at);
   const body = step.tall === undefined ? findBodySpot(stage, at, step.on) : floor.clone().addScaledVector(UP, step.tall);
   const list = (build: (index: number) => ThreadShape) => Array.from({ length: step.count }, (_, index) => build(index));
+  if (step.way === "meet") return list((index) => {
+    const ahead = new Vector3(origin.x - at.x, 0, origin.z - at.z).normalize();
+    const gap = body.clone().addScaledVector(ahead, CHEST_DEEP);
+    const turn = (index / step.count) * TURN + TURN / 4;
+    const out = gap.clone().addScaledVector(new Vector3().crossVectors(UP, ahead), Math.cos(turn) * step.radius).addScaledVector(UP, Math.sin(turn) * step.radius);
+    return { path: hang(gap, out, 0, 0), coil: { ...STRAIGHT, phase: 0 } };
+  });
   if (step.way === "knot") return list((index) => ({ path: [body, body, body, body], coil: { radius: step.radius, turns: 0, phase: (index / step.count) * TURN }, isKnot: true }));
   if (step.way === "lean") return list(() => {
     const from = body.clone().add(scatter(roll, BODY_SPREAD * 3));

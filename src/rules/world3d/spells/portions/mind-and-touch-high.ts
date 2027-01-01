@@ -102,11 +102,8 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     react("freeze", 1, 2000, { at: 350 }),
   ]), castFrom: "palm" },
   "telepathy": enchant(paint("#ffffff", "#bcd8f4", "#7c98c4", "#1c2840"), [say("weave-hum", "targets", 0.55), say("psychic-hit", "targets", 0.3, { at: 700 })], [
-    ...(["source", "targets"] as const).flatMap((place) => [400, 1300, 2200].flatMap((at) => [
-      prop("orb", "light", place, "face", 0.11, 900, { at, count: 2, radius: 0.13, turn: Math.PI / 2, motion: "open", opensMs: 250, glow: 1, tint: "body", trim: "core" }),
-      lightUp(place, 3.6, 0.9, 600, { at }),
-    ])),
-    ...(["source", "targets"] as const).map((place) => lick("bright", place, 7, 0.15, 0.13, 3200, { on: "head" })),
+    thread("links", "source", 1, 0.007, 3200, { on: "head", sag: 0.04, opensMs: 600, glow: 1.2, pulse: 2 }),
+    ...(["source", "targets"] as const).map((place) => react("glance", 0.4, 2600, { at: 300, place, course: "down" })),
   ]),
   "word-of-recall": enchant(paint("#fff5dc", "#f2a748", "#a8541c", "#38200c"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1400 })], [
     fly("arc", "flame", 0.025, 350, 8, { gapMs: 450, minMs: 250, maxMs: 350 }),

@@ -15,6 +15,8 @@ const TRAVELS_FOR = 0.52;
 /// Кожен четвертий клуб не долітає: пара рідшає нерівно.
 const LOST_SHARE = 0.25;
 const WARMTH = 0.5;
+/// Від суглоба голови до вуха, у частках зросту.
+const EAR = { up: 0.04, out: 0.06 };
 
 /// Подих видно, як узимку: клуби пари виходять із губ і розпливаються, збираються в рот, струменять із ніздрів або пливуть до чужих губ.
 export function breathe(stage: EffectStage, show: EffectShow, step: BreathStep) {
@@ -49,11 +51,16 @@ function drawPuff({ ribbons }: EffectStage, { roll, colors }: EffectShow, { glow
 
 function puffOnce(stage: EffectStage, show: EffectShow, step: BreathStep, actor: CrewActor, bornAt: number) {
   const { roll } = show;
-  const ahead = findAhead(actor);
+  const { height } = actor.figure;
+  const isEar = step.course === "ear";
+  const facing = findAhead(actor);
+  const aside = new Vector3(facing.z, 0, -facing.x);
+  if (isEar && aside.dot(stage.base.stage.rig.camera.position.clone().sub(actor.spot)) < 0) aside.negate();
+  const ahead = isEar ? aside : facing;
   const side = new Vector3(ahead.z, 0, -ahead.x);
-  const lips = findLips(actor);
+  const lips = isEar ? findLips(actor).addScaledVector(facing, -LIPS.ahead * height).addScaledVector(UP, (EAR.up - LIPS.up) * height).addScaledVector(aside, EAR.out * height) : findLips(actor);
   const lasts = step.lasts / 1000;
-  const count = countPuffs(stage, PUFFS.once);
+  const count = countPuffs(stage, isEar ? PUFFS.snort : PUFFS.once);
   const isIn = step.course === "in";
   for (let index = 0; index < count; index += 1) {
     const far = step.meters * (0.5 + roll() * 0.5);

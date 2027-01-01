@@ -76,7 +76,6 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
     gather(0.16, 14),
     puff("mist", "source", 0.3, 600, 200, { from: "start", strength: 0.55, swirl: 0.3 }),
     { ...leave("ring", "source", 3, 550, 400), at: 0 },
-    { ...leave("light", "source", 2.8, 1200, 700), at: 100 },
     lightUp("source", 5, 6, 700),
     onHit(overgrow("islands", "body", 0.45, 2600, { at: 300, glow: 1, opensMs: 300, palette: paint("#fffbe4", "#ffc040", "#e06010", "#4a1a02") })),
     onHit(puff("murk", "targets", 0.3, 1500, 500, { at: 700, strength: 0.5, swirl: 0.6, palette: paint("#c8c0b4", "#8c847a", "#5c5650", "#302c28") })),

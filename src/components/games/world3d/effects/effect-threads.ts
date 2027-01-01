@@ -93,7 +93,7 @@ void main(){
     shown=max(shown*mix(1.,smoothstep(0.,.22,part)*smoothstep(0.,isStrand?.3:.5,1.-part),broken),0.)*(1.-smoothstep(.86,1.,life)); vTorn=vec2(isStrand?1.:iBend.z>.5?2.:3.,isStrand?max(smoothstep(.5,.95,t/max(last,.01)),smoothstep(0.,.3,fall)*.75):t); gap=0.;
   }
   at.y-=gap*gap*(1.-torn)*.35*distance(iA.xyz,iD.xyz); at+=vec3(sin(torn*14.+iC.w),0.,cos(torn*12.+iC.w))*gap*(1.-torn)*.08;
-  float run=fract(age*.75+iC.w*.159); run=iBend.y<0.?1.-run:run; float knot=abs(iBend.y)*exp(-pow((t-run)*16.,2.));
+  float run=fract(age*.75+iC.w*.159); run=iBend.y<0.?1.-run:run; if(iBend.y>1.5) run=1.-abs(1.-2.*clamp((age-iLook.x)/max(iB.w*.84-iLook.x,.01),0.,1.)); float knot=min(abs(iBend.y),1.6)*exp(-pow((t-run)*16.,2.));
   vec3 side=normalize(cross(way,abs(way.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))), over=cross(side,way); vec3 n=side*cos(turn)+over*sin(turn);
   float far=distance(cameraPosition,at), width=max(iD.w,far*.0011)*(1.+.9*knot)*(.86+.2*sin(t*23.+iC.w*3.))*shown*mix(.35,1.,left);
   vWorld=at+n*width; vNormalWay=n; vCore=iCore.rgb; vBody=iBody.rgb; float fresh=(iLook.w<.5?exp(-abs(last-t)*22.)*step(age,iLook.x*1.3):iLook.w<1.5?exp(-abs(last-t)*14.):0.);

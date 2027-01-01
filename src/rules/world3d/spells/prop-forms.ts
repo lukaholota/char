@@ -10,7 +10,7 @@ export const PLATE_SHAPES = ["plate", "slab", "bark", "collar", "clamp"] as cons
 export type PlateShape = (typeof PLATE_SHAPES)[number];
 
 /// shadow — тіло з темного диму кольору tint: видно обриси й обʼєм, крізь краї просвічує сцена. light — обʼємне тіло зі світла.
-export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow", "snow"] as const;
+export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow", "snow", "ghost"] as const;
 export type PropMatter = (typeof PROP_MATTERS)[number];
 
 export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout" | "volley";
