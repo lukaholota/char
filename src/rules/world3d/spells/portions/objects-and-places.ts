@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, PropStep, SlashStep } from "../effect-steps";
-import { burst, circle, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, puff, say, thread, toss, prop, wind, FLAME, ACID, rune, build } from "../presentation-parts";
+import { burst, circle, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, puff, say, thread, toss, prop, wind, FLAME, ACID, rune, build, standAt } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
@@ -73,14 +73,64 @@ const setDown = ({ form, matter, size, at, turn, radius, lift, points, tint }: (
 
 const ROCKFALLS = [{ at: 700, size: 0.75 }, { at: 2300, size: 1 }] as const;
 
-const QUIVER_ARROWS = [{ turn: 0.2, size: 0.92 }, { turn: 2.7, size: 0.84 }, { turn: 1.4, size: 1 }, { turn: 4.1, size: 0.88 }, { turn: 5.3, size: 0.96 }] as const;
+const QUIVER = { aside: -0.62, ahead: 0.3, size: 0.8, sunk: 0.3 };
+const QUIVER_ARROWS = [
+  { aside: -0.06, ahead: 0.02, size: 0.92 }, { aside: 0.055, ahead: -0.035, size: 0.86 }, { aside: 0, ahead: 0.06, size: 1 },
+  { aside: -0.02, ahead: -0.06, size: 0.89 }, { aside: 0.07, ahead: 0.035, size: 0.96 },
+] as const;
+const igniteArrow = ({ aside, ahead, size }: (typeof QUIVER_ARROWS)[number], index: number): EffectStep[] => {
+  const at = 800 + index * 320;
+  const spot = standAt(QUIVER.aside + aside, QUIVER.ahead + ahead);
+  const flame = (side: number, tint: "body" | "core", rise: number) =>
+    prop("shard", "light", "center", "ground", side, 5200 - at, { ...spot, at, lift: size + QUIVER.sunk - 0.1 + rise, tint, trim: "core", glow: 1, motion: "tremble", opensMs: 150 });
+  return [
+    prop("arrow", "wood", "center", "ground", size, 5200, { ...spot, lift: QUIVER.sunk, motion: "open", opensMs: 250 }),
+    flame(0.2, "body", 0),
+    flame(0.11, "core", 0.1),
+    { ...lightUp("center", 1.6, 2.5, 220), at },
+  ];
+};
+
+const CORDON = [
+  { turn: 0.3, radius: 1.2 }, { turn: 1.25, radius: 1.35 }, { turn: 2.5, radius: 1.15 },
+  { turn: 3.35, radius: 1.3 }, { turn: 4.45, radius: 1.2 }, { turn: 5.5, radius: 1.4 },
+] as const;
+const GUARD_ARROW = { size: 1.4, sunk: -0.12, fletching: 0.85, shudders: 450 };
+const holdFor = (from: number, until: number) => ({ at: from, lasts: Math.round(Math.max((until - from) * 1.25, until - from + 450, 900)) });
+const guardArrow = (spot: (typeof CORDON)[number], index: number): EffectStep[] => {
+  const { size, sunk, fletching, shudders } = GUARD_ARROW;
+  const stuck = { ...spot, lift: sunk, points: "down", tint: "body", trim: "core" } as const;
+  const show = (from: number, until: number, motion: PropStep["motion"], opensMs: number) =>
+    prop("arrow", "wood", "center", "ground", size, 0, { ...stuck, motion, opensMs, ...holdFor(from, until) });
+  const [first, second] = [1300 + index * 240, 3000 + index * 240];
+  return [
+    show(index * 110, first, "fall", 320),
+    ...[first, second].flatMap((at, round) => [
+      show(at, at + shudders, "tremble", 40),
+      show(at + shudders, round ? 5600 : second, "open", 1),
+      prop("star", "light", "center", "ground", 0.42, 900, { ...spot, at, lift: size * fletching + sunk - 0.23, tint: "core", trim: "edge", glow: 1, motion: "open", opensMs: 120 }),
+    ]),
+  ];
+};
+
+const GLINTS = [
+  { at: 150, turn: 0.4, radius: 0.75, lift: 2.7, size: 0.3 }, { at: 360, turn: 2.6, radius: 0.5, lift: 2.05, size: 0.22 },
+  { at: 640, turn: 4.9, radius: 0.85, lift: 2.4, size: 0.34 }, { at: 820, turn: 1.5, radius: 0.9, lift: 1.5, size: 0.24 },
+  { at: 1150, turn: 3.7, radius: 0.6, lift: 3, size: 0.28 }, { at: 1330, turn: 5.8, radius: 0.55, lift: 1.05, size: 0.22 },
+  { at: 1600, turn: 0.9, radius: 1.15, lift: 0.75, size: 0.3 }, { at: 1960, turn: 4.2, radius: 1, lift: 1.9, size: 0.26 },
+  { at: 2200, turn: 2, radius: 0.8, lift: 2.9, size: 0.22 }, { at: 2550, turn: 5.2, radius: 1.2, lift: 0.2, size: 0.34 },
+] as const;
+const throwGlint = ({ at, turn, radius, lift, size }: (typeof GLINTS)[number], index: number): EffectStep[] => [
+  prop("star", "light", "center", "ground", size, 950, { at, turn, radius, lift, tint: index % 3 ? "body" : "core", trim: "core", glow: 1, motion: "open", opensMs: 130 }),
+  ...(index % 2 ? [] : [{ ...lightUp("center", 2.6, 5, 240), at }]),
+];
 
 const BERRIES = [
-  { turn: 0.3, radius: 0.03, lift: 0.07, size: 0.08 },
-  { turn: 2.4, radius: 0.06, lift: 0.04, size: 0.072 },
-  { turn: 4.2, radius: 0.05, lift: 0.1, size: 0.066 },
-  { turn: 1.3, radius: 0.08, lift: 0.02, size: 0.076 },
-  { turn: 5.4, radius: 0.07, lift: 0.08, size: 0.068 },
+  { turn: 0.3, radius: 0.04, lift: 0.14, size: 0.13 },
+  { turn: 2.4, radius: 0.12, lift: 0.07, size: 0.115 },
+  { turn: 4.2, radius: 0.1, lift: 0.2, size: 0.105 },
+  { turn: 1.3, radius: 0.15, lift: 0.03, size: 0.12 },
+  { turn: 5.4, radius: 0.13, lift: 0.13, size: 0.11 },
 ] as const;
 
 export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -134,11 +184,10 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     leave("scorch", "center", 0.9, 4200),
   ], [hear("fire-gather", 0.4), hear("fire-embers", 0.45, 500), hear("fire-burst", 0.3, 1400)]), castFrom: "palm" },
   "cordon-of-arrows": stage("zone", paint("#fff4d8", "#d9b26a", "#8a5a2a", "#2e2014"), [
-    prop("arrow", "wood", "center", "ground", 0.95, 1300, { count: 4, radius: 1.2, turn: 0.4, lift: -0.08, points: "down", motion: "fall", opensMs: 320 }),
-    prop("arrow", "wood", "center", "ground", 0.95, 4600, { at: 1000, count: 4, radius: 1.2, turn: 0.4, lift: -0.08, points: "down", motion: "tremble", opensMs: 100 }),
+    ...CORDON.flatMap(guardArrow),
     toss("grain", "center", "ball", 40, 3, 0.025, { at: 320, lasts: 700, pull: 6, tint: "dark" }),
     { ...leave("dust", "center", 1.5, 3600, 300), at: 320 },
-  ], [hear("arrow-loose", 0.5), hear("pierce-hit", 0.55, 340)]),
+  ], [hear("arrow-loose", 0.5), hear("pierce-hit", 0.55, 340), hear("arrow-loose", 0.3, 1300), hear("arrow-loose", 0.3, 3000)]),
 
   "create-food-and-water": stage("zone", paint("#c4e4f4", "#4c84a8", "#a87846", "#62442a"), [
     ...FEAST.flatMap(setDown),
@@ -154,7 +203,7 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("missile-note", 0.45, 250), hear("missile-note", 0.35, 950), hear("missile-note", 0.45, 1650)]),
   "distort-value": stage("touch", paint("#fff2b8", "#d9a52e", "#3f9a82", "#1f3a30"), [
     ...VALUE_TURNS.flatMap(({ at, matter, tint, lasts }) => [
-      prop("jug", matter, "hand", "palm", 0.3, lasts, { at, tint, trim: "dark", opensMs: 250 }),
+      prop("jug", matter, "hand", "palm", 0.42, lasts, { at, tint, trim: "dark", opensMs: 250 }),
       burst("hand", "ball", 14, 0.7, { at, lasts: 500, pull: 0, size: 0.012, tint: "core" }),
       { ...lightUp("hand", 2, 3, 300), at },
     ]),
@@ -188,14 +237,9 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     toss("grain", "hand", "rise", 40, 0.4, 0.016, { at: 300, lasts: 3800, pull: -0.25, tint: "body" }),
     { ...lightUp("hand", 1.4, 2.5, 2600), at: 600 },
   ], [hear("acid-hit", 0.55), hear("blade-swing", 0.3)]),
-  // waits for a quiver form
   "flame-arrows": stage("touch", FLAME, [
-    ...QUIVER_ARROWS.flatMap(({ turn, size }, index) => [
-      prop("arrow", "wood", "center", "ground", size, 5200, { turn, radius: 0.14, motion: "open", opensMs: 250 }),
-      prop("shard", "light", "center", "ground", 0.14, 3900 - index * 320, { at: 800 + index * 320, turn, radius: 0.14, lift: size * 0.93 - 0.05, tint: "body", trim: "core", glow: 1, motion: "tremble", opensMs: 150 }),
-      { ...lightUp("center", 1.6, 2.5, 220), at: 800 + index * 320 },
-    ]),
-    burst("center", "rise", 50, 0.7, { at: 1400, lasts: 3200, pull: -0.6, size: 0.014, tint: "body" }),
+    prop("quiver", "wood", "center", "ground", QUIVER.size, 5400, { ...standAt(QUIVER.aside, QUIVER.ahead), motion: "open", opensMs: 250, tint: "dark", trim: "edge" }),
+    ...QUIVER_ARROWS.flatMap(igniteArrow),
   ], [hear("fire-hit", 0.35, 800), hear("fire-hit", 0.45, 1450), hear("fire-hit", 0.55, 2100)]),
   "flaming-sphere": present("zone", FLAME, [
     gather(0.16, 14),
@@ -218,9 +262,9 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 900), hear("heavy-thump", 0.5, 1700), hear("heavy-thump", 0.65, 2500)]),
 
   "goodberry": { ...stage("touch", paint("#ffd9dd", "#e0203c", "#4f8f35", "#2a0a10"), [
-    grow("shoot", "hand", 1, 0.17, 0, 6000, { opensMs: 1500, glow: 0.05 }),
+    grow("shoot", "hand", 1, 0.3, 0, 6000, { opensMs: 1500, glow: 0.05 }),
     ...BERRIES.flatMap(({ turn, radius, lift, size }, index) => [
-      prop("orb", "glass", "hand", "palm", 0.06, 1500, { at: 600 + index * 130, turn, radius, lift, tint: "edge", motion: "open", opensMs: 500 }),
+      prop("orb", "glass", "hand", "palm", 0.08, 1500, { at: 600 + index * 130, turn, radius, lift, tint: "edge", motion: "open", opensMs: 500 }),
       prop("orb", "glass", "hand", "palm", size, 3800 - index * 130, { at: 2000 + index * 130, turn, radius, lift, tint: "body", trim: "core", glow: 0.35, motion: "open", opensMs: 600 }),
     ]),
     { ...lightUp("hand", 1.4, 2, 2400), at: 2200 },
@@ -253,11 +297,8 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   "jims-glowing-coin": present("projectile", paint("#fffbe0", "#ffd23a", "#e09a10", "#5a4410"), [
     gather(0.1, 8),
     fly("wander", "dart", 0.05, 300, 9, { minMs: 450, maxMs: 800, carries: { chip: "coin", size: 0.26 } }),
-    prop("coin", "metal", "center", "body", 0.3, 3000, { lift: 0.55, motion: "spin", opensMs: 100, glow: 0.7 }),
-    ...[200, 650, 1100, 1550, 2100].flatMap((at) => [
-      burst("center", "ball", 10, 3.4, { at, lasts: 320, pull: 0, size: 0.028, tint: "core" }),
-      { ...lightUp("center", 3, 5, 220), at },
-    ]),
+    prop("coin", "metal", "center", "overhead", 0.48, 3600, { lift: 0.1, turns: 1.1, opensMs: 100, glow: 0.7 }),
+    ...GLINTS.flatMap(throwGlint),
   ], [
     { name: "arrow-loose", from: "flight", at: 0, gain: 0.35, place: "source" },
     hear("shield-glass", 0.55),
@@ -268,15 +309,15 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     gather(0.2, 16),
     fly("straight", "dart", 0.06, 260, 34),
     burst("center", "inward", 70, 1.4, { pull: 0, lasts: 800, size: 0.025 }),
-    thread("rise", "center", 1, 0.016, 1200, { tall: 2.25, radius: 0.1, sag: 0, glow: 1.2, opensMs: 300, snaps: true }),
-    prop("shard", "metal", "center", "body", 0.14, 1700, { at: 1000, count: 6, radius: 0.35, tall: 0.3, lift: 0.1, points: "out", motion: "spread", opensMs: 200, ends: "break", tint: "edge" }),
-    { ...sweep("blow", 0.9, 1000, 350) },
-    toss("grain", "center", "ball", 40, 4, 0.03, { at: 1000, lasts: 1100, pull: 6, tint: "dark" }),
-    { ...leave("dust", "center", 1.2, 1900, 300), at: 1000 },
-    { ...lightUp("center", 3, 5, 280), at: 1000 },
+    prop("padlock", "metal", "center", "body", 0.55, 900, { turn: 0, radius: 0.28, lift: 0.22, motion: "tremble", opensMs: 150, ends: "break", tint: "core", trim: "edge", glow: 0.25 }),
+    prop("shard", "metal", "center", "body", 0.34, 1300, { at: 900, count: 9, radius: 0.85, tall: 0.8, lift: 0.22, points: "out", motion: "spread", opensMs: 300, ends: "break", tint: "edge", trim: "core", glow: 0.6 }),
+    { ...sweep("blow", 1.1, 900, 350) },
+    toss("grain", "center", "ball", 40, 4, 0.03, { at: 900, lasts: 1100, pull: 6, tint: "dark" }),
+    { ...leave("dust", "center", 1.2, 1900, 300), at: 900 },
+    { ...lightUp("center", 3.2, 5, 420), at: 900 },
   ], [
     { name: "arcane-gather", from: "start", at: 0, gain: 0.4, place: "source" },
     hear("heavy-thump", 0.7),
-    hear("door-open", 0.8, 1000),
+    hear("door-open", 0.8, 900),
   ]),
 };

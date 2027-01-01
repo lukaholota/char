@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Line3, MathUtils, SphereGeometry, Vect
 import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
 import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack";
 import { loadHeroCore, type HeroCore } from "../hero/hero-library";
-import { growHorse, growSkeleton, growSword, growTentacles, growWings, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
+import { growBird, growHorse, growSkeleton, growSword, growTentacles, growWings, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
 import { growDead } from "./dead-bodies";
 import { growEnvoy } from "./envoy-body";
 import { growHomunculus } from "./homunculus-body";
@@ -47,7 +47,7 @@ export class BodyShapes {
   }
 }
 
-const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, fey: () => growDryad(true), worm: growWorm, ghoul: () => growDead(true), corpse: () => growDead(false), homunculus: growHomunculus, envoy: growEnvoy, vision: growVision, wings: growWings };
+const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, fey: () => growDryad(true), worm: growWorm, ghoul: () => growDead(true), corpse: () => growDead(false), homunculus: growHomunculus, envoy: growEnvoy, vision: growVision, wings: growWings, bird: growBird };
 
 async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
   const grown = GROWN[form]?.();

@@ -1,4 +1,4 @@
-import { PLATE_SHAPES, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
+import { findClodBump, listCloudPuffs, PLATE_SHAPES, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 export type Point = readonly [x: number, y: number, z: number];
 /// block — тесаний камінь мурування: рівні боки, щоб сусіди сходилися впритул; drum — барабан колони, cone — гострий дах.
@@ -94,6 +94,7 @@ const ball = (role: SolidRole, radius: number, [fineRows, around] = [4, 8]): Par
   const rows = thin(fineRows, 3);
   return turnProfile(role, Array.from({ length: rows + 1 }, (_, row): Flat => [Math.sin(row / rows * Math.PI) * radius, Math.cos(row / rows * Math.PI) * radius]), around);
 };
+const puffLetter = (letter: Parameters<typeof listCloudPuffs>[0]): Part[] => listCloudPuffs(letter).map(({ x, y, z, radius }) => move(ball("main", radius, [3, 6]), [x, y, z]));
 /// Обідок лежить у площині лиця.
 const hoop = (role: SolidRole, radius: number, thick: number): Part => {
   const around = thin(20, 10), sides = thin(4, 3);
@@ -181,8 +182,26 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   scythe: () => [tube("grip", [[0, 0, 0], [0.03, 0.35, 0], [-0.02, 0.7, 0], [0.02, 0.98, 0]], 0.014), move(rod("trim", 0.08, 0.024), [0.02, 0.96, 0]), move(sickle(0.55, [-0.03, 1.2], 0.1), [0.02, 0.41, 0])],
   shield: () => [sheet("main", 8, 8, placeHeater), tube("trim", [[-0.4, 0.5, 0], [-0.4, 0.05, 0], [-0.24, -0.3, 0.05], [0, -0.5, 0.08], [0.24, -0.3, 0.05], [0.4, 0.05, 0], [0.4, 0.5, 0]], 0.028), move(ball("trim", 0.09), [0, 0.06, 0.12])],
   log: stackLogs,
+  clod: () => [bend(ball("main", 0.5, [4, 7]), ([x, y, z]) => { const bump = findClodBump(x, y, z); return [x * bump, y * bump * 0.75, z * bump]; })],
+  parcel: () => [bar("main", 0.92, 0.6, 0.68), bar("trim", 0.06, 0.63, 0.71), bar("trim", 0.95, 0.06, 0.71), bar("trim", 0.95, 0.63, 0.06), ...[-1, 1].map((side) => move(lean(hoop("trim", 0.08, 0.022), side * 0.7), [side * 0.07, 0.36, 0.06]))],
+  chain: () => [-0.33, -0.11, 0.11, 0.33].map((height, at) => move(twist(bend(hoop("main", 0.11, 0.036), ([x, y, z]) => [x, y * 1.5, z]), (at % 2) * (Math.PI / 2)), [0, height, 0])),
+  padlock: () => [move(bar("main", 0.68, 0.5, 0.24), [0, -0.22, 0]), tube("trim", [[-0.21, 0.02, 0], [-0.22, 0.3, 0], [0, 0.46, 0], [0.22, 0.3, 0], [0.21, 0.02, 0]], 0.065), move(ball("trim", 0.07, [4, 8]), [0, -0.18, 0.12]), ...[-0.44, -0.01].map((height) => move(bar("trim", 0.72, 0.055, 0.28), [0, height, 0]))],
+  "cloud-a": () => puffLetter("cloud-a"),
+  "cloud-be": () => puffLetter("cloud-be"),
+  "cloud-ve": () => puffLetter("cloud-ve"),
+  cage: () => [
+    ...ringOf(8, (turn) => twist(move(rod("main", 0.66, 0.016), [0, 0, 0.3]), turn)),
+    ...ringOf(8, (turn) => twist(tube("main", [[0, 0.33, 0.3], [0, 0.46, 0.19], [0, 0.5, 0]], 0.016), turn)),
+    turnProfile("trim", [[0.33, -0.38], [0.33, -0.33]], 16), move(lay(hoop("trim", 0.3, 0.024)), [0, 0.33, 0]), move(hoop("trim", 0.065, 0.018), [0, 0.56, 0]),
+  ],
+  sunder: () => [
+    ...[move(bar("main", 0.11, 0.44, 0.11), [0, 0.22, 0]), move(lean(bar("main", 0.095, 0.34, 0.095), -0.85), [0.12, 0.27, 0])].map((half) => move(lean(half, 0.16), [-0.05, 0.035, 0])),
+    ...[move(bar("main", 0.11, 0.44, 0.11), [0, -0.22, 0]), move(lean(bar("main", 0.095, 0.34, 0.095), 0.85), [0.12, -0.27, 0])].map((half) => move(lean(half, 0.16), [0.05, -0.035, 0])),
+    ...[-0.13, 0.02, 0.15].map((across, at) => move(lean(splinter("trim", [[-0.06, 0.004], [0, 0.028], [0.06, 0.004]], 4), 1.2 + at * 0.4), [across, at % 2 ? 0.03 : -0.02, 0])),
+  ],
+  ray: () => [splinter("main", [[-0.5, 0.003], [0.18, 0.042], [0.5, 0.001]], 5)],
   shard: () => [splinter("main", [[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0.001]], 5)],
-  star: () => [burst("main", 4, 0.5, 0.115, 0.1)],
+  star: () => [burst("main", 4, 0.5, 0.115, 0.1), twist(burst("main", 4, 0.34, 0.08, 0.07), Math.PI / 2)],
   thorn: () => [tube("main", [[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.085, true), splinter("trim", [[-0.05, 0.13], [0.02, 0.12], [0.09, 0.07]], 7)],
   orb: () => [ball("main", 0.5, [8, 16])],
   /// Зліплена руками: куля з кількома пласкішими грудками збоку.
@@ -198,6 +217,11 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   page: () => [sheet("main", 6, 8, (u, v) => [(u - 0.5) * 0.72, v - 0.5, bendPage(u, v)]), ...Array.from({ length: 7 }, (_, row) => sheet("trim", 3, 1, (u, v) => { const across = 0.13 + u * (row % 3 === 2 ? 0.48 : 0.74), up = 0.16 + row * 0.1 + v * 0.028; return [(across - 0.5) * 0.72, up - 0.5, bendPage(across, up) + 0.02]; }))],
   bell: () => [turnProfile("main", [[0, 0.84], [0.12, 0.83], [0.2, 0.78], [0.23, 0.68], [0.245, 0.45], [0.29, 0.26], [0.39, 0.09], [0.48, 0.02], [0.48, -0.02], [0.4, 0], [0.26, 0.2], [0.17, 0.6], [0, 0.72]], 28), ...([[0.48, 0.024, 0], [0.31, 0.016, 0.22], [0.235, 0.016, 0.66]] as const).map(([radius, thick, up]) => move(lay(hoop("trim", radius, thick)), [0, up, 0])), move(hoop("trim", 0.07, 0.026), [0, 0.86, 0]), move(ball("trim", 0.065), [0, 0.01, 0])],
   banner: () => [move(rod("grip", 1, 0.012), [0, 0.5, -0.03]), move(lean(rod("grip", 0.46, 0.009), Math.PI / 2), [0, 0.93, -0.012]), sheet("main", 8, 8, (u, v) => [(u - 0.5) * 0.42, 0.93 - v * (0.6 - 0.14 * (1 - Math.abs(u - 0.5) * 2)), Math.sin(u * 11) * 0.02 * (0.3 + v)]), move(burst("trim", 8, 0.12, 0.05, 0.02), [0, 0.68, 0.03])],
+  quiver: () => [
+    turnProfile("main", [[0, 0], [0.11, 0], [0.135, 0.06], [0.16, 0.98], [0.138, 0.98], [0.115, 0.12], [0, 0.12]], 10),
+    ...([[0.13, 0.07], [0.147, 0.56], [0.162, 0.95]] as const).map(([reach, up]) => move(lay(hoop("trim", reach, 0.017)), [0, up, 0])),
+    tube("trim", [[-0.13, 0.12, 0.02], [-0.24, 0.45, 0.03], [-0.22, 0.72, 0.02], [-0.16, 0.93, 0]], 0.014),
+  ],
   candle: () => [turnProfile("main", [[0, 0], [0.14, 0], [0.14, 0.05], [0.12, 0.06], [0.12, 0.66], [0.1, 0.7], [0, 0.67]], 12), move(turnProfile("heart", [[0, 0], [0.045, 0.05], [0.05, 0.1], [0.025, 0.2], [0, 0.27]], 8), [0, 0.72, 0])],
   seal: () => [lay(turnProfile("main", [[0, 0.02], [0.34, 0.02], [0.37, 0.06], [0.45, 0.06], [0.5, 0], [0.45, -0.05], [0, -0.05]], 20)), move(burst("trim", 6, 0.27, 0.12, 0.05), [0, 0, 0.02])],
   ring: () => [["main", joinRings(([[0.44, -0.06], [0.5, -0.065], [0.5, 0.065], [0.44, 0.06]] as const).map(([radius, y]) => circle(radius, y, thin(24, 12))), true)], ...ringOf(fineness < 1 ? 0 : 6, (turn) => twist(move(ball("heart", 0.028, [3, 6]), [0, 0, 0.5]), turn))],

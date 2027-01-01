@@ -228,6 +228,24 @@ const WING_LAYERS: readonly { share: number; thick: number; dyes: readonly [Dye,
 
 /// Пернаті крила: пір'я трьома шарами на трьох суглобах.
 export function growWings(): GrownBody {
+  const { seeds, corners } = layWings();
+  return finish(seeds, corners, WING_SPAN);
+}
+
+/// Малий птах: крила лежать рівно, дзьоб дивиться в +z.
+export function growBird(): GrownBody {
+  const dye: Dye = [0.5, 0, 0.2, 0.7];
+  const { seeds, corners } = layWings();
+  const tail = [-22, -11, 0, 11, 22].flatMap((degrees) => growFeather(0, 1, [0, -0.3, 0], degrees, 0.5, 0.012, 0, dye));
+  const flat = [...corners, ...tail];
+  new Set(flat.flatMap(({ spot, normal }) => [spot, normal])).forEach((way) => way.set(way.x, -way.z, way.y));
+  const body = ([[-0.4, 0.02], [-0.24, 0.12], [0, 0.18], [0.2, 0.13], [0.3, 0.09], [0.4, 0.13], [0.5, 0.1], [0.56, 0.035]] as const).map(([ahead, wide]): Ring => ({ at: [0, ahead > 0.25 ? 0.05 : 0, ahead], wide, deep: wide, bone: 0 }));
+  const beak = ([[0.54, 0.045], [0.72, 0.003]] as const).map(([ahead, wide]): Ring => ({ at: [0, 0.04, ahead], wide, deep: wide, bone: 0 }));
+  const level = seeds.map(([name, parent, [x, y, z]]): BoneSeed => [name, parent, [x, -z, y]]);
+  return finish(level, [...flat, ...loft(body, { dye }), ...loft(beak, { dye: [1, 0, 0, 0.4], sides: 5 })], WING_SPAN - 0.3);
+}
+
+function layWings(): { seeds: BoneSeed[]; corners: Corner[] } {
   const sides = [["L", 1], ["R", -1]] as const;
   const seeds: BoneSeed[] = [["root", null, [0, 0, 0]], ...sides.flatMap(([name, side]) => WING_PARTS.map((part, link): BoneSeed => {
     const [x, y, z] = WING_JOINTS[link];
@@ -245,7 +263,7 @@ export function growWings(): GrownBody {
     const limb = loft([0, 0.5, 1].map((along): Ring => ({ at: [side * mix(from[0], to[0], along), mix(from[1], to[1], along), mix(from[2], to[2], along)], wide: mix(0.045, 0.025, (link + along) / 3), deep: 0.04, bone })), { dye: [1, 0, 0, 1], sides: 6 });
     return [...limb, ...feathers];
   }));
-  return finish(seeds, corners, WING_SPAN);
+  return { seeds, corners };
 }
 
 function growFeather(bone: number, side: number, [x, y, z]: Spot, degrees: number, long: number, thick: number, shift: number, dye: Dye): Corner[] {
