@@ -6,7 +6,7 @@ import { EMPTY_RUNTIME } from "@/rules/world3d/protocol";
 import "@/components/games/world3d/sound/open-sound";
 
 type Phase = "loading" | "ready";
-const audio = { state: "running", currentTime: 0, sampleRate: 100, destination: {}, listener: {}, addEventListener: vi.fn(), createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }), decodeAudioData: async () => ({ duration: 1 }) };
+const audio = { state: "running", currentTime: 0, sampleRate: 100, destination: {}, addEventListener: vi.fn(), createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }), decodeAudioData: async () => ({ duration: 1 }) };
 vi.mock("@/lib/components/game/play-roll-chime", () => ({ findAudioContext: () => audio }));
 vi.mock("@/components/games/world3d/sound/world-ambience", () => ({
   listAmbientSources: () => [],
@@ -16,11 +16,9 @@ vi.mock("@/components/games/world3d/sound/world-ambience", () => ({
 const param = () => ({ value: 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() });
 const opened: FakeNode[] = [];
 class FakeNode {
-  constructor(_: unknown, readonly options: { buffer?: unknown } = {}) { opened.push(this); }
+  constructor(_: unknown, readonly options: { buffer?: unknown; pan?: number } = {}) { opened.push(this); }
   gain = param();
-  positionX = param();
-  positionY = param();
-  positionZ = param();
+  pan = param();
   connect = (next: unknown) => next;
   disconnect = vi.fn();
   start = vi.fn();
@@ -33,8 +31,7 @@ beforeEach(() => {
   vi.resetModules();
   asked.length = 0;
   opened.length = 0;
-  Object.assign(audio.listener, Object.fromEntries(["positionX", "positionY", "positionZ", "forwardX", "forwardZ"].map((name) => [name, param()])));
-  for (const name of ["GainNode", "DynamicsCompressorNode", "ConvolverNode", "PannerNode", "AudioBufferSourceNode"]) vi.stubGlobal(name, FakeNode);
+  for (const name of ["GainNode", "DynamicsCompressorNode", "ConvolverNode", "StereoPannerNode", "AudioBufferSourceNode"]) vi.stubGlobal(name, FakeNode);
   vi.stubGlobal("fetch", async (url: string) => { asked.push(url); return new Response(new ArrayBuffer(16)); });
   let now = 0;
   vi.spyOn(performance, "now").mockImplementation(() => (now += 1000));
@@ -128,4 +125,20 @@ it("удар до приходу кліпів не німий: глухий уд
   sound.play({ name: "arcane-hit", at: null });
   await flush();
   expect(listStarted()).toHaveLength(2);
+});
+
+it("джерело біля точки камери не перескакує з вуха в вухо, а далеке не йде в одне вухо цілком", async () => {
+  const { sound, draw, showReady } = await enterWorld();
+  showReady();
+  for (let frame = 0; frame < 3; frame += 1) await draw();
+  const findPan = (x: number) => {
+    opened.length = 0;
+    sound.play({ name: "door-open", at: new Vector3(x, 0, 0) });
+    return opened.find(({ options }) => options.pan !== undefined)!.options.pan!;
+  };
+  expect(Math.abs(findPan(0.001))).toBeLessThan(0.001);
+  audio.currentTime += 1;
+  expect(Math.abs(findPan(-0.001))).toBeLessThan(0.001);
+  audio.currentTime += 1;
+  expect(findPan(40)).toBeCloseTo(0.5);
 });

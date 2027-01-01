@@ -8,7 +8,7 @@ import type { HeroAppearance } from "./appearance";
 import type { WorldProblem } from "./inspect";
 import type { WorldLootView } from "./loot";
 import { lootAnswer, lootChange, lootDropping, lootGiving, lootPlacing, lootTaking } from "./loot-commands";
-import { WORLD_LIMITS, type WorldDocument, type WorldNode, type WorldRuntime, type WorldSettings } from "./nodes";
+import { WEATHERS, WORLD_LIMITS, type WorldDocument, type WorldNode, type WorldRuntime, type WorldSettings } from "./nodes";
 import { parseWorldNode, parseWorldSettings } from "./parse";
 import { GROUP_LIMIT, WAYPOINTS_LIMIT, WORLD_MOVE_MODES, type PathFailure, type WorldMoveMode } from "./path";
 import { rowNumber } from "./row-number";
@@ -54,9 +54,10 @@ const command = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("live-place"), build: z.enum(LIVE_BUILDS), at: point, yaw: z.number().int().min(0).max(359) }),
   z.object({ ...base, kind: z.literal("live-passage"), at: point, to: z.union([z.object({ scene: id }), z.object({ at: point })]) }),
   z.object({ ...base, kind: z.literal("live-remove"), liveId: z.string().regex(/^live-[0-9a-f]{12}$/) }),
-  /// group null — вузли без групи, сховані після публікації; їх можна лише повернути.
-  /// null — повернути годину світу.
+  /// null — повернути годину чи погоду світу.
   z.object({ ...base, kind: z.literal("hour"), hour: z.number().min(0).max(24).nullable() }),
+  z.object({ ...base, kind: z.literal("weather"), weather: z.enum(WEATHERS).nullable() }),
+  /// group null — вузли без групи, сховані після публікації; їх можна лише повернути.
   z.object({ ...base, kind: z.literal("group-hide"), group: z.string().min(1).max(40).nullable(), isHidden: z.boolean() }),
   z.object({ ...base, kind: z.literal("loot-place"), at: point, ...lootPlacing }),
   z.object({ ...base, kind: z.literal("loot-change"), ...lootChange }),

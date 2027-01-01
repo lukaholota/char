@@ -4,7 +4,7 @@ import { createDice } from "./mesh-writer";
 import { COMMON_PARS, type SharedUniforms } from "./world-material";
 
 const KINDS = {
-  rain: { speed: 13, drift: 1.6, width: 0.014, length: 0.62, tone: [0.75, 0.86, 1], alpha: 0.62, share: 1 },
+  rain: { speed: 13, drift: 1.6, width: 0.012, length: 0.45, tone: [0.75, 0.86, 1], alpha: 0.26, share: 0.65 },
   snow: { speed: 1.3, drift: 1, width: 0.045, length: 0.045, tone: [0.95, 0.98, 1], alpha: 0.85, share: 0.7 },
   ash: { speed: 0.5, drift: 1.4, width: 0.035, length: 0.035, tone: [0.34, 0.3, 0.28], alpha: 0.7, share: 0.45 },
 } as const;

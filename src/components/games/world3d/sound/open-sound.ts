@@ -52,7 +52,7 @@ class WorldSound implements SoundPlayer {
     if (now - this.ambienceAt < AMBIENCE_EVERY_MS) return;
     this.ambienceAt = now;
     const { sync, stage, readView } = this.base;
-    playAmbience(this.mixer, this.sources, sync.document, stage.space, at, readView().ambience.some(({ key }) => key === "rain"));
+    playAmbience(this.mixer, this.sources, sync.document, sync.snapshot.runtime, stage.space, at, readView().ambience.some(({ key }) => key === "rain"));
   }
 
   dispose() {

@@ -143,6 +143,13 @@ it("майстер міняє час доби за столом і поверт�
   expect(send.mock.calls.map(([order]) => order)).toEqual([{ kind: "hour", hour: 23 }, { kind: "hour", hour: null }]);
 });
 
+it("майстер прибирає дощ за столом і повертає погоду світу", async () => {
+  showPanel(ScenePanel, []);
+  await act(async () => void fireEvent.click(screen.getByRole("radio", { name: "Дощ" })));
+  await tap(/Скасувати/);
+  expect(send.mock.calls.map(([order]) => order)).toEqual([{ kind: "weather", weather: "rain" }, { kind: "weather", weather: null }]);
+});
+
 it("відмова сервера не обіцяє скасування", async () => {
   showPanel(ScenePanel, [lamp]);
   send.mockResolvedValue(null);

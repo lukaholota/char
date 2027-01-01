@@ -125,11 +125,12 @@ export type WorldRuntime = {
   openings: Record<string, "open" | "closed" | "barred">; lights: Record<string, "on" | "off">; revealed: string[];
   curtains?: Record<string, "open" | "drawn">; traps?: Record<string, TrapState>; requests?: Record<string, string>; barred?: string[];
   hidden?: { groups: string[]; nodes: string[] }; liveSpan?: { from: number; to: number };
-  /// Година, яку майстер виставив за столом; без неї — година світу з редактора.
+  /// Година й погода, які майстер виставив за столом; без них — ті, що у світі з редактора.
   hour?: number;
+  weather?: WorldWeather;
 };
 export const EMPTY_RUNTIME: WorldRuntime = { openings: {}, lights: {}, revealed: [] };
-export const findLitSettings = (settings: WorldSettings, { hour }: WorldRuntime): WorldSettings => (hour === undefined ? settings : { ...settings, hour });
+export const findLitSettings = (settings: WorldSettings, { hour, weather }: WorldRuntime): WorldSettings => ({ ...settings, ...(hour === undefined ? {} : { hour }), ...(weather === undefined ? {} : { weather }) });
 
 export const buildOpeningKey = (nodeId: string, openingId: string) => `${nodeId}:${openingId}`;
 

@@ -83,6 +83,7 @@ function projectRuntime(nodes: readonly WorldNode[], runtime: WorldRuntime): Wor
     lights: Object.fromEntries(pickKnown(runtime.lights)),
     revealed: [],
     ...(runtime.hour === undefined ? {} : { hour: runtime.hour }),
+    ...(runtime.weather === undefined ? {} : { weather: runtime.weather }),
     ...(runtime.curtains ? { curtains: Object.fromEntries(pickKnown(runtime.curtains)) } : {}),
   };
 }

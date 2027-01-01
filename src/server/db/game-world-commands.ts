@@ -26,7 +26,7 @@ import { callGm, findSprungTrap, findTrapUnder, planPass, planPassClose, planTra
 import { loadRoomCreatures } from "@/server/db/room-creatures";
 import { createQueue } from "@/server/db/game-world-queue";
 import { planSummon } from "@/server/db/game-world-summon";
-import { planCurtain, planLight, planHour, planOpening, planPull, planReveal } from "@/server/db/game-world-things";
+import { planCurtain, planLight, planHour, planOpening, planPull, planReveal, planWeather } from "@/server/db/game-world-things";
 import { findActor, listOccupants, placeActor, PlanRefusal, refuse, type Plan, type Planned, type Scene, type Transaction } from "@/server/db/game-world-scene";
 import { planZoneCast, planZoneMove, planZoneRemove, planZoneShow } from "@/server/db/game-world-zone-commands";
 import { buildZoneStamp, judgeZones, readZones } from "@/server/db/game-world-zones";
@@ -157,6 +157,7 @@ function planCommand(scene: Scene, command: WorldCommand): Promise<Planned> | Pl
     case "opening": return planOpening(scene, command.key, command.state);
     case "light": return planLight(scene, command.nodeId, command.state);
     case "hour": return planHour(scene, command.hour);
+    case "weather": return planWeather(scene, command.weather);
     case "reveal": return planReveal(scene, command.key, command.isRevealed);
     case "pass": return planPass(scene, command);
     case "pass-close": return planPassClose(scene, command.zoneId);

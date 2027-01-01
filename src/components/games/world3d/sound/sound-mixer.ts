@@ -10,6 +10,9 @@ const FOLDER = "/world3d/sounds/";
 /// shortcut: свій довгий трек розкодовується цілком (5 хвилин ≈ 40 МБ); стримити через <audio>, якщо телефони почнуть перезавантажувати вкладку.
 const ZONE_RATE = 32_000;
 const NEAR_METERS = 5;
+/// Ближче цього джерело плавно сходиться до середини, і жодне не йде в одне вухо цілком.
+const SPREAD_METERS = 6;
+const WIDEST_PAN = 0.5;
 const FADE_SECONDS = 0.2;
 const GLIDE_SECONDS = 0.25;
 const CANCEL_FADE = 0.06;
@@ -33,7 +36,7 @@ export type VoiceProps = { bus: SoundBus; at: Vector3 | null; gain: number; dela
 let readyClips: AudioBuffer | null = null;
 /// Одна петля на звук: сусідні зони з тим самим записом не множать голосів.
 export type AmbienceName = LoopName | `zone-${AmbientSoundKey | OwnSoundKey}`;
-type Loop = { source: AudioBufferSourceNode; gain: GainNode; panner: PannerNode };
+type Loop = { source: AudioBufferSourceNode; gain: GainNode; panner: StereoPannerNode };
 
 /// Увесь граф звуку світу: клацання йдуть із одного файлу, петлі — по одній на назву. Нічого не вантажить до першого жесту й до begin().
 export class SoundMixer {
@@ -56,6 +59,8 @@ export class SoundMixer {
   private echoShare = 0;
   private thud: AudioBuffer | null = null;
   private thudAt = -Infinity;
+  private readonly ear = new Vector3();
+  private yaw = 0;
 
   static open(): SoundMixer | null {
     const audio = findAudioContext();
@@ -121,24 +126,14 @@ export class SoundMixer {
     }
     if (loop === undefined) return this.openLoop(name);
     if (!loop) return;
-    glide(this.audio, loop.gain.gain, gain);
-    movePanner(this.audio, loop.panner, wanted?.at ?? null);
+    const at = wanted?.at ?? null;
+    glide(this.audio, loop.gain.gain, gain * this.findFalloff(at, 1));
+    glide(this.audio, loop.panner.pan, this.findPan(at));
   }
 
   setListener(at: Vector3, yaw: number) {
-    const { listener } = this.audio;
-    const [x, y, z] = [at.x, at.y + 1.5, at.z];
-    if (!listener.positionX) {
-      listener.setPosition(x, y, z);
-      listener.setOrientation(-Math.sin(yaw), 0, -Math.cos(yaw), 0, 1, 0);
-      return;
-    }
-    const now = this.audio.currentTime;
-    listener.positionX.setTargetAtTime(x, now, 0.05);
-    listener.positionY.setTargetAtTime(y, now, 0.05);
-    listener.positionZ.setTargetAtTime(z, now, 0.05);
-    listener.forwardX.setTargetAtTime(-Math.sin(yaw), now, 0.05);
-    listener.forwardZ.setTargetAtTime(-Math.cos(yaw), now, 0.05);
+    this.ear.set(at.x, at.y + 0.5, at.z);
+    this.yaw = yaw;
   }
 
   setEcho(share: number) {
@@ -183,8 +178,8 @@ export class SoundMixer {
   }
 
   private startVoice(source: AudioBufferSourceNode, { bus, at, gain }: VoiceProps, start: () => void) {
-    const level = new GainNode(this.audio, { gain });
-    const tail = at ? this.openPanner(at) : level;
+    const level = new GainNode(this.audio, { gain: gain * this.findFalloff(at, 0.8) });
+    const tail = at ? new StereoPannerNode(this.audio, { pan: this.findPan(at) }) : level;
     source.connect(level);
     if (tail !== level) level.connect(tail);
     tail.connect(this.buses[bus]);
@@ -254,7 +249,7 @@ export class SoundMixer {
       if (!this.loops.has(name)) return;
       const source = new AudioBufferSourceNode(this.audio, { buffer, loop: true, loopStart: from, loopEnd: from + seconds });
       const gain = new GainNode(this.audio, { gain: 0 });
-      const panner = this.openPanner(null);
+      const panner = new StereoPannerNode(this.audio);
       source.connect(gain).connect(panner).connect(this.buses.ambience);
       source.start(0, from + Math.random() * seconds);
       this.loops.set(name, { source, gain, panner });
@@ -268,10 +263,17 @@ export class SoundMixer {
     source.stop(this.audio.currentTime + GLIDE_SECONDS * 6);
   }
 
-  private openPanner(at: Vector3 | null) {
-    const panner = new PannerNode(this.audio, { panningModel: "equalpower", distanceModel: "inverse", refDistance: NEAR_METERS, rolloffFactor: at ? 0.8 : 0 });
-    if (at) [panner.positionX.value, panner.positionY.value, panner.positionZ.value] = [at.x, at.y + 1, at.z];
-    return panner;
+  /// at null — дощ, дах і вітер: звучать звідусіль, тож рівно в обидва вуха.
+  private findPan(at: Vector3 | null): number {
+    if (!at) return 0;
+    const [dx, dz] = [at.x - this.ear.x, at.z - this.ear.z];
+    const toRight = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw);
+    return (WIDEST_PAN * toRight) / Math.max(SPREAD_METERS, Math.hypot(dx, dz));
+  }
+
+  private findFalloff(at: Vector3 | null, rolloff: number): number {
+    if (!at) return 1;
+    return NEAR_METERS / (NEAR_METERS + rolloff * (Math.max(NEAR_METERS, this.ear.distanceTo(at)) - NEAR_METERS));
   }
 
   private hasJustPlayed(name: ClipName, at: Vector3 | null, startAt: number) {
@@ -296,12 +298,6 @@ const keepSilent = () => undefined;
 
 function glide(audio: AudioContext, value: AudioParam, goal: number) {
   value.setTargetAtTime(goal, audio.currentTime, GLIDE_SECONDS / 3);
-}
-
-function movePanner(audio: AudioContext, panner: PannerNode, at: Vector3 | null) {
-  panner.rolloffFactor = at ? 1 : 0;
-  const spot = at ? [at.x, at.y, at.z] : [audio.listener.positionX?.value ?? 0, audio.listener.positionY?.value ?? 0, audio.listener.positionZ?.value ?? 0];
-  [panner.positionX, panner.positionY, panner.positionZ].forEach((value, axis) => value.setTargetAtTime(spot[axis], audio.currentTime, 0.1));
 }
 
 async function decodeMono(audio: BaseAudioContext, bytes: ArrayBuffer): Promise<AudioBuffer> {

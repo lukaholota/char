@@ -263,7 +263,7 @@ export class WorldStage {
     if (settingsKey !== this.settingsKey) {
       this.settingsKey = settingsKey;
       this.atmosphere.apply(this.renderer, litSettings);
-      this.rain.choose(settings.weather, settings.isUnderground);
+      this.rain.choose(litSettings.weather, settings.isUnderground);
       this.rain.thin(SAVINGS[this.thrift].drops);
       this.isUnderground = settings.isUnderground;
       this.isExposureSet = false;
@@ -303,6 +303,10 @@ export class WorldStage {
     this.post.resize(Math.round(width * scale), Math.round(height * scale), full >= DENSE_RATIO ? Math.min(2, this.preset.samples) : this.preset.samples);
     this.rig.resize(width / Math.max(1, height));
     return isErased;
+  }
+
+  get isPrecipitating(): boolean {
+    return this.rain.mesh.visible;
   }
 
   /// Діє з наступного кадру: лампи гаснуть, тінь у кутках тане, нічого не блимає.

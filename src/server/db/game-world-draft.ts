@@ -157,8 +157,7 @@ async function preparePublication(world: DraftWorld, isMovingActors: boolean): P
   ]);
   const document: WorldDocument = { settings: readWorldSettings(world.settings), nodes: rows.map((row) => readWorldNode(row.doc)) };
   const carried = carryHidden(readWorldRuntime(world.runtime), published.nodes, document.nodes);
-  /// Нова година з редактора новіша за виставлену за столом.
-  const runtime = published.settings.hour === document.settings.hour ? carried : findUnsetHour(carried);
+  const runtime = dropOutdatedSky(carried, published.settings, document.settings);
   const played = dropHidden(document, runtime);
   const space = buildWorldSpace(played.nodes, runtime);
   /// Портал до схованої кімнати — не помилка: перевіряємо весь світ.
@@ -240,6 +239,11 @@ async function isDraftSame(tx: Transaction, worldId: number, settings: Prisma.Js
   return isDeepStrictEqual(settings, stored.settings) && isDeepStrictEqual(indexNodes(rows.map(({ doc }) => readWorldNode(doc))), indexNodes(readWorldNodes(stored.nodes)));
 }
 
-function findUnsetHour({ hour: _replaced, ...runtime }: WorldRuntime): WorldRuntime {
-  return runtime;
+/// Нова година чи погода з редактора новіша за виставлену за столом.
+function dropOutdatedSky({ hour, weather, ...runtime }: WorldRuntime, published: WorldSettings, draft: WorldSettings): WorldRuntime {
+  return {
+    ...runtime,
+    ...(hour === undefined || published.hour !== draft.hour ? {} : { hour }),
+    ...(weather === undefined || published.weather !== draft.weather ? {} : { weather }),
+  };
 }

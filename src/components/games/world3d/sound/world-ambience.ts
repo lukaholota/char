@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from "three";
 import { AMBIENT_SOUNDS } from "@/rules/game-atmosphere";
-import { isLightOn, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
+import { findLitSettings, isLightOn, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
 import { BLOCKS_EFFECT } from "@/rules/world3d/solids";
 import { EAR_MM, findHeardZones, hasEcho } from "@/rules/world3d/sound-zones";
 import type { WorldSpace } from "@/rules/world3d/space";
@@ -35,7 +35,8 @@ export function listAmbientSources({ nodes }: WorldDocument, runtime: WorldRunti
   });
 }
 
-export function playAmbience(mixer: SoundMixer, sources: readonly Source[], { settings, nodes }: WorldDocument, space: WorldSpace, target: Vector3, hasRoomRain: boolean) {
+export function playAmbience(mixer: SoundMixer, sources: readonly Source[], { settings: worldSettings, nodes }: WorldDocument, runtime: WorldRuntime, space: WorldSpace, target: Vector3, hasRoomRain: boolean) {
+  const settings = findLitSettings(worldSettings, runtime);
   const ear = target.clone().setY(target.y + EAR_METERS);
   const cover = findCover(space, ear);
   const wanted = new Map<AmbienceName, Wanted>([...findPlaceSounds(space, sources, ear), ...findZoneSounds(space, nodes, target)]);

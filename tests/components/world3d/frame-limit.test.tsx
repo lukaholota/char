@@ -57,3 +57,16 @@ it("нове обмеження починає з повної роздільн�
   play(1);
   expect(onScale.mock.calls.map(([scale]) => scale)).toEqual([0.85, 1]);
 });
+
+it("у тиші кадри рідшають, а під дощем — ні", () => {
+  const quiet = (isNeverIdle: boolean) => {
+    const draw = vi.fn(() => false);
+    new WorldLoop({ draw, isNeverIdle: () => isNeverIdle, onScale: () => {}, onReturn: () => {} });
+    for (const end = now + 12_000; now < end - 0.001; now += SCREEN_GAP_MS) tick(now);
+    draw.mockClear();
+    for (const end = now + 2000; now < end - 0.001; now += SCREEN_GAP_MS) tick(now);
+    return draw.mock.calls.length / 2;
+  };
+  expect(quiet(false)).toBeLessThanOrEqual(20);
+  expect(quiet(true)).toBe(60);
+});

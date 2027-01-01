@@ -5,7 +5,9 @@ import { useMemo, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/utils";
 import { listLiveThings } from "@/rules/world3d/combat/live-builds";
+import { WEATHERS, type WorldWeather } from "@/rules/world3d/nodes";
 import { Segmented, ToolPanel } from "../../MapToolbar";
+import { WEATHER_NAMES } from "../editor/editor-names";
 import type { WorldHudStore } from "../session/world-hud-store";
 import type { WorldSession } from "../session/world-session";
 import { listLightPlaces } from "./light-places";
@@ -42,7 +44,12 @@ function WorldRows({ session, hud, edit }: { session: WorldSession; hud: WorldHu
   const groups = listGroupRows(nodes, session.sync.snapshot.hiddenGroups ?? [], live);
   return (
     <>
-      {settings.isUnderground ? null : <HourPicker worldHour={settings.hour} chosenHour={runtime.hour} edit={edit} />}
+      {settings.isUnderground ? null : (
+        <>
+          <HourPicker worldHour={settings.hour} chosenHour={runtime.hour} edit={edit} />
+          <WeatherPicker worldWeather={settings.weather} chosenWeather={runtime.weather} edit={edit} />
+        </>
+      )}
       {places.map(({ place, lights }) => (
         <Rows key={place} title={`Світло · ${place}`}>
           {lights.map(({ nodeId, name, level, at, isOn }) => {
@@ -85,6 +92,17 @@ function HourPicker({ worldHour, chosenHour, edit }: { worldHour: number; chosen
       <h3 className="text-sm text-slate-400">Час доби · <span className="tabular-nums">{formatHour(chosenHour ?? worldHour)}</span></h3>
       <Segmented isTwoRows label="Час доби" value={findNearestHour(chosenHour ?? worldHour)} options={HOURS} onChange={(hour) => choose(Number(hour))} />
       {chosenHour === undefined ? null : <button type="button" onClick={() => choose(null)} className={cn(ROW_BUTTON, "w-full")}>Як у світі ({formatHour(worldHour)})</button>}
+    </section>
+  );
+}
+
+function WeatherPicker({ worldWeather, chosenWeather, edit }: { worldWeather: WorldWeather; chosenWeather: WorldWeather | undefined; edit: QuickEdit }) {
+  const choose = (weather: WorldWeather | null) => void edit.change({ kind: "weather", weather }, { text: weather === null ? "Повернуто погоду світу" : `Погода: ${WEATHER_NAMES[weather]}`, order: { kind: "weather", weather: chosenWeather ?? null } });
+  return (
+    <section aria-label="Погода">
+      <h3 className="text-sm text-slate-400">Погода</h3>
+      <Segmented isTwoRows label="Погода" value={chosenWeather ?? worldWeather} options={WEATHERS.map((value) => ({ value, label: WEATHER_NAMES[value] }))} onChange={choose} />
+      {chosenWeather === undefined ? null : <button type="button" onClick={() => choose(null)} className={cn(ROW_BUTTON, "w-full")}>Як у світі ({WEATHER_NAMES[worldWeather]})</button>}
     </section>
   );
 }

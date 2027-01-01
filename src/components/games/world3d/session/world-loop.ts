@@ -19,8 +19,9 @@ const LIMIT_SLACK_MS = 3;
 const SLOW_MS = { desk: 22, phone: 40 };
 
 /// canSave — «Авто»: крім роздільності, можна поступитися й дрібницями сцени.
-type Props = { canSave?: boolean; fps?: number | null; draw(seconds: number): boolean; onScale(scale: number, thrift: Thrift): void; onReturn(): void };
+type Props = { canSave?: boolean; fps?: number | null; draw(seconds: number): boolean; isNeverIdle?(): boolean; onScale(scale: number, thrift: Thrift): void; onReturn(): void };
 
+/// isNeverIdle — краплям і снігу рідші кадри видно як смикання.
 /// Кадри йдуть лише на видимій вкладці, поки світ ніхто не тримає; у тиші рідшають, а на слабкій відеокарті падає якість, не плавність.
 export class WorldLoop {
   private frame = 0;
@@ -70,7 +71,7 @@ export class WorldLoop {
     if (this.isStopped) return;
     this.schedule();
     const gap = now - this.last;
-    const isIdle = this.quietSeconds > (this.step.scale < 1 ? SHARPEN_AFTER_SECONDS : IDLE_AFTER_SECONDS);
+    const isIdle = !this.props.isNeverIdle?.() && this.quietSeconds > (this.step.scale < 1 ? SHARPEN_AFTER_SECONDS : IDLE_AFTER_SECONDS);
     const diceGap = this.findDiceGap(now);
     if (gap < (diceGap || Math.max(isIdle ? IDLE_GAP_MS : 0, this.limitGap))) return;
     this.last = now;

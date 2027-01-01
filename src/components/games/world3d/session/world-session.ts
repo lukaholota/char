@@ -244,7 +244,7 @@ export class WorldSession {
 
   private start() {
     this.draw(0.016);
-    this.loop = new WorldLoop({ canSave: this.props.isAuto, fps: this.props.graphics.fps, draw: this.draw, onScale: this.adapt, onReturn: this.comeBack });
+    this.loop = new WorldLoop({ canSave: this.props.isAuto, fps: this.props.graphics.fps, draw: this.draw, isNeverIdle: () => this.stage.isPrecipitating, onScale: this.adapt, onReturn: this.comeBack });
     this.props.hud.setState({ phase: "ready" });
     noteWorldShown(this.props.graphics.profile);
     requestAnimationFrame(() => setTimeout(this.bringRest));

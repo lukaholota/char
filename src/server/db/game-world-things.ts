@@ -1,7 +1,7 @@
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { canTouchThing } from "@/rules/world3d/combat/touch";
 import { findPulledState } from "@/rules/world3d/mechanisms";
-import { buildOpeningKey } from "@/rules/world3d/nodes";
+import { buildOpeningKey, type WorldWeather } from "@/rules/world3d/nodes";
 import { listWorldThings, type WorldThing } from "@/rules/world3d/things";
 import { rotateFlat } from "@/rules/world3d/units";
 import { digest, readWorldRuntime } from "@/server/db/game-world-documents";
@@ -85,6 +85,11 @@ export function planLight(scene: Scene, nodeId: string, state: "on" | "off"): Pl
 export function planHour(scene: Scene, hour: number | null): Planned {
   if (!scene.viewer.isGm) return refuse("forbidden");
   return { changeRuntime: ({ hour: _replaced, ...runtime }) => (hour === null ? runtime : { ...runtime, hour }) };
+}
+
+export function planWeather(scene: Scene, weather: WorldWeather | null): Planned {
+  if (!scene.viewer.isGm) return refuse("forbidden");
+  return { changeRuntime: ({ weather: _replaced, ...runtime }) => (weather === null ? runtime : { ...runtime, weather }) };
 }
 
 export function planReveal(scene: Scene, key: string, isRevealed: boolean): Planned {
