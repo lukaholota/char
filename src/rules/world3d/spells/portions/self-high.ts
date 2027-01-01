@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, PropStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, plate, double, overgrow, prop, drape, limb, summon, grow, lick, breath, swarm, wind, shine } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, plate, double, overgrow, prop, drape, limb, summon, grow, lick, breath, swarm, wind, shine, standAt } from "../presentation-parts";
 
 /// Чорне око над заклиначем: спершу стулені повіки, тоді розплющується щілиною-зіницею.
 const EYE_SIZE = 1.5;
@@ -34,6 +34,27 @@ const PATH_STONES = [...Array(6).keys()].map((index) => ({ at: index * 260, radi
 const layStone = ({ at, radius, turn, size }: (typeof PATH_STONES)[number]): EffectStep =>
   prop("seal", "stone", "source", "ground", size, 4800 - at, { at, radius, turn, lift: 0.03, points: "out", motion: "open", opensMs: 300, tint: "core", trim: "body", glow: 0.75 });
 
+const ERASED = [
+  { aside: -0.5, ahead: 1.1, size: 0.5 }, { aside: -0.1, ahead: 1.35, size: 0.36 }, { aside: 0.3, ahead: 0.95, size: 0.56 }, { aside: 0.62, ahead: 1.3, size: 0.4 },
+  { aside: -0.75, ahead: 1.5, size: 0.32 }, { aside: 0.05, ahead: 0.75, size: 0.3 }, { aside: 0.85, ahead: 0.9, size: 0.34 },
+] as const;
+const eraseShard = ({ aside, ahead, size }: (typeof ERASED)[number], index: number): PropStep =>
+  prop("shard", "shadow", "source", "ground", size * 1.7, 1500, { ...standAt(aside, ahead), at: 750 + index * 90, lift: 0.1 + (index % 3) * 0.28, motion: "tremble", opensMs: 250, ends: "break", tint: "dark", trim: "edge", glow: 0.45 });
+const WRITTEN = [
+  { turn: -1.75, lift: 0.5 }, { turn: -1.15, lift: 0.85 }, { turn: -0.58, lift: 0.45 }, { turn: 0.02, lift: 0.3 }, { turn: 0.6, lift: 0.55 }, { turn: 1.16, lift: 0.9 }, { turn: 1.74, lift: 0.6 },
+] as const;
+const writeRune = ({ turn, lift }: (typeof WRITTEN)[number], index: number): PropStep =>
+  prop("rune", "light", "source", "ground", 0.42 + (index % 3) * 0.05, 3700 - index * 230, { at: 1900 + index * 230, turn, radius: 1.15, lift, motion: "open", opensMs: 320, tint: index % 2 ? "body" : "edge", trim: "core", glow: 1 });
+const LEAKING_RAYS = [
+  { at: 250, points: "up", turn: 0.4, size: 0.62 }, { at: 400, points: "out", turn: 1.2, size: 0.5 }, { at: 650, points: "out", turn: -1.5, size: 0.4 },
+  { at: 850, points: "up", turn: 2.5, size: 0.44 }, { at: 1150, points: "down", turn: 2.2, size: 0.34 }, { at: 1500, points: "out", turn: 2.9, size: 0.56 },
+  { at: 1900, points: "out", turn: 0.1, size: 0.36 },
+] as const;
+const leakRay = ({ at, points, turn, size }: (typeof LEAKING_RAYS)[number]): PropStep => {
+  const [radius, lift] = points === "out" ? [size / 2, 0.06 - size / 2] : [0.03, points === "up" ? 0 : 0.06 - size];
+  return prop("ray", "light", "hand", "palm", size, 3600 - at, { at, points, turn, radius, lift, isCrossed: true, motion: "tremble", tint: "body", trim: "core", glow: 1, opensMs: 180 });
+};
+
 const CROWN_STARS = Array.from({ length: 7 }, (_, index) => ({ at: index * 130, turn: (index / 7) * Math.PI * 2, size: index % 2 ? 0.3 : 0.38, lift: index % 2 ? 1.08 : 1.2 }));
 const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index: number): EffectStep[] => {
   const turns = 0.14;
@@ -47,10 +68,9 @@ const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index
 export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "contaminated-power": { ...stage("aura", paint("#f4ffb8", "#b4e434", "#8c32b4", "#160a22"), [say("necrotic-hit", "source", 0.4), say("weave-hum", "source", 0.45, { at: 500 })], [
     prop("shard", "glass", "hand", "palm", 0.18, 3600, { motion: "tremble", tint: "body", trim: "core", glow: 0.9 }),
-    ...[300, 1100, 1900].map((at) => burst("hand", "ball", 18, 0.8, { at, lasts: 900, pull: 0, size: 0.022, tint: "core" })),
+    ...LEAKING_RAYS.map(leakRay),
     later(600, lightUp("hand", 2.4, 4, 2200)),
     overgrow("veins", "body", 0.25, 2800, { at: 900, place: "source", course: "up", glow: 0.8, opensMs: 1300 }),
-    later(900, puff("murk", "source", 0.8, 2000, 500, { strength: 0.4 })),
   ]), castFrom: "palm" },
   // waits for volumes
   "control-weather": stage("aura", paint("#eef4ff", "#90aad0", "#4c5c84", "#161c2a"), [say("mist-out", "source", 0.5), say("thunder-hit", "source", 0.45, { at: 1600 })], [
@@ -165,11 +185,12 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(4500, toss("grain", "source", "ball", 90, 2.4, 0.04, { lasts: 1100, pull: 11, tint: "dark" })),
     later(4600, leave("dust", "source", 1.8, 1800, 300)),
   ]),
-  "wish": stage("aura", paint("#ffffff", "#ffd4f6", "#6cdcfc", "#7a5e44"), [say("radiant-hit", "source", 0.55, { at: 800 }), say("step-gravel", "source", 0.7, { at: 900 }), say("arcane-hit", "source", 0.55, { at: 2400 })], [
-    prop("star", "light", "source", "chest", 0.55, 1900, { motion: "fall", opensMs: 800, tint: "core", trim: "edge", glow: 1 }),
-    later(900, lightUp("source", 3.4, 9, 600)),
-    later(900, leave("blown", "source", 2.8, 1200, 300)),
-    grow("flower", "source", 30, 0.45, 2.2, 2600, { at: 3000, sown: "patch", opensMs: 900, glow: 0.5 }),
-    later(3100, burst("source", "swirl", 50, 1.8, { lasts: 1800, pull: -0.2, tint: "edge" })),
+  "wish": stage("aura", paint("#ffffff", "#ffd4f6", "#6cdcfc", "#7a5e44"), [say("radiant-hit", "source", 0.55, { at: 600 }), say("step-gravel", "source", 0.7, { at: 900 }), say("arcane-hit", "source", 0.55, { at: 1900 })], [
+    prop("star", "light", "source", "overhead", 1.1, 1900, { motion: "fall", opensMs: 700, lift: -0.15, tint: "core", trim: "edge", glow: 1 }),
+    later(700, lightUp("source", 3.4, 9, 600)),
+    ...ERASED.map(eraseShard),
+    ...WRITTEN.map(writeRune),
+    grow("flower", "source", 30, 0.45, 2.2, 2400, { at: 3300, sown: "patch", opensMs: 900, glow: 0.5 }),
+    later(3300, burst("source", "swirl", 50, 1.8, { lasts: 1800, pull: -0.2, tint: "edge" })),
   ]),
 };

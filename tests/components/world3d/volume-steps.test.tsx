@@ -23,7 +23,7 @@ const RIFTS: [RiftStep["shape"], RiftStep["inside"]][] = [["slit", "void"], ["ro
 const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door", "cage", "temple", "keep"];
 /// Око ліпиться в коді, тож тіло перевіряється без моделей із мережі.
 const BODIES: BodyStep["matter"][] = ["hide", "stone", "plates", "fire", "smoke", "spirit", "veil", "wisp"];
-const GROWN = ["tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade", "dryad", "worm", "ghoul", "corpse", "homunculus", "envoy", "vision"] as const;
+const GROWN = ["tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade", "dryad", "worm", "ghoul", "corpse", "homunculus", "envoy", "vision", "bird"] as const;
 const BODY_LASTS = 2400;
 const PALETTE = { core: "#ffffff", body: "#aa3322", edge: "#662211", dark: "#110000" };
 

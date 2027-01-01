@@ -101,10 +101,14 @@ function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
       width: step.width, jag: step.path === "wander" ? 0.12 : 0, dark: step.head === "void" ? 0.95 : step.head === "orb" ? 0.45 : 0, glow: step.head === "orb" ? 1.7 : 3.4, isHeadless: step.head === "shaft",
     }, step.head === "orb" ? colors.body : colors.core, colors.body);
     if (step.head !== "shaft" && !isCalm) shedEmbers(stage, show, step, path, bornAt, impactAt - bornAt);
-    if (!step.carries) return;
-    const way = point.clone().sub(from);
-    sparks.throw({ at: from, way: [way.x, way.y, way.z], bornAt, lasts: (impactAt - bornAt) / CHIP_STAYS, size: step.carries.size, pull: impactAt - bornAt, limit: 99, seed: roll(), move: 4, glow: 1, chip: step.carries.chip }, colors.core);
+    carryChip(stage, show, step, [from, point], bornAt, impactAt - bornAt);
   });
+}
+
+function carryChip({ sparks }: EffectStage, { colors, roll }: EffectShow, { carries }: FlightStep, [from, to]: [Vector3, Vector3], bornAt: number, travel: number) {
+  if (!carries) return;
+  const way = to.clone().sub(from);
+  sparks.throw({ at: from, way: [way.x, way.y, way.z], bornAt, lasts: travel / CHIP_STAYS, size: carries.size, pull: travel, limit: 99, seed: roll(), move: 4, glow: 1, chip: carries.chip }, colors.core);
 }
 
 /// Снаряд губить жарини: вони ще летять за ним і падають, коли він уже влучив.
@@ -133,6 +137,7 @@ function flyBack(stage: EffectStage, show: EffectShow, step: FlightStep) {
         const palm = show.findPalm();
         const [from, to] = index % 2 ? [palm, point] : [point, palm];
         stage.ribbons.draw({ mode: "trail", points: bendPath(from, to, step.path, show.roll), bornAt, travel: crossing, lasts: step.tailMs / 1000, seed: show.roll(), width: step.width, jag: 0, dark: step.head === "void" ? 0.95 : 0, glow: 3.4, isHeadless: false }, show.colors.core, show.colors.body);
+        carryChip(stage, show, step, [from, to], bornAt, crossing);
       });
     }
   });

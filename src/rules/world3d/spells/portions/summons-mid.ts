@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, prop, overgrow, react, lick, wind, limb, rift, thread, grow } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, prop, overgrow, react, lick, wind, limb, rift, thread, grow, breath } from "../presentation-parts";
 
 const arrive = (palette: EffectPalette, sounds: readonly (readonly [name: string, at: number])[], steps: readonly EffectStep[]) =>
   present("summon", palette, [gather(0.18, 18), ...steps], sounds.map(([name, at]) => say(name, "center", 0.65, { at })));
@@ -100,13 +100,14 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     later(900, lightUp("center", 2.6, 6, 1200)),
     leave("dust", "center", 1.6, 2600, 500),
   ]),
-  // needs form: parcel
   "galders-speedy-courier": arrive(paint("#fff2d8", "#c99a5a", "#7a4fd0", "#241638"), [["weave-hum", 0], ["door-close", 2400]], [
-    rift("arch", "passage", "center", 0.75, 1.15, 2900, { opensMs: 500 }),
-    summon("imp", "hide", "center", 0.65, 3200, { at: 500, ahead: 0.55, aside: 0.25, opensMs: 700, glow: 0.3 }),
-    prop("page", "paper", "center", "ground", 0.55, 2700, { at: 1300, turn: -0.5, radius: 0.85, motion: "fall", opensMs: 350, tint: "core", trim: "body" }),
-    later(1650, leave("dust", "center", 0.8, 1400, 250)),
-    later(1650, lightUp("center", 2, 4, 300)),
+    summon("imp", "hide", "center", 0.65, 3200, { ahead: 0.6, aside: 0.4, opensMs: 600, glow: 0.3 }),
+    prop("parcel", "paper", "center", "ground", 0.62, 2100, { at: 400, lift: 0.35, motion: "hang", opensMs: 350, tint: "body", trim: "dark" }),
+    prop("page", "glass", "center", "ground", 0.8, 1300, { at: 1200, count: 4, radius: 0.48, turns: 0.45, lift: 0.2, motion: "close", opensMs: 700, tint: "edge", trim: "core", glow: 0.6 }),
+    prop("page", "glass", "center", "ground", 0.62, 900, { at: 1900, count: 4, radius: 0.16, turns: -0.9, lift: 0.34, motion: "close", opensMs: 450, ends: "break", tint: "edge", trim: "core", glow: 0.9 }),
+    later(2500, burst("center", "ball", 50, 2.4, { lasts: 700, pull: 0, size: 0.035, tint: "core" })),
+    later(2500, leave("dust", "center", 0.8, 1400, 250)),
+    later(2500, lightUp("center", 2.4, 4, 300)),
   ]),
   "giant-insect": arrive(paint("#ead9a0", "#a37f3c", "#9a9440", "#1a130a"), [["step-gravel", 0], ["wound-thud", 900]], [
     leave("slick", "center", 1.7, 2600, 900), puff("murk", "center", 1.2, 900, 400, { swirl: 0.6, strength: 0.5 }), lightUp("center", 1.8, 5, 1600),
@@ -122,11 +123,10 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("grain", "center", "ball", 40, 3.6, 0.05, { at: 950, lasts: 900, pull: 9, tint: "dark" }), later(950, leave("cracks", "center", 1.5, 3600, 140)),
     burst("center", "rise", 50, 1.4, { at: 900, lasts: 2400, pull: -0.4, tint: "core" }), leave("light", "center", 1.7, 4600, 500), lightUp("center", 2.6, 6, 1200), later(950, lightUp("center", 2.2, 5, 500)),
   ]),
-  // needs form: chain links
   "infernal-calling": arrive(paint("#ffe0a0", "#ff5a14", "#a81408", "#2a0d08"), [["fire-burst", 200], ["weave-cut", 1600], ["heavy-thump", 1700]], [
-    thread("ground", "center", 5, 0.03, 1800, { tall: 1.3, radius: 1.3, sag: 0.1, glow: 1.4, opensMs: 500, snaps: true }),
+    prop("chain", "metal", "center", "ground", 0.74, 3600, { count: 12, radius: 1.3, points: "along", motion: "spread", opensMs: 1600, lift: 0.04, ends: "break", tint: "body", trim: "core", glow: 0.9 }),
     { kind: "crack", from: "impact", at: 700, lasts: 3600, course: "outward", ways: 5, meters: 1.6, width: 0.45, ember: 1.6 },
-    puff("fire", "center", 1, 2600, 1200, { at: 700, swirl: 1.4, strength: 0.8 }),
+    puff("fire", "center", 0.6, 2200, 900, { at: 900, swirl: 1.4, strength: 0.55 }),
     summon("imp", "hide", "center", 1.8, 3000, { at: 1600, opensMs: 900, glow: 0.4 }),
     later(1700, toss("grain", "center", "ball", 40, 4, 0.05, { lasts: 900, pull: 7, tint: "body" })),
     leave("scorch", "center", 1.7, 4200, 900), later(1700, lightUp("center", 2.6, 6, 1600)),
@@ -140,13 +140,14 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "raise-dead": present("touch", paint("#fffdf2", "#bfe8d8", "#e8a0a8", "#2a3a38"), [
     gather(0.14, 14),
-    thread("rise", "targets", 1, 0.012, 3200, { tall: 2.7, radius: 0.1, sag: 0, opensMs: 1300, pulse: 1, glow: 1.2 }),
+    thread("rise", "targets", 1, 0.035, 3200, { tall: 2.7, radius: 0.1, sag: 0, opensMs: 1300, pulse: 1, glow: 1.2 }),
     double("ghost", "targets", "join", [0.9, 0.3, 0.8], 2000, { spirit: "soul", opensMs: 500, glow: 1 }),
-    react("lift", 0.4, 2000, { at: 1500 }),
-    later(1600, puff("mist", "targets", 0.55, 1400, 400, { strength: 0.35, swirl: 0.2 })),
-    burst("targets", "rise", 30, 0.8, { at: 1500, lasts: 1600, pull: -0.6, size: 0.022, tint: "core" }),
-    later(1500, lightUp("targets", 1.6, 4, 600)), leave("light", "targets", 1, 2600, 600),
-  ], [say("ice-settle", "targets", 0.35), say("heal-breath", "targets", 0.7, { at: 1500 })]),
+    later(1700, burst("targets", "inward", 44, 1.6, { lasts: 700, pull: 0, size: 0.028, tint: "core" })),
+    react("flinch", 0.6, 320, { at: 2300 }),
+    burst("targets", "rise", 30, 0.8, { at: 2300, lasts: 1400, pull: -0.6, size: 0.022, tint: "edge" }),
+    later(1700, lightUp("targets", 1.8, 4, 900)),
+    breath("targets", "out", 0.9, 1100, { at: 2400, glow: 0.6 }),
+  ], [say("ice-settle", "targets", 0.35), say("heal-breath", "targets", 0.7, { at: 1700 })]),
   "summon-aberration": arrive(paint("#e6f0c0", "#7f9a5a", "#5a4a5e", "#120c14"), [["weave-cut", 0], ["psychic-hit", 700], ["wound-thud", 1300]], [
     rift("slit", "void", "center", 1.3, 2.6, 3400, { turn: 0.5, opensMs: 600, glow: 0.7 }), leave("cracks", "center", 1.9, 4600, 300),
     limb("tentacles", "hide", "center", 1.3, 4300, { at: 350, opensMs: 900, aside: 0.3 }), summon("beholder", "hide", "center", 1.35, 4600, { at: 650, rise: 0.75, opensMs: 1200, aside: -0.25, ahead: 0.35, glow: 0.4 }),

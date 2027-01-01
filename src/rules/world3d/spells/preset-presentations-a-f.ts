@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { burst, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, react, thread, build, rift, double, whirl } from "./presentation-parts";
+import { burst, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, react, thread, build, rift, double, whirl, prop } from "./presentation-parts";
 
 const EXILE = paint("#f1f3f8", "#98a3b8", "#3d4558", "#080a10");
 
@@ -24,11 +24,13 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
     burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" }),
   ], [say("blade-swing", "source", 0.5, { from: "start", at: 60 }), say("blade-hit", "targets", 0.6, { when: "hit" }), say("thunder-hit", "targets", 0.7, { at: 140, when: "hit" })]),
   /// Пісковий годинник: закляття чекає свого часу.
-  "contingency": enchant(paint("#fff3c8", "#e0b04a", "#4a3f9a", "#1a1430"), [say("weave-hold", "source", 0.45), say("ice-settle", "source", 0.3, { at: 500 })], [
-    thread("knot", "source", 3, 0.012, 2300, { radius: 0.17, glow: 1.2, opensMs: 600, motion: "tighten" }),
-    burst("source", "ball", 14, 0.3, { at: 700, lasts: 1500, pull: 0, size: 0.018, tint: "core" }),
-    lightUp("source", 1.8, 1.8, 400, { at: 1900 }),
-    react("flinch", 0.3, 250, { at: 2000 }),
+  "contingency": enchant(paint("#fff3c8", "#e0b04a", "#4a3f9a", "#1a1430"), [say("weave-hold", "source", 0.45), say("ice-settle", "source", 0.4, { at: 1100 })], [
+    prop("rune", "light", "source", "chest", 0.3, 1300, { lift: -0.34, turns: 1 / 0.9, glow: 1, opensMs: 200 }),
+    prop("rune", "light", "source", "chest", 0.3, 2900, { at: 900, turn: 0, lift: -0.34, motion: "open", opensMs: 1, tint: "core", glow: 1 }),
+    prop("seal", "glass", "source", "chest", 0.54, 3100, { at: 700, turn: 0, lift: 0.04, motion: "close", opensMs: 450, trim: "core", glow: 0.5 }),
+    burst("source", "ball", 14, 0.3, { at: 1100, lasts: 1500, pull: 0, size: 0.018, tint: "core" }),
+    lightUp("source", 1.8, 1.8, 400, { at: 1100 }),
+    react("flinch", 0.3, 250, { at: 1100 }),
   ]),
   /// Хвиля пізнання розходиться підлогою, а порошинки зависають там, де є магія.
   "detect-magic": enchant(paint("#f0fbff", "#79c9d8", "#8a6ad8", "#16283a"), [say("weave-hum", "source", 0.45), say("arcane-gather", "source", 0.35, { at: 200 })], [
