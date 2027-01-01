@@ -57,7 +57,7 @@ const recipe = z.object({
     /// 0 — чоловіча будова, 1 — жіноча; між ними все можливе.
     femininity: share,
     heightCm: z.number().int().min(HEIGHT_RANGE_CM.low).max(HEIGHT_RANGE_CM.high),
-    build: z.object({ muscle: within(BUILD_RANGES.muscle), weight: within(BUILD_RANGES.weight), age: share, proportions: within(BUILD_RANGES.proportions), bust: within(BUILD_RANGES.bust).optional() }),
+    build: z.object({ muscle: within(BUILD_RANGES.muscle), weight: within(BUILD_RANGES.weight), age: share, proportions: within(BUILD_RANGES.proportions), bust: within(BUILD_RANGES.bust).optional(), butt: within(BUILD_RANGES.butt).optional() }),
     skin: color, hair: color, eyes: color,
     stubble: share,
   }),

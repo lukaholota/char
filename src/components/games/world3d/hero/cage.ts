@@ -2,6 +2,10 @@ type Links = { ids: Uint16Array; shares: Float32Array };
 
 const keyOf = (x: number, y: number, z: number) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
 const NEAR_RINGS = 4;
+/// У метрах зразка: далі від тіла тканина вже висить вільно, тож гладкість і мʼязи не відсувають її ще далі.
+const FITTED_GAP = 0.05;
+/// Позаду росте лише відступ прилеглих ременів: ширший лишав поділ жакета полицею над сідницями.
+const HUGGING_GAP = 0.012;
 /// Скільки точок зсуває один крок: перша поява в новому місці клітки рахує її вузли.
 const STEP_SPOTS = 32;
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map((corner) => [corner >> 2, (corner >> 1) & 1, corner & 1]);
@@ -137,7 +141,12 @@ export class Cage {
       rest[axis] += rests[ids[at] * 3 + axis] * shares[at];
       now[axis] += moved[ids[at] * 3 + axis] * shares[at];
     }
-    const move = [x, y, z].map((node, axis) => now[axis] - rest[axis] + (node * step - rest[axis]) * (scales[axis] - 1)) as [number, number, number];
+    const grown = scales[1];
+    const move = [x, y, z].map((node, axis) => {
+      const gap = node * step - rest[axis];
+      const fitted = Math.max(axis === 2 ? -HUGGING_GAP : -FITTED_GAP, Math.min(FITTED_GAP, gap));
+      return now[axis] - rest[axis] + gap * (Math.min(scales[axis], grown) - 1) + fitted * Math.max(0, scales[axis] - grown);
+    }) as [number, number, number];
     this.moves.set(key, move);
     return move;
   }

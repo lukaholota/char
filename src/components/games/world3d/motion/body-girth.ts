@@ -7,6 +7,8 @@ const WIDENS = new Set<string>([...TRUNK, "thigh_l", "thigh_r"]);
 const SLICE = 0.04;
 /// Відступи від шкіри: одяг і товщина самої руки.
 const GAP = { elbow: 0.075, wrist: 0.055, knuckles: 0.05, resting: 0.034 };
+/// На скільки метрів зад має виступати далі, ніж живіт, щоб вважати стегна великими.
+const BULGE = 0.07;
 /// Складені попереду долоні: права ближче до тіла, ліва зверху на ній.
 const FOLDED = { l: { aside: -0.018, gap: 0.066 }, r: { aside: 0.02, gap: 0.03 } };
 
@@ -52,8 +54,12 @@ export class BodyGirth {
     const slice = this.slices.get(Math.floor(local.y / SLICE));
     if (!slice) return null;
     if (typeof pull === "number") local.x = pull;
-    const middle = (slice.front + slice.back) / 2;
-    const far = Math.hypot(local.x / (slice.wide + gap), (local.z - middle) / ((slice.front - slice.back) / 2 + gap));
+    // Великі стегна широкі й спереду: еліпс, відтягнутий задом назад, лишив би кисть на боці в стегні.
+    const isBulging = -slice.front - slice.back > BULGE && local.y < rig.findRest("spine_02").y;
+    const back = isBulging ? -slice.front : slice.back;
+    const middle = (slice.front + back) / 2;
+    const round = isBulging ? 4 : 2;
+    const far = (Math.abs(local.x / (slice.wide + gap)) ** round + Math.abs((local.z - middle) / ((slice.front - back) / 2 + gap)) ** round) ** (1 / round);
     if (far < 0.2 || (far >= 1 && pull === null)) return null;
     local.set(local.x / far, local.y, middle + (local.z - middle) / far);
     return local.sub(rig.findRest(bone)).applyQuaternion(rig.findTurn(bone)).add(rig.findSpot(bone));

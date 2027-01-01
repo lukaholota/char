@@ -10,6 +10,7 @@ import type { HeroPack } from "./hero-pack";
 import { layStrands, pressStrands, tuckStrands, type HairPress } from "./lay-hair";
 import { applyMorphs, type HeroBody } from "./shape-body";
 import { tuckSkin } from "./skin-under-cloth";
+import { liftOverlays, spreadSkirt } from "./spread-skirt";
 import { paintStrandSpots, type Strands } from "./strand-hair";
 
 type LookFacts = { uvLow: [number, number]; uvSpan: [number, number] };
@@ -39,7 +40,7 @@ export function listSways(packs: readonly WearPack[], cage: Cage): Sway[] {
 }
 
 /// author — місце голови на зразковому тілі: за ним власна шия нелюда лягає на тіло героя.
-type WearCages = { body: Cage; head: Cage | null; chest?: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number };
+type WearCages = { body: Cage; head: Cage | null; chest?: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number; isGirthy?: boolean; butt?: number };
 
 /// Увесь одяг — одна сітка з одним матеріалом: герой у шести шарах малюється за один виклик. yield — після кожної припасованої речі.
 export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: WearCages, headPlace: Matrix4): Generator<void, BufferGeometry> {
@@ -72,6 +73,8 @@ export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: We
     ahead += pack.extras?.length ?? 0;
     yield;
   }
+  if (cages.isGirthy) spreadSkirts(whole.spots, packs, counts);
+  if (cages.butt) liftAllOverlays(whole.spots, packs, counts, cages.butt);
   const geometry = putCloth(new BufferGeometry(), whole).setAttribute("position", new BufferAttribute(whole.spots, 3)).setIndex(new BufferAttribute(Uint32Array.from(index), 1));
   geometry.setAttribute("skinIndex", new BufferAttribute(whole.bones, 4));
   geometry.setAttribute("skinWeight", new BufferAttribute(whole.shares, 4, true));
@@ -80,6 +83,22 @@ export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: We
   const ownHead = packs.findIndex(({ eyes }) => eyes?.length);
   if (ownHead >= 0 && cages.author) yield* tuckOwnNeck(geometry, packs[ownHead], counts.slice(0, ownHead).reduce((sum, value) => sum + value, 0));
   return geometry;
+}
+
+/// Поли, нижчі за цю висоту на зразку, — спідниця, а не сорочка, заправлена в штани.
+const SKIRT_HEM = 0.7;
+function spreadSkirts(spots: Float32Array, packs: readonly WearPack[], counts: readonly number[]) {
+  const under = packs.flatMap(({ slot }, at) => (slot === "legs" || slot === "feet" ? [cutPack(spots, counts, at)] : []));
+  for (const [at, pack] of packs.entries()) if (pack.slot === "torso" && readRests(pack, null).some((value, axis) => axis % 3 === 1 && value < SKIRT_HEM)) spreadSkirt(cutPack(spots, counts, at), under);
+}
+
+function liftAllOverlays(spots: Float32Array, packs: readonly WearPack[], counts: readonly number[], butt: number) {
+  for (const [at, pack] of packs.entries()) if (pack.slot === "torso") liftOverlays(cutPack(spots, counts, at), readRests(pack, null), pack.read("kinds"), butt);
+}
+
+function cutPack(spots: Float32Array, counts: readonly number[], at: number): Float32Array {
+  const from = counts.slice(0, at).reduce((sum, value) => sum + value, 0);
+  return spots.subarray(from * 3, (from + counts[at]) * 3);
 }
 
 /// Широкий низ чужої шиї стирчить над коміром людського крою далі, ніж власна шкіра героя; у метрах.
@@ -274,11 +293,12 @@ function putCloth(geometry: BufferGeometry, { normals, uvs, kinds, shades }: { n
 }
 
 /// Переносить точку з простору голови в простір цього тіла: голова сідає на свій суглоб і росте разом із кісткою.
-export function placeHead(core: HeroCore, body: HeroBody, { size, joint, long, move }: HeadPack): Matrix4 {
+export function placeHead(core: HeroCore, body: HeroBody, { size, joint, long, move }: HeadPack, nod = 0): Matrix4 {
   const { head, tail } = body.joints[findBoneIndex(core, "head")];
   const grown = new Vector3(...head).distanceTo(new Vector3(...tail)) / long;
-  const [x, y, z] = [0, 1, 2].map((axis) => (move[axis] - joint[axis]) * grown + head[axis]);
-  return new Matrix4().makeScale(size * grown, size * grown, size * grown).setPosition(x, y, z);
+  const turn = new Matrix4().makeRotationX(nod);
+  const offset = new Vector3(...move).sub(new Vector3(...joint)).multiplyScalar(grown).applyMatrix4(turn).add(new Vector3(...head));
+  return turn.scale(new Vector3().setScalar(size * grown)).setPosition(offset);
 }
 
 /// Обличчя цього героя у власному просторі голови: риси — суміш виліплених форм.
@@ -399,26 +419,52 @@ function trimRim(core: HeroCore, faces: number[][], hidden: Uint8Array) {
   return inner;
 }
 
+/// У метрах зразка: нижче ззаду погруддя вже не дістає.
+const BUST_BACK = 1.5;
+
 /// Лишає тільки ту шкіру, якої не закрили одяг і голова.
-export function keepBareSkin(core: HeroCore, head: ArrayLike<number>, wear: readonly ArrayLike<number>[]): Uint32Array {
+export function keepBareSkin(core: HeroCore, rests: ArrayLike<number>, head: ArrayLike<number>, wear: readonly ArrayLike<number>[]): Uint32Array {
   const faces = listFaces(core);
-  const hidden = markSpots(core, wear, trimRim(core, faces, markSpots(core, [head])));
+  const bust = trimRim(core, faces, markSpots(core, [head]));
+  /// Ззаду під шиєю погруддя коротше за те, що ховає: без цієї шкіри на голій спині дві дірки.
+  for (let spot = 0; spot * 3 < rests.length; spot += 1) if (rests[spot * 3 + 1]! < BUST_BACK && rests[spot * 3 + 2]! < 0) bust[spot] = 0;
+  const hidden = markSpots(core, wear, bust);
   return Uint32Array.from(faces.filter((face) => !face.every((corner) => hidden[core.corners[corner]])).flat());
 }
 
 /// Виріз пошитий на чоловічому тілі: на жіночому частина відкритої шкіри зʼїжджає під тканину й стирчить крізь неї.
 export function* tuckChest(core: HeroCore, rests: ArrayLike<number>, spots: Float32Array, normals: Float32Array, index: Uint32Array, cloth: BufferGeometry): Generator<void, { index: Uint32Array; contact: Uint8Array }> {
-  const chest: number[] = [];
-  for (let at = 0; at < index.length; at += 3) {
-    const spot = core.corners[index[at]] * 3;
-    if (findChestShare(rests[spot]!, rests[spot + 1]!, rests[spot + 2]!) > 0) chest.push(core.corners[index[at]], core.corners[index[at + 1]], core.corners[index[at + 2]]);
-  }
+  const chest = listSpotFaces(core, rests, index, (x, y, z) => findChestShare(x, y, z) > 0);
   const covered = new Uint8Array(spots.length / 3);
   const buried = yield* tuckSkin({ spots, normals, faces: chest }, cloth, CHEST_DEEPEST, covered);
   const contact = yield* pressAlongEdge(spots, rests, normals, chest, covered);
-  const isChest = new Set(chest);
-  return { index: Uint32Array.from(dropCovered(index, Uint8Array.from(core.corners, (spot) => Number(isChest.has(spot) && buried[spot])))), contact };
+  return { index: dropBuried(core, index, chest, buried), contact };
 }
+
+/// Пояс, стегна й рукави пошиті на стрункому тілі: на повному шкіра біля країв лізе крізь тканину.
+export function* tuckTrunk(core: HeroCore, rests: ArrayLike<number>, spots: Float32Array, normals: Float32Array, index: Uint32Array, cloth: BufferGeometry): Generator<void, Uint32Array> {
+  const trunk = listSpotFaces(core, rests, index, (x, y) => Math.abs(x) < WRIST_X && y > 0.75 && y < 1.5);
+  const buried = yield* tuckSkin({ spots, normals, faces: trunk }, cloth, CHEST_DEEPEST);
+  return dropBuried(core, index, trunk, buried);
+}
+
+/// Грані видимої шкіри, чия перша вершина на зразковому тілі лежить у заданій ділянці, номерами точок тіла.
+function listSpotFaces(core: HeroCore, rests: ArrayLike<number>, index: Uint32Array, isInside: (x: number, y: number, z: number) => boolean): number[] {
+  const faces: number[] = [];
+  for (let at = 0; at < index.length; at += 3) {
+    const spot = core.corners[index[at]] * 3;
+    if (isInside(rests[spot]!, rests[spot + 1]!, rests[spot + 2]!)) faces.push(core.corners[index[at]], core.corners[index[at + 1]], core.corners[index[at + 2]]);
+  }
+  return faces;
+}
+
+function dropBuried(core: HeroCore, index: Uint32Array, faces: readonly number[], buried: Uint8Array): Uint32Array {
+  const tucked = new Set(faces);
+  return Uint32Array.from(dropCovered(index, Uint8Array.from(core.corners, (spot) => Number(tucked.has(spot) && buried[spot]))));
+}
+
+/// Руки зразка ховаються під рукав аж до запʼястя; у метрах.
+const WRIST_X = 0.5;
 
 /// Наскільки груди можуть виступати крізь крій, у метрах.
 const CHEST_DEEPEST = 0.03;

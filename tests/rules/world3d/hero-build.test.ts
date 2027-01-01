@@ -37,14 +37,25 @@ describe("форми тіла з будови", () => {
     expect(readShares({ proportions: 0, bust: 1 })).toMatchObject({ uncommonproportions: 1, maxcup: 1 });
   });
 
+  it("груди понад колишню межу додають форму, а колишню межу не міняють", () => {
+    expect(readShares({ bust: 1.5 })).not.toHaveProperty("vastcup");
+    expect(readShares({ bust: 2 })).toMatchObject({ hugecup: 1, vastcup: 0.5 });
+  });
+
+  it("сідниці ростуть плавно: низ шкали природний, кінець повний", () => {
+    expect(readShares({ butt: 0.4 }).butt).toBeCloseTo(0.16);
+    expect(readShares({ butt: BUILD_RANGES.butt[1] }).butt).toBe(1);
+    expect(readShares()).not.toHaveProperty("butt");
+  });
+
   it("у звичайних межах карикатурних форм немає, тож збережені герої не міняються", () => {
     const names = Object.keys(readShares({ muscle: 1, weight: 0, proportions: 1, bust: 1 }));
-    expect(names.filter((name) => /bulk|stick|obese|gaunt|frail|glam|ancient|hugecup/.test(name))).toEqual([]);
+    expect(names.filter((name) => /bulk|stick|obese|gaunt|frail|glam|ancient|hugecup|vastcup/.test(name))).toEqual([]);
   });
 
   it("кінці повзунків дають свою карикатурну форму повною мірою", () => {
     const { low, high } = { low: (name: keyof typeof BUILD_RANGES) => BUILD_RANGES[name][0], high: (name: keyof typeof BUILD_RANGES) => BUILD_RANGES[name][1] };
-    expect(readShares({ muscle: high("muscle"), weight: high("weight"), proportions: high("proportions"), bust: high("bust") })).toMatchObject({ bulk: 1, obese: 1, glam: 1, hugecup: 1, "maxmuscle/maxweight": 1 });
+    expect(readShares({ muscle: high("muscle"), weight: high("weight"), proportions: high("proportions"), bust: high("bust") })).toMatchObject({ bulk: 1, obese: 1, glam: 1, hugecup: 1, vastcup: 1, "maxmuscle/maxweight": 1 });
     expect(readShares({ muscle: low("muscle") })).toMatchObject({ stick: 1 });
     expect(readShares({ weight: low("weight") })).toMatchObject({ gaunt: 1 });
     expect(readShares({ proportions: low("proportions") })).toMatchObject({ frail: 1 });

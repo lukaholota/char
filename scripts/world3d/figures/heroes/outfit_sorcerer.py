@@ -25,7 +25,10 @@ def belts_low(b,near):
         s=Surface(*near,*[c for c in merge_list(out) if c.k[0]==LEATHER]); loop=around(s,np.array([0,y,.032]),unit([1,tilt,0]),[0,0,1],260,.36,5); w=ribbon(s,loop,wide,lift,LEATHER,closed=True,cols=15); u=Surface(w); out+=[w]+[stitches(u,loop+[0,g*wide*.42,0],.0074,.0048,.0007,closed=True) for g in (1,-1)]; p,n=u.land(loop[:1]); out+=buckle(p[0],loop[1]-loop[-1],n[0],wide*1.25,wide*1.15,.0024,BRASS)
     return out
 def sleeve(b):
-    rng=np.random.default_rng(71); c,_=arm_cloth(b,lambda T,A,o:.0110+tuck_sleeve(T)+.010*ease(.55,1,T)+.014*np.clip(-o[...,1],0,1)*ease(.6,1,T),VELVET,arm_folds(rng,.0060,.59),upto=.96,start=.095,root=-.34,keep=lambda T,A:(.80+.16*np.abs(((A/TAU*7+.3*np.sin(A))%1)*2-1)-T)*.35); return c,line_cloth(c,JACQUARD,.0030,VELVET)
+    rng=np.random.default_rng(71); c,_=arm_cloth(b,lambda T,A,o:.0110+tuck_sleeve(T)+.010*ease(.55,1,T)+.014*np.clip(-o[...,1],0,1)*ease(.6,1,T),VELVET,arm_folds(rng,.0060,.59),upto=.96,start=.095,root=-.34,keep=lambda T,A:(.80+.16*np.abs(((A/TAU*7+.3*np.sin(A))%1)*2-1)-T)*.35); cover_back_of_shoulder(b,c); return c,line_cloth(c,JACQUARD,.0030,VELVET)
+def cover_back_of_shoulder(b,c,least=.0075):
+    """Ззаду на плечі пройма каптана вже скінчилась, а підібраний корінь рукава ще під шкірою."""
+    n,q=Surface(Cloth(b.v,b.v[:,:2],b.f)).near(c.v,9); x,y,z=c.v.T; where=ease(.14,.17,x)*ease(1.32,1.35,y)*ease(0,-.02,z); c.v=c.v+n*(np.clip(least-((c.v-q)*n).sum(1),0,.045)*where)[:,None]
 def make_coat(b):
     legs=legs_cloth(WOOL); inner,under=vest(b); outer,top=coat(b); faces,low=tails(b,[trunk(b)]+legs); belt=belts_low(b,[inner,outer,*faces]); tube,arms=sleeve(b); y,arm,leg,hand=skin_parts(b)
     hides=((y>.93)&(leg<.7)&(arm<.25)&(hand<.1)&(y<1.36))|covered(b,inner,outer,tube,mirror(tube),reach=.045)&(hand<.4)
