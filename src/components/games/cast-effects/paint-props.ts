@@ -30,20 +30,20 @@ export const paintProps: StepPainter<"prop"> = (step, show, seed) => findAnchors
   /// Лице стоячої речі дивиться на глядача, а те, що вказує шлях, — уздовж пострілу.
   const facing = step.count === 1 && (step.points === "along" || step.points === "out") ? Math.PI / 2 - show.towards : isHeld ? -Math.PI / 2 - findHeldAngle(show) : 0;
   const style = { form: step.form, matter: step.matter, tint: palette[step.tint], trim: palette[step.trim], core: palette.core };
-  /// Кинуті кістки лягають врізнобій; речі, що сиплються, світяться кожна окремо, інакше десятки кидків складали одну кулю світла.
-  const isThrown = step.matter === "bone" && pieces.length > 3, isShower = step.motion === "fall" && step.radius > 0, random = createRandom(seed + 41), strewn = pieces.map(() => (isThrown ? { far: 0.35 + random(), veer: (random() - 0.5) * 1.3, yaw: (random() - 0.5) * Math.PI * 1.6 } : { far: 1, veer: 0, yaw: 0 }));
+  /// Кинуті кістки лягають врізнобій; речі, що сиплються чи стоять колом, світяться кожна окремо, інакше спільне світло зливалося в одну кулю.
+  const isThrown = step.matter === "bone" && pieces.length > 3, isSpread = step.radius > (step.motion === "fall" ? 0 : step.size), random = createRandom(seed + 41), strewn = pieces.map(() => (isThrown ? { far: 0.35 + random(), veer: (random() - 0.5) * 1.3, yaw: (random() - 0.5) * Math.PI * 1.6 } : { far: 1, veer: 0, yaw: 0 }));
   return {
     layer: step.stands === "behind" ? "ground" : findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
       const { alpha, broken } = findPresence(step, ms), seat = { x: anchor.x, y: anchor.y - stand.shown * anchor.radius }, size = step.size * scale * fit * (isThrown ? THROWN_SIZE : 1), height = stand.height + (step.lift ?? 0) * (isHoop ? HOOP_LIFT : 1);
       const shine = 0.5 * (step.glow ?? 0) * alpha * (1 - broken);
-      if (shine && !isShower) drawGlow(ctx, seat, size * 1.7 + step.radius * scale * 2, palette[step.tint], shine);
+      if (shine && !isSpread) drawGlow(ctx, seat, size * 1.7 + step.radius * scale * 2, palette[step.tint], shine);
       const posed = pieces.map((piece, index) => {
         const pose = posePiece(course, piece, ms / 1000);
         const { far, veer, yaw } = strewn[index], [cos, sin] = [Math.cos(veer) * far, Math.sin(veer) * far];
         return { ...pose, side: pose.side * cos - pose.ahead * sin, ahead: pose.side * sin + pose.ahead * cos, yaw: pose.yaw + yaw };
       }).sort((left, right) => left.ahead + left.up - right.ahead - right.up);
-      if (shine && isShower) for (const { side, up, ahead } of posed) drawGlow(ctx, { x: seat.x + side * scale, y: seat.y + ahead * scale - up * LIFT * scale }, size * 1.8, palette[step.tint], shine);
+      if (shine && isSpread) for (const { side, up, ahead } of posed) drawGlow(ctx, { x: seat.x + side * scale, y: seat.y + ahead * scale - up * LIFT * scale }, step.motion === "fall" ? size * 1.8 : Math.max(size * 1.8, Math.min(1.4, step.radius * scale)), palette[step.tint], shine);
       for (const { side, up, ahead, yaw, pitch, roll, scale: grown } of posed) drawSolid(ctx, style, {
         x: seat.x + side * scale, y: seat.y + ahead * scale, height: Math.max(0, height + up * scale), datum: stand.height, yaw: yaw + facing, pitch, roll, size: [size * grown, size * grown, size * grown], alpha, broken,
       });
