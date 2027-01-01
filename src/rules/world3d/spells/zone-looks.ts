@@ -28,7 +28,7 @@ const grow = (strands: Pick<StrandsStep, "form" | "amount" | "width">): StrandsS
 
 /// Правила ховають від погляду всю зону, а показ накладання заповнює її не всю; скло стіни без обрису ледь видно, вихор не доходить до краю.
 const ADDED: Readonly<Record<string, readonly EffectStep[]>> = {
-  "wall-of-thorns": [grow({ form: "thorns", amount: 70, width: 0.09 })],
+  "wall-of-thorns": [grow({ form: "thorns", amount: 100, width: 0.11 })],
   "wall-of-fire": [fill("blaze", 1.2)],
   "wall-of-force": [lay("light")],
   "storm-sphere": [lay("light")],
@@ -57,7 +57,6 @@ const AS_BEFORE_ON_LIGHT: Readonly<Record<string, PreviousLook>> = {
   "blade-barrier": { wash: "light", palette: paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a") },
   "control-winds": { wash: "light", palette: paint("#fffaf0", "#d9cfb2", "#a89a78", "#3a3428") },
   "evards-black-tentacles": { wash: "slick", strands: { form: "vines", amount: 90, width: 0.12 }, palette: paint("#5a4d70", "#2c2239", "#160f20", "#07040b") },
-  "prismatic-wall": { wash: "light", palette: paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a") },
   "whirlwind": { wash: "light", palette: paint("#fbfdff", "#c8ccc4", "#988a68", "#3c362a") },
 };
 
@@ -65,7 +64,7 @@ const AS_BEFORE_ON_LIGHT: Readonly<Record<string, PreviousLook>> = {
 const LEFT_TO_CAST: Readonly<Record<string, string>> = {
   "delerium-meteor-swarm": "scorch", "incendiary-cloud": "scorch", "weave-the-elder-sign": "scorch",
   "hunger-of-hadar": "frost", "wall-of-fire": "tongues",
-  "blade-barrier": "dagger", "control-winds": "blown", "dawn": "pool", "evards-black-tentacles": "slick cloud",
+  "blade-barrier": "dagger", "control-winds": "blown", "dawn": "pool", "evards-black-tentacles": "slick cloud", "wall-of-thorns": "thorn",
 };
 /// На слабкому пристрої цей шар не вміщається в бюджет, а давня зона ще дорожча.
 const LEFT_TO_CAST_ON_LIGHT: Readonly<Record<string, string>> = { "conjure-the-deep-haze": "cracks" };

@@ -160,6 +160,8 @@ export const rune = (form: CirclesStep["form"], place: CirclesStep["place"], rad
 export const toss = (chip: Chip, place: SparksStep["place"], form: SparksStep["form"], amount: number, speed: number, size: number, more: Partial<SparksStep> = {}): SparksStep => burst(place, form, amount, speed, { chip, size, lasts: 1700, pull: 0.6, ...more });
 /// Річ зі світла: size — у метрах.
 /// Заповнене полотно, плита чи купол; без уточнень — одне, рівно на місці.
+/// Кольори семи шарів, згори донизу.
+export const PRISM_HUES = ["#ff2a2a", "#ff8a14", "#ffe11c", "#2fdc4a", "#1cc8ff", "#3a52ff", "#a93cff"] as const;
 export const drape = (look: SurfaceStep["look"], form: SurfaceStep["form"], place: SurfaceStep["place"], width: number, height: number, lasts: number, more: Partial<SurfaceStep> = {}): SurfaceStep =>
   ({ kind: "surface", from: "impact", at: 0, lasts, place, look, form, motion: "fade", width, height, count: 1, radius: 0, rise: 0, turn: 0, bend: 0, opacity: 0.8, tint: "body", trim: "edge", ...more });
 export const figure = (form: FigureStep["form"], place: FigureStep["place"], size: number, lasts: number, more?: Partial<FigureStep>): FigureStep => ({ kind: "figure", from: "impact", at: 0, lasts, place, form, size, ...more });

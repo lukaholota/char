@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { fume, buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe, overgrow } from "../presentation-parts";
+import { fume, buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe, overgrow, PRISM_HUES } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffe8b4", "#d99a18", "#5c4410");
 const CLAY = paint("#e8c9a4", "#84563e", "#7a1410", "#2c140c");
@@ -11,10 +11,9 @@ const BRIMSTONE = paint("#ffcf9a", "#a8301a", "#64140c", "#1c0604");
 const WHETTED = paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a");
 const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
 // Violet at the back to red at the front; two tints in one band mix into the colour the palette lacks.
-const PRISM_SHEETS = [["body", "edge"], ["edge", "edge", "body"], ["edge"], ["dark"], ["core"], ["core", "body"], ["body"]] as const;
 const BREAKERS = paint("#dcefeb", "#1f6b78", "#134651", "#07191f");
 const RIME = paint("#f2feff", "#8ee0ee", "#3a9cc0", "#1c4658");
-const BRAMBLE = paint("#b8a868", "#5a4020", "#3c4c1c", "#120c04");
+const BRAMBLE = paint("#b09060", "#4a3418", "#332410", "#120c04");
 const BELLADONNA = paint("#d8a8f0", "#6c2a86", "#3a1250", "#12061a");
 const PLUMMET = paint("#d8ccff", "#6e5ab8", "#382a6e", "#0e0a1e");
 const MANTLE = paint("#fff0b8", "#ff8a1c", "#d6300a", "#3a1004");
@@ -95,9 +94,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     ...[500, 1200, 1900].map((at): EffectStep => ({ kind: "slash", from: "impact", at, lasts: 500, form: "cut", size: 1.3 })),
   ]),
   "prismatic-wall": buildZone(SPECTRUM, "shield-glass", [
-    ...PRISM_SHEETS.flatMap((tints, band) => tints.map((tint, mix): EffectStep =>
-      drape("cloth", "upright", "center", 4.1 + band * 0.19, 0.95 + (band % 3) * 0.22, 4800 - band * 150, { at: band * 130, radius: (band - 3) * 0.05 + mix * 0.01, rise: band * 0.27, turn: 0.55, opacity: 0.34 / tints.length, tint, trim: tint }))),
-    puff("glow", "center", 2.4, 4400, 900, { strength: 0.14, swirl: 0.2 }),
+    ...PRISM_HUES.map((_, band): EffectStep => drape("prism", "upright", "center", 4.5, 3, 4800 - band * 100, { at: band * 130, band, radius: (band - 3) * 0.28, turn: 0.55, motion: "rise", opacity: 0.5 })),
     ...[0, 1000].map((at): EffectStep => ({ ...lightUp("center", 0.7, 5, 500), at })),
   ]),
   tsunami: buildZone(BREAKERS, "step-puddle", [

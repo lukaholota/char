@@ -67,8 +67,8 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("heavy-thump", "center", 0.85), say("step-gravel", "center", 0.7, { at: 330 })]),
   "leomunds-tiny-hut": present("zone", HUT, [
     gather(0.16, 14),
-    { kind: "facet", from: "impact", at: 0, lasts: 4600, size: 2.4, isWhole: true },
-    circle("sigil", "center", 2.6, 6, 1, 4200),
+    drape("glass", "dome", "center", 5.6, 2.9, 4600, { motion: "rise", bend: 0.7, opacity: 0.14, tint: "body", trim: "core" }),
+    circle("sigil", "center", 2.8, 6, 1, 4200),
     leave("light", "center", 2.7, 4200, 900),
   ], [say("weave-hold", "center", 0.6), say("shield-glass", "center", 0.5, { at: 700 })], 240),
   "pass-without-trace": present("aura", TRACKS, [

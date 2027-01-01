@@ -1,6 +1,7 @@
 import { METERS_PER_FOOT, outlineField, placeField, scatterField, turnPoint, type CastField, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
+import { PRISM_HUES } from "@/rules/world3d/spells/presentation-parts";
 import { buildBolt, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawSolid } from "./draw-solid";
 import { drawLeaf } from "./chips";
@@ -665,6 +666,7 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
   const parts = Array.from({ length: step.count }, (_, index) => ({ turn: step.turn + index / step.count * Math.PI * 2, variant: Math.floor(random() * 4), shift: random() }));
   const paint = (ctx: CanvasRenderingContext2D, ms: number) => {
     const opened = easeOut(ms / Math.min(600, step.lasts * 0.35)), shown = fadeInOut(ms, step.lasts, 200, Math.min(700, step.lasts * 0.35)) * (step.look === "glass" ? 1 : Math.min(1, step.opacity + 0.25));
+    if (step.look === "prism") return drawPrismLayer(ctx, anchor, show.field, step, shown, opened);
     if (step.form === "dome") return (step.look === "glass" ? drawGlassDome : drawDome)(ctx, anchor, (step.radius || step.width / 2) * scale * mix(0.4, 1, opened), step, palette, shown, ms);
     if (isBody && step.form === "upright" && (step.look === "rock" || step.radius * scale < anchor.radius)) return wrapBody(ctx, anchor, step, palette, shown, opened, ms);
     if (field) return drawWallStrip(ctx, field.origin, { ...step, width: field.meters * opened }, field.angle, palette, shown, ms, 0);
@@ -680,6 +682,26 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
   };
   return [{ layer: isBody ? findBodyLayer(anchor) : "ground", startsAt: anchor.startsAt, lasts: step.lasts, paint }];
 });
+
+const PRISM_STRIPE_METERS = 0.26;
+/// Згори сім шарів — це сім кольорових смуг поруч: уздовж стіни або кільцями купола.
+function drawPrismLayer(ctx: CanvasRenderingContext2D, anchor: Anchor, field: CastField | null, { band = 0, radius, width, form }: SurfaceStep, alpha: number, opened: number): void {
+  ctx.save();
+  ctx.globalAlpha *= alpha * 0.75;
+  ctx.strokeStyle = PRISM_HUES[band];
+  ctx.lineWidth = widenThin(ctx, PRISM_STRIPE_METERS, 2);
+  ctx.beginPath();
+  if (form === "dome") ctx.arc(anchor.x, anchor.y, Math.max(0.1, ((field?.shape === "circle" ? field.meters : width / 2) + radius) * opened), 0, Math.PI * 2);
+  else {
+    const line = field?.shape === "line" ? field : null, angle = line?.angle ?? 0, long = (line?.meters ?? width) * opened;
+    const from = line?.origin ?? { x: anchor.x - long / 2, y: anchor.y };
+    const start = { x: from.x - Math.sin(angle) * radius, y: from.y + Math.cos(angle) * radius };
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(start.x + Math.cos(angle) * long, start.y + Math.sin(angle) * long);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
 
 const CLOSED_BEND = 6;
 const RING_PARTS = 12;
@@ -702,7 +724,7 @@ function drawTornSoil(ctx: CanvasRenderingContext2D, middle: Spot, { across, dee
   }
 }
 
-const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", crater: "blot", pane: "glow", glass: "glow" } as const;
+const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", crater: "blot", pane: "glow", glass: "glow", prism: "glow" } as const;
 
 const CRUSTS = 17;
 /// Камʼяна шкіра наростає брилками різного розміру по краю фігури, з просвітами: рівне коло тулило б вінок, а не камінь.

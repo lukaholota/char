@@ -1,4 +1,5 @@
-import { CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Color, type Data3DTexture, type Vector3 } from "three";
+import { Color, CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Data3DTexture, type Vector3 } from "three";
+import { PRISM_HUES } from "@/rules/world3d/spells/presentation-parts";
 import type { SurfaceStep } from "@/rules/world3d/spells/effect-steps";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import type { EffectClock } from "./effect-clock";
@@ -7,12 +8,12 @@ import { InstancedLayer } from "./instanced-layer";
 
 const CAPACITY = 64;
 /// Порядок збігається з номерами у шейдерах.
-const LOOKS = ["weave", "cloth", "murk", "rock", "pane", "fissure", "crater", "mirror", "glass"] as const satisfies readonly (SurfaceStep["look"] | "fissure" | "crater" | "mirror")[];
+const LOOKS = ["weave", "cloth", "murk", "rock", "pane", "fissure", "crater", "mirror", "glass", "prism"] as const satisfies readonly (SurfaceStep["look"] | "fissure" | "crater" | "mirror")[];
 const FORMS: readonly SurfaceStep["form"][] = ["upright", "dome", "plate"];
 const MOTIONS: readonly SurfaceStep["motion"][] = ["fade", "rise", "fall", "close", "roll", "sweep"];
 export type Surface = {
   look: (typeof LOOKS)[number];
-  form: SurfaceStep["form"]; motion: SurfaceStep["motion"]; at: Vector3; yaw: number; width: number; height: number; bend: number; bornAt: number; lasts: number; seed: number; body: Color; edge: Color; opacity: number;
+  form: SurfaceStep["form"]; motion: SurfaceStep["motion"]; at: Vector3; yaw: number; width: number; height: number; bend: number; bornAt: number; lasts: number; seed: number; body: Color; edge: Color; opacity: number; band?: number;
 };
 
 /// Заповнені напівпрозорі полотна, плити й розломи однією програмою: малюнок тче шум, а не текстура.
@@ -21,10 +22,12 @@ export class EffectSurfaces extends InstancedLayer<"iFrom" | "iSpan" | "iForm" |
     super(CAPACITY, ["iFrom", "iSpan", "iForm", "iBody", "iEdge"], [{ shape: new PlaneGeometry(1, 1, 32, 24), order: 6, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, defines: { FLOW: isCalm ? "0." : "1.", ...(depth.hasColor ? { SHOWN: 1 } : {}) }, uniforms: { ...shared, ...depth.uniforms, uNoise: { value: noise }, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
   }
 
-  lay({ look, form, motion, at, yaw, width, height, bend, bornAt, lasts, seed, body, edge, opacity }: Surface) {
-    this.add({ iFrom: [at.x, at.y, at.z, bornAt], iSpan: [width, height, yaw, lasts], iForm: [LOOKS.indexOf(look), FORMS.indexOf(form), MOTIONS.indexOf(motion), seed], iBody: [body.r, body.g, body.b, opacity], iEdge: [edge.r, edge.g, edge.b, bend] });
+  lay({ look, form, motion, at, yaw, width, height, bend, bornAt, lasts, seed, body, edge, opacity, band = 0 }: Surface) {
+    this.add({ iFrom: [at.x, at.y, at.z, bornAt], iSpan: [width, height, yaw, lasts], iForm: [LOOKS.indexOf(look) + band, FORMS.indexOf(form), MOTIONS.indexOf(motion), seed], iBody: [body.r, body.g, body.b, opacity], iEdge: [edge.r, edge.g, edge.b, bend] });
   }
 }
+
+const HUES = PRISM_HUES.map((hue) => { const { r, g, b } = new Color(hue); return `vec3(${r},${g},${b})`; }).join();
 
 const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iSpan,iForm,iBody,iEdge; varying vec3 vWorld,vSpan; varying vec2 vUv; varying vec4 vForm,vBody,vEdge; varying float vLife,vOpen,vLift;
 void main(){
@@ -85,7 +88,7 @@ void main(){
     vec3 eye=normalize(cameraPosition-vWorld), face=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(face,eye)<0.) face=-face; float bevel=smoothstep(.05,.04,gap); vec3 lean=normalize(face+vec3((n.x-.5)*.05,(n.y-.5)*.05+bevel*(gap==gaps.y?.5:-.12),0.)+bevel*.35*(gap==gaps.x?sign(q.x):0.)*vec3(cos(1.57+vForm.w),0.,sin(1.57+vForm.w)));
     vec3 way=reflect(-eye,lean); vec4 lit=readLight(vWorld+way*1.6); float sky=smoothstep(-.08,.12,way.y+(texture(uNoise,way*1.4+vForm.w).r-.5)*.5); vec3 seen=mix(uAmbient*.35+lit.rgb*.55,uFogNear*1.5+uFogSun*pow(max(dot(way,uSunWay),0.),12.)*lit.a,sky)+lit.rgb*.35;
     float gleam=smoothstep(.12,0.,abs(vUv.x*.6+vUv.y-age*2.6+.2))*FLOW; color=vBody.rgb*seen*(.75+.5*bevel)+vEdge.rgb*gleam*.35*(uFogNear+lit.rgb); cover=mix(.8,.96,bevel); color*=cover;
-  } else {
+  } else if(look<8.5){
     /// Гладке скло: крізь нього видно все, а видає його відблиск, що пливе, і кола від дотиків, які гнуть те, що за ним.
     bool isDome=vForm.y>.5; vec2 area=isDome?size*vec2(3.1416,1.57):size, q=vUv*area; vec4 lit=readLight(vWorld); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a+lit.rgb*1.2;
     float beat=age/1.1+vForm.w, k=floor(beat), r=fract(beat); vec2 spot=vec2(.2+.6*dice(k+1.),isDome?.15+.45*dice(k+5.):.2+.55*dice(k+5.))*area; float away=length(q-spot)-r*1.3; float ripple=(exp(-away*away*90.)+.5*exp(-(away+.22)*(away+.22)*140.))*(1.-r)*FLOW;
@@ -98,5 +101,11 @@ void main(){
     vec3 behind=air*.5;
 #endif
     color=behind*(cover-vBody.a)+vBody.rgb*vBody.a*(air*.7+.25)+air*(sheen*.16+ripple*.45)+vEdge.rgb*lip*(.5+.5*air);
+    if(isDome&&vEdge.w>0.){ float skim=pow(1.-abs(dot(normalize(cross(dFdx(vWorld),dFdy(vWorld))),normalize(cameraPosition-vWorld))),2.)*vEdge.w; cover=min(.95,cover+skim*.55); color+=mix(vBody.rgb,vEdge.rgb,.5)*skim*(.45+.4*air); }
+  } else {
+    /// Кожне полотно фарбує лише свою сьому висоти, тож сім шарів коштують як одне.
+    const vec3 HUES[7]=vec3[7](${HUES}); float band=look-9., share=(1.-vUv.y)*7.-band; if(share<-.06||share>1.06) discard;
+    float line=smoothstep(.11,.02,min(abs(share),abs(share-1.))); float flow=.5+.5*sin(m.x*1.1+share*1.4-t*2.2+band*1.7);
+    cover=vBody.a*side*(.75+.4*n.x+.2*flow+.4*line); color=HUES[int(band+.5)]*cover*(1.+.5*flow+1.2*line+2.*lead);
   }
   cover*=fade; color*=fade; if(cover<.006&&max(color.r,max(color.g,color.b))<.006) discard; gl_FragColor=vec4(color,cover); }`;

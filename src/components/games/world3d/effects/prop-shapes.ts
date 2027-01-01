@@ -67,7 +67,7 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   "lower-lip": () => [["main", shapeLip(false)]],
   loaf: () => [["main", bakeLoaf()], ...LOAF.slashes.map((middle): Part => ["trim", tube(traceSlash(middle), 0.026)])],
   scroll: () => [["main", shell(10, 14, (u, v) => [(u - 0.5) * 0.68, (v - 0.5) * 0.92, Math.sin(u * 2.6 + 0.2) * 0.05 + 0.07 * Math.sin(v * Math.PI)], 0.012)], ...[-0.47, 0.47].flatMap((up): Part[] => [["grip", rod(0.86, 0.09, 0.09).rotateZ(Math.PI / 2).translate(0, up, 0)], ["trim", ball(0.075).translate(-0.45, up, 0)], ["trim", ball(0.075).translate(0.45, up, 0)]])],
-  bramble: () => [...BRAMBLE_CANES.map((cane): Part => ["main", tube(cane, 0.045, true)]), ...BRAMBLE_SPIKES.map((spike): Part => ["trim", tube(spike, 0.024, true)])],
+  bramble: () => [...BRAMBLE_CANES.map((cane): Part => ["main", tube(cane, 0.045, true, 0, [10, 5])]), ...BRAMBLE_SPIKES.map((spike): Part => ["trim", tube(spike, 0.024, true, 0, [2, 4])])],
 
   plate: () => [["main", shell(16, 14, (u, v) => placeBreast(u, v, 1), 0.07)], ["trim", shell(16, 2, (u, v) => raise(placeBreast(u, v * 0.1, 1.04), 0.03), 0.06)], ["trim", shell(16, 2, (u, v) => raise(placeBreast(u, 0.9 + v * 0.1, 1.04), 0.03), 0.06)], ["trim", shell(2, 14, (u, v) => raise(placeBreast(0.47 + u * 0.06, v, 1), 0.035), 0.05)]],
   slab: () => [["main", hewBlock(1, 0.8, 1)], ["main", hewBlock(0.62, 0.5, 0.7).rotateY(0.4).translate(-0.1, 0.42, 0.05)]],
@@ -169,9 +169,8 @@ function burst(rays: number, long: number, short: number, deep: number): BufferG
   return buildFlat(spots);
 }
 
-function tube(points: readonly Point[], radius: number, isTapered = false, swellsBy = 0): BufferGeometry {
+function tube(points: readonly Point[], radius: number, isTapered = false, swellsBy = 0, [along, around] = [18, 10]): BufferGeometry {
   const curve = new CatmullRomCurve3(points.map((point) => new Vector3(...point)));
-  const [along, around] = [18, 10];
   const shape = new TubeGeometry(curve, along, radius, around);
   if (!isTapered) return shape;
   const spots = shape.getAttribute("position");

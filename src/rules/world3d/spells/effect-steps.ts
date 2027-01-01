@@ -93,11 +93,12 @@ export type BreathStep = Moment & Condition & { kind: "breath"; place: "source" 
 export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number; course?: "breath" | "read" | "retold" };
 
 /// Напівпрозора заповнена поверхня. upright — стоїть лицем до камери, а з bend (дуга в радіанах) огортає місце; dome — півкуля на всю зону; plate — лежить на землі, bend — висота валів.
+/// prism — один із семи кольорових шарів: band 0–6 згори донизу, кожен займає свою сьому висоти; bend на glass-куполі — сила обрису.
 /// count полотен стають по колу на відстані radius; turn — довертає все коло відносно камери; rise — низ над підлогою.
 export type SurfaceStep = Moment & Condition & Place & {
   /// glass — гладке скло без рами: tint — його барва, trim — світло крайки (dark — крайки не видно); по ньому ковзає відблиск і розходяться кола від дотиків.
-  kind: "surface"; look: "weave" | "cloth" | "murk" | "rock" | "pane" | "glass" | "crater"; form: "upright" | "dome" | "plate"; motion: "fade" | "rise" | "fall" | "close" | "roll" | "sweep";
-  width: number; height: number; count: number; radius: number; rise: number; turn: number; bend: number; opacity: number; tint: keyof EffectPalette; trim: keyof EffectPalette;
+  kind: "surface"; look: "weave" | "cloth" | "murk" | "rock" | "pane" | "glass" | "crater" | "prism"; form: "upright" | "dome" | "plate"; motion: "fade" | "rise" | "fall" | "close" | "roll" | "sweep";
+  width: number; height: number; count: number; radius: number; rise: number; turn: number; bend: number; opacity: number; tint: keyof EffectPalette; trim: keyof EffectPalette; band?: number;
 };
 /// Довгі рвані розломи по землі: назустріч одне одному, від осередку чи (reach) від осередку під ноги кожній цілі, ways на кожну. meters — довжина кожного, ember — жар у глибині.
 export type CrackStep = Moment & Condition & { kind: "crack"; course: "converge" | "outward" | "reach"; ways: number; meters: number; width: number; ember: number };

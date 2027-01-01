@@ -22,7 +22,7 @@ export function raiseSurface(stage: EffectStage, show: EffectShow, step: Surface
     for (let index = 0; index < step.count; index += 1) {
       const yaw = facing + (index / step.count) * Math.PI * 2;
       const place = floor.clone().add(new Vector3(Math.sin(yaw) * step.radius, step.rise + GROUND_LIFT, Math.cos(yaw) * step.radius));
-      stage.surfaces.lay({ look: step.look, form: step.form, motion: step.motion, at: place, yaw, width: step.width, height: step.height, bend: step.bend, bornAt: when, lasts: step.lasts / 1000, seed: show.roll(), body: show.colors[step.tint], edge: show.colors[step.trim], opacity: step.opacity });
+      stage.surfaces.lay({ look: step.look, form: step.form, motion: step.motion, at: place, yaw, width: step.width, height: step.height, bend: step.bend, bornAt: when, lasts: step.lasts / 1000, seed: show.roll(), body: show.colors[step.tint], edge: show.colors[step.trim], opacity: step.opacity, band: step.band });
     }
   }
 }
