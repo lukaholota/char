@@ -45,7 +45,7 @@ export class BodyGirth {
   }
 
   /// Точка на відстані gap від тулуба; null — рухати її нема потреби. pull тягне до тіла й ту, що зовні; число — відступ від середини живота.
-  private settle(spot: Vector3, gap: number, pull: "near" | number | null = null): Vector3 | null {
+  settle(spot: Vector3, gap: number, pull: "near" | number | null = null): Vector3 | null {
     const { rig } = this;
     const local = new Vector3();
     const bone = TRUNK.findLast((name) => local.copy(spot).sub(rig.findSpot(name)).applyQuaternion(rig.findTurn(name).clone().invert()).add(rig.findRest(name)).y >= rig.findRest(name).y) ?? TRUNK[0];

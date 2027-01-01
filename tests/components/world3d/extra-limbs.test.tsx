@@ -22,7 +22,7 @@ async function raise(recipe: HeroRecipe, floor: (x: number, y: number, z: number
   const look = buildLookFromRecipe(recipe);
   const hero = new TailoredHero({} as SharedUniforms, await new HeroKit("/world3d/figures", [3], true).load(listParts(look)), look, floor);
   hero.setDetail(3);
-  return { rig: hero.rig, walker: new Walker(hero, floor) };
+  return { hero, rig: hero.rig, walker: new Walker(hero, floor) };
 }
 
 const HOOVES = ["hind_hoof_l", "hind_hoof_r"] as const;
@@ -36,6 +36,20 @@ describe("кентавр", () => {
       expect(Math.abs(y - floor(x, y, z) - rig.findRest(hoof).y)).toBeLessThan(0.05);
     }
     expect(rig.findSpot("hind_hoof_l").distanceTo(rig.findSpot("pelvis"))).toBeGreaterThan(0.8);
+  }, 60_000);
+
+  it("на місці передні копита стоять рівно, хай яка людська стійка", async () => {
+    const drifts: number[] = [];
+    for (const race of ["CENTAUR_MPMM", "HUMAN_2014"]) {
+      const { hero, rig, walker } = await raise(roll(race), () => 0);
+      for (const stance of ["heavy", "handOnHip", "nimble"] as const) {
+        hero.motion.hold({ stance, holds: { l: false, r: false } });
+        walker.go([{ speed: 0, way: "walk", seconds: 2 }]);
+        drifts.push(Math.max(...["foot_l", "foot_r"].map((foot) => Math.hypot(rig.findSpot(foot).x - rig.findRest(foot).x, rig.findSpot(foot).z - rig.findRest(foot).z))));
+      }
+    }
+    expect(Math.max(...drifts.slice(0, 3))).toBeLessThan(0.02);
+    expect(Math.min(...drifts.slice(3))).toBeGreaterThan(0.04);
   }, 60_000);
 
   it("на ходу задні копита ступають нарізно й не йдуть під землю", async () => {
@@ -52,6 +66,28 @@ describe("кентавр", () => {
 });
 
 describe("друга пара рук три-кріна", () => {
+  it("у спокої тримається дзеркально й не перестрибує між позами", async () => {
+    const { hero, rig, walker } = await raise(roll("THRI_KREEN_SPELLJAMMER"), () => 0);
+    const findElbow = (side: "l" | "r") => rig.findSpot(`limb_fore_${side}`).clone().sub(rig.findSpot("spine_02")).applyQuaternion(rig.findTurn("spine_02").clone().invert());
+    const jumps: number[] = [], gaps: number[] = [];
+    for (const stance of ["handOnHip", "study", "clasp"] as const) {
+      hero.motion.hold({ stance, holds: { l: false, r: false } });
+      walker.go([{ speed: 0, way: "walk", seconds: 3 }]);
+      let last = findElbow("l");
+      let jumped = 0;
+      for (let second = 0; second < 12; second += 1) {
+        walker.go([{ speed: 0, way: "walk", seconds: 1 }]);
+        const [left, right] = [findElbow("l"), findElbow("r")];
+        if (left.distanceTo(last) > 0.06) jumped += 1;
+        gaps.push(left.distanceTo(right.setX(-right.x)));
+        last = left;
+      }
+      jumps.push(jumped);
+    }
+    expect(Math.max(...jumps)).toBeLessThanOrEqual(1);
+    expect(Math.max(...gaps)).toBeLessThan(0.08);
+  }, 60_000);
+
   it("ворушиться в стійці й лишається при тілі на бігу", async () => {
     const { rig, walker } = await raise(roll("THRI_KREEN_SPELLJAMMER"), () => 0);
     const turns = [0, 1].map(() => { walker.go([{ speed: 0, way: "walk", seconds: 0.7 }]); return rig.findTurn("limb_fore_l").clone(); });
