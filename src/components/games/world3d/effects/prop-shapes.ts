@@ -29,8 +29,9 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   shield: () => [["main", shell(14, 14, placeHeater(1), 0.03)], ["trim", heaterRim()], ["trim", ball(0.09).scale(1, 1, 0.55).translate(0, 0.06, 0.13)]],
   shard: () => [["main", splinter([[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0]], 5)]],
   star: () => [["main", burst(4, 0.5, 0.115, 0.1)]],
-  thorn: () => [["main", tube([[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.085, true)], ["trim", splinter([[-0.05, 0.13], [0.02, 0.12], [0.09, 0.07]], 7)]],
+  thorn: () => [["main", tube([[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.1, true, 0.3)], ["trim", tube([[0.03, 0.42, 0.01], [-0.06, 0.51, 0], [-0.14, 0.55, 0]], 0.032, true)]],
   orb: () => [["main", new IcosahedronGeometry(0.5, 4)]],
+  snowball: () => [["main", packSnow()]],
   coin: () => [["main", turnProfile([[0, 0.035], [0.4, 0.035], [0.42, 0.055], [0.485, 0.055], [0.5, 0.04], [0.5, -0.04], [0.485, -0.055], [0.42, -0.055], [0.4, -0.035], [0, -0.035]], 40).rotateX(Math.PI / 2)], ["trim", burst(8, 0.27, 0.13, 0.05).translate(0, 0, 0.035)], ["trim", burst(8, 0.27, 0.13, 0.05).translate(0, 0, -0.035)]],
   lens: () => [["pane", new SphereGeometry(0.43, 32, 20).scale(1, 1, 0.2)], ["trim", hoop(0.45, 0.04)], ["trim", hoop(0.45, 0.02).translate(0, 0, 0.035)]],
   mask: () => [
@@ -45,6 +46,10 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   page: () => [["main", shell(10, 14, (u, v) => [(u - 0.5) * 0.72, v - 0.5, findPageBend(u, v)], 0.006)], ...Array.from({ length: 9 }, (_, row): Part => ["trim", shell(8, 1, (u, v) => { const [across, up] = [0.13 + u * (row % 3 === 2 ? 0.48 : 0.74), 0.16 + row * 0.08 + v * 0.02]; return [(across - 0.5) * 0.72, up - 0.5, findPageBend(across, up) + 0.006]; }, 0.001)])],
   bell: () => [["main", turnProfile([[0, 0.8], [0.1, 0.79], [0.18, 0.73], [0.215, 0.6], [0.24, 0.36], [0.3, 0.17], [0.4, 0.04], [0.41, 0], [0.36, 0], [0.26, 0.16], [0.2, 0.36], [0.17, 0.6], [0, 0.72]], 40)], ["trim", hoop(0.31, 0.014).rotateX(Math.PI / 2).translate(0, 0.17, 0)], ["trim", hoop(0.226, 0.012).rotateX(Math.PI / 2).translate(0, 0.52, 0)], ["trim", hoop(0.07, 0.026).translate(0, 0.86, 0)], ["trim", rod(0.6, 0.012, 0.012).translate(0, 0.32, 0)], ["trim", ball(0.065).translate(0, 0.01, 0)]],
   banner: () => [["grip", rod(1, 0.011, 0.013).translate(0, 0.5, -0.03)], ["trim", loft([[0, 0.012, 0.012], [0.02, 0.025, 0.01], [0.09, 0, 0]], 1).translate(0, 0, -0.03)], ["grip", rod(0.46, 0.009, 0.009).rotateZ(Math.PI / 2).translate(0, 0.93, -0.012)], ["main", shell(14, 18, (u, v) => [(u - 0.5) * 0.42, 0.93 - v * (0.6 - 0.14 * (1 - Math.abs(u - 0.5) * 2)), Math.sin(u * 11) * 0.012 * (0.3 + v)], 0.006)], ["trim", burst(8, 0.12, 0.05, 0.02).translate(0, 0.68, 0.012)]],
+  log: () => [28, -32].flatMap((turn, layer): Part[] => [
+    ["main", rod(1, 0.065, 0.085).rotateZ(Math.PI / 2).rotateY((turn * Math.PI) / 180).translate(0, layer * 0.11, 0)],
+    ...[-0.505, 0.505].map((end): Part => ["trim", rod(0.012, 0.06, 0.06).rotateZ(Math.PI / 2).translate(end, 0, 0).rotateY((turn * Math.PI) / 180).translate(0, layer * 0.11, 0)]),
+  ]),
   candle: () => [["main", turnProfile([[0, 0], [0.14, 0], [0.14, 0.05], [0.12, 0.06], [0.12, 0.66], [0.1, 0.7], [0.05, 0.67], [0, 0.67]], 20)], ["grip", rod(0.07, 0.008, 0.008).translate(0, 0.7, 0)], ["heart", turnProfile([[0, 0], [0.045, 0.05], [0.05, 0.1], [0.025, 0.2], [0, 0.27]], 14).translate(0, 0.72, 0)]],
   seal: () => [["main", jitter(turnProfile([[0, 0.02], [0.34, 0.02], [0.37, 0.06], [0.45, 0.06], [0.5, 0], [0.45, -0.05], [0, -0.05]], 26).rotateX(Math.PI / 2), 0.02)], ["trim", burst(6, 0.27, 0.12, 0.05).translate(0, 0, 0.02)]],
   /// Кайдани: важкий обруч із накладними пластинами, замком і жаринами в заклепках.
@@ -68,6 +73,18 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
 
 const ringOf = (count: number, build: (turn: number, at: number) => Part[]) => Array.from({ length: count }, (_, at) => build((at / count) * TURN, at)).flat();
 const ball = (radius: number) => new SphereGeometry(radius, 16, 12);
+/// Грудка, стиснута в жмені: вм'ятини від пальців і нерівні боки.
+function packSnow(): BufferGeometry {
+  const shape = new IcosahedronGeometry(0.5, 3);
+  const spots = shape.getAttribute("position");
+  for (let at = 0; at < spots.count; at += 1) {
+    const spot = new Vector3().fromBufferAttribute(spots, at);
+    const { x, y, z } = spot;
+    spot.multiplyScalar(1 + 0.16 * Math.sin(x * 7 + 1) * Math.sin(y * 8 + 2) + 0.1 * Math.sin(z * 11 + x * 6) + 0.05 * Math.sin(y * 23 + z * 19));
+    spots.setXYZ(at, spot.x, spot.y, spot.z);
+  }
+  return shape;
+}
 const rod = (length: number, top: number, bottom: number) => new CylinderGeometry(top, bottom, length, 12);
 const hoop = (radius: number, thick: number) => new TorusGeometry(radius, thick, 10, 48);
 const turnProfile = (points: readonly (readonly [number, number])[], around: number) => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), around);
@@ -136,7 +153,7 @@ function burst(rays: number, long: number, short: number, deep: number): BufferG
   return buildFlat(spots);
 }
 
-function tube(points: readonly Point[], radius: number, isTapered = false): BufferGeometry {
+function tube(points: readonly Point[], radius: number, isTapered = false, swellsBy = 0): BufferGeometry {
   const curve = new CatmullRomCurve3(points.map((point) => new Vector3(...point)));
   const [along, around] = [18, 10];
   const shape = new TubeGeometry(curve, along, radius, around);
@@ -145,7 +162,7 @@ function tube(points: readonly Point[], radius: number, isTapered = false): Buff
   for (let at = 0; at < spots.count; at += 1) {
     const share = Math.floor(at / (around + 1)) / along;
     const middle = curve.getPointAt(share);
-    const spot = new Vector3().fromBufferAttribute(spots, at).sub(middle).multiplyScalar((1 - share) ** 0.8).add(middle);
+    const spot = new Vector3().fromBufferAttribute(spots, at).sub(middle).multiplyScalar((1 - share) ** 0.8 * (swellsBy ? Math.min(1, share / swellsBy) ** 0.7 : 1)).add(middle);
     spots.setXYZ(at, spot.x, spot.y, spot.z);
   }
   shape.computeVertexNormals();

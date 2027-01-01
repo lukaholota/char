@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Color, Vector3 } from "three";
 import type { FlightStep, LiquidStep } from "@/rules/world3d/spells/effect-steps";
 import { findBodySpot } from "./body-spots";
 import type { EffectShow, EffectStage } from "./effect-stage";
@@ -17,11 +17,11 @@ const CROWN_LIFT = 0.75;
 /// Половина ширини й глибини одягненого тіла в частках зросту.
 const BODY_WIDE = 0.14;
 const BODY_DEEP = 0.095;
-type Look = Pick<Liquid, "clear" | "foam" | "glow" | "colors">;
+type Look = Pick<Liquid, "clear" | "foam" | "glow" | "colors"> & { dye?: Color };
 type Place = { at: Vector3; when: number };
 
 export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidStep) {
-  const look: Look = { clear: step.clear, foam: step.foam, glow: step.glow, colors: show.colors };
+  const look: Look = { clear: step.clear, foam: step.foam, glow: step.glow, colors: show.colors, dye: step.dye ? new Color(step.dye) : undefined };
   const [lasts, opens] = [step.lasts / 1000, show.isCalm ? 0.02 : step.opensMs / 1000];
   const base = { ...look, lasts, opens, size: step.size, lift: 0 };
   const bursts = show.isCalm ? 1 : Math.min(JET_BURSTS, Math.ceil(lasts / JET_SECONDS));
@@ -66,22 +66,50 @@ function splash(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Lo
 
 /// Перша калюжа під самим місцем, решта менші й проступають одна за одною довкола.
 const POOL_GAP = 0.25;
-function spillPools(stage: EffectStage, { roll, isCalm }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+function spillPools(stage: EffectStage, { roll, isCalm, colors }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
   const [lasts, opens] = [step.lasts / 1000, isCalm ? 0.02 : step.opensMs / 1000];
   for (let index = 0; index < step.amount; index += 1) {
     const [turn, out, late] = [index * 2.4 + roll() * 0.8, index ? step.radius * (0.65 + roll() * 0.5) : 0, isCalm ? 0 : index * POOL_GAP];
-    stage.pools.spill({ ...look, at: stage.findFloor(at.clone().add(new Vector3(Math.cos(turn) * out, 0, Math.sin(turn) * out))), meters: step.size * (index ? 0.5 + roll() * 0.35 : 1), bornAt: when + late, lasts: lasts - late, opens, seed: roll() });
+    stage.pools.spill({ ...look, colors, isMarbled: step.isMarbled, at: stage.findFloor(at.clone().add(new Vector3(Math.cos(turn) * out, 0, Math.sin(turn) * out))), meters: step.size * (index ? 0.5 + roll() * 0.35 : 1), bornAt: when + late, lasts: lasts - late, opens, seed: roll() });
   }
+}
+
+/// Куля розривається й падає зливою: товсті струмені в підлогу, корони й бризки там, куди вони бʼють.
+const FALL = { streams: 18, seconds: 0.85, lands: 0.25, spread: 0.3, bursts: 0.9 };
+const DRAWN = { streams: 16, seconds: 1, reach: 3.2 };
+/// Волога стікається з повітря довкола в масу, поки та росте.
+function drawMoisture(stage: EffectStage, { roll }: EffectShow, step: LiquidStep, look: Look, to: Vector3, when: number) {
+  listAround(DRAWN.streams, (turn, index) => {
+    const around = turn + roll();
+    const at = to.clone().add(new Vector3(Math.cos(around), roll() - 0.35, Math.sin(around)).multiplyScalar(step.size * DRAWN.reach * (0.6 + roll() * 0.4)));
+    stage.liquids.pour({ ...look, body: "stream", at, to, bornAt: when + (index % 4) * 0.2 + roll() * 0.15, lasts: DRAWN.seconds, opens: 0.55, size: 0.025 + roll() * 0.05, lift: 0.2 + roll() * 0.3, seed: roll() });
+  });
+}
+function dropGlobe(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Look, floor: Vector3, when: number) {
+  const { roll } = show;
+  const [radius, lift] = [step.size, step.lift ?? 0.15];
+  listAround(FALL.streams, (turn) => {
+    const [around, out] = [turn + roll(), roll() * radius];
+    const way = new Vector3(Math.cos(around), 0, Math.sin(around)).multiplyScalar(out);
+    const at = floor.clone().add(way).setY(floor.y + lift + radius * (0.4 + roll()));
+    stage.liquids.pour({ ...look, body: "stream", at, to: floor.clone().addScaledVector(way, 1.5), bornAt: when + roll() * FALL.spread, lasts: FALL.seconds, opens: FALL.lands, size: radius * (0.18 + roll() * 0.28), lift: 0, seed: roll() });
+  });
+  [0, FALL.spread].forEach((later) => splash(stage, show, { ...step, amount: 4, radius: radius * (0.7 + later * 2), size: radius, lasts: FALL.bursts * 1000 }, look, { at: floor, when: when + FALL.lands + later }));
 }
 
 /// Краплі зриваються з низу кулі, доки вона висить.
 const DRIPS_PER_SECOND = 3;
 const DRIP_SECONDS = 0.7;
-function hangGlobe(stage: EffectStage, { roll, isCalm, colors }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+/// Частка життя кулі, після якої вона вже розпливається (effect-globes).
+const GLOBE_BREAKS = 0.9;
+function hangGlobe(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+  const { roll, isCalm, colors } = show;
   const floor = stage.findFloor(at);
   const [radius, lasts, lift] = [step.size, step.lasts / 1000, step.lift ?? 0.15];
-  stage.globes.fill({ ...look, at: floor.clone().setY(floor.y + lift + radius), bornAt: when, radius, lasts, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll(), isCalm, colors });
+  stage.globes.fill({ ...look, at: floor.clone().setY(floor.y + lift + radius), bornAt: when, radius, lasts, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll(), isCalm, isRagged: !!step.breaks, colors });
   if (isCalm) return;
+  if (step.breaks) drawMoisture(stage, show, step, look, floor.clone().setY(floor.y + lift + radius), when);
+  if (step.breaks) dropGlobe(stage, show, step, look, floor, when + lasts * GLOBE_BREAKS);
   for (let index = 0; index < (lasts - 1) * DRIPS_PER_SECOND; index += 1) {
     const [turn, out] = [roll() * TURN, 0.35 + roll() * 0.5];
     const spot = floor.clone().add(new Vector3(Math.cos(turn) * out * radius, lift + radius * (1 - Math.sqrt(1 - out * out)), Math.sin(turn) * out * radius));
@@ -90,19 +118,24 @@ function hangGlobe(stage: EffectStage, { roll, isCalm, colors }: EffectShow, ste
 }
 
 /// Де струмінь рветься на краплі, скільки їх капає на підлогу і як часто хлюпає там, куди він бʼє.
-const STREAM = { tears: 0.6, drips: 4, splashEvery: 0.32, splashWide: 2.4, splashSeconds: 0.45 };
+const STREAM = { tears: 0.6, drips: 4, splashEvery: 0.32, splashWide: 2.4, splashSeconds: 0.45, wholeTears: 3 };
 /// Струмінь лишається в долоні, поки рука рухається; далі тоншає, рветься на краплі й хлюпає об ціль.
 function streamFromHand(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
   const { findPalm, from, origin, roll, isCalm } = show;
+  const isBack = step.course === "back";
   const to = step.place === "targets" ? findBodySpot(stage, at, step.on) : stage.findFloor(at);
   const [lasts, opens, far] = [step.lasts / 1000, step.opensMs / 1000, from.distanceTo(to)];
   const flows = Array.from({ length: step.amount }, () => {
     const flow = { ...look, at: from, to: to.clone().add(new Vector3(roll() - 0.5, 0, roll() - 0.5).multiplyScalar(step.radius * 2)), bornAt: when, lasts, opens, size: step.size, lift: far * 0.09, tears: STREAM.tears * (0.85 + roll() * 0.3) };
+    if (isBack) Object.assign(flow, { at: flow.to, to: from, tears: STREAM.wholeTears });
     if (!isCalm) dripFrom(stage, show, flow);
-    return (["stream", "beads", "beads"] as const).map((body) => stage.liquids.pour({ ...flow, body, seed: roll() }));
+    return (isBack ? (["stream"] as const) : (["stream", "beads", "beads"] as const)).map((body) => stage.liquids.pour({ ...flow, body, seed: roll() }));
   }).flat();
-  stage.follow({ until: when + lasts, step: () => { stage.findActor(origin)?.figure.offerPalm?.(); const palm = findPalm(); flows.forEach((index) => stage.liquids.move(index, "iFrom", palm.x, palm.y, palm.z)); } });
-  for (let lands = opens; lands < (isCalm ? opens + 0.01 : lasts - 0.1); lands += STREAM.splashEvery) splash(stage, show, { ...step, amount: 1, radius: 0, size: step.size * STREAM.splashWide * (0.8 + roll() * 0.5), lasts: STREAM.splashSeconds * 1000 }, look, { at: to, when: when + lands });
+  stage.follow({ until: when + lasts, step: () => { stage.findActor(origin)?.figure.offerPalm?.(); const palm = findPalm(); flows.forEach((index) => stage.liquids.move(index, isBack ? "iTo" : "iFrom", palm.x, palm.y, palm.z)); } });
+  for (let lands = opens; lands < (isCalm ? opens + 0.01 : lasts - 0.1); lands += STREAM.splashEvery) if (isBack) stage.wait(when + lands, () => {
+    stage.liquids.pour({ ...look, body: "crown", at: findPalm(), to: UP, bornAt: when + lands, lasts: STREAM.splashSeconds, opens: 0.1, size: step.size * (1.5 + roll()), lift: 0, seed: roll() });
+  });
+  else splash(stage, show, { ...step, amount: 1, radius: 0, size: step.size * STREAM.splashWide * (0.8 + roll() * 0.5), lasts: STREAM.splashSeconds * 1000 }, look, { at: to, when: when + lands });
 }
 
 /// Важке відстає від струменя, падає прямовисно і бризкає на підлозі.

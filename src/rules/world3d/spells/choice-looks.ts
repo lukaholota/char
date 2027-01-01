@@ -1,18 +1,23 @@
 import type { Ruleset } from "@/rules/types";
+import { DESTROYED_WATER, DRUID_SIGNS, ENRICHED_LAND, GUSTS, HARDENED_MUD, MOVED_EARTH, OVERGROWN_PLANTS, RESIZED, SHAPED_WATER, SMALL_WONDERS, SMOKE_OUT, TRIGGERED_SYMBOLS, WONDERS, type ChoiceStaging } from "./choice-stagings";
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep, FlightStep } from "./effect-steps";
 import type { SchoolLook } from "./school-casting";
 import { isSpellChoice } from "./spell-choices";
+import { overgrow, prop, puff, swarm, thread } from "./presentation-parts";
 import { DAMAGE_LOOKS } from "./strike-presentations";
 import type { ZoneDressing } from "./zone-looks";
 
-/// Що саме вибір змінює у вигляді; усе не назване лишається від самого закляття.
+/// Що саме вибір змінює у вигляді; усе не назване лишається від самого закляття. staging — власні кроки замість спільних: тоді зі вбрання на них лягає лише palette.
 export type ChoiceLook = Partial<SchoolLook> & {
+  staging?: ChoiceStaging;
   damageType?: string;
   flight?: Partial<Omit<FlightStep, "kind" | "from" | "at" | "when">>;
   zone?: ZoneDressing;
   /// Духи темного бога: рогаті біси й женці.
   isFell?: boolean;
   figure?: FigureStep["form"];
+  /// Кроки, які має лише цей вибір.
+  adds?: readonly EffectStep[];
 };
 
 const paint = (core: string, body: string, edge: string, dark: string): EffectPalette => ({ core, body, edge, dark });
@@ -26,8 +31,9 @@ const PAINTS = {
   smoke: paint("#b9b4b0", "#6a6562", "#37332f", "#12100f"), flame: paint("#fff0c2", "#ff7a1c", "#c22a06", "#1b1512"),
   gold: paint("#fffdf0", "#ffe08a", "#e0a63a", "#6a542a"), shade: paint("#cbbfe0", "#5c4a7c", "#2a1c40", "#0a0612"),
   steel: paint("#ffffff", "#c9d4df", "#7c8a9a", "#262d36"), blood: paint("#ffd9d2", "#c23b3b", "#6e1414", "#260707"),
+  thicket: paint("#dce8b0", "#64802f", "#34501f", "#101c0a"), tilth: paint("#fff3b8", "#6da838", "#f2b632", "#1c3a0c"),
   force: paint("#f4f6ff", "#a79bff", "#5b46d8", "#161233"), sick: paint("#f0f6b8", "#a9b03e", "#5d641c", "#23260c"),
-  dream: paint("#f0eaff", "#9aa6f0", "#4e56b0", "#1a1c40"), pearl: paint("#ffffff", "#ece6da", "#b0a48c", "#3a352b"),
+  dream: paint("#f0eaff", "#9aa6f0", "#4e56b0", "#1a1c40"), gall: paint("#ffc8b8", "#5c1020", "#45081a", "#17030a"), pearl: paint("#ffffff", "#ece6da", "#b0a48c", "#3a352b"),
 } as const;
 const MOTIONS = {
   rise: { form: "rise", pull: -1, speed: 2.4 }, drift: { form: "rise", pull: -0.2, speed: 0.7 }, fall: { form: "ball", pull: 9, speed: 1.6 },
@@ -60,11 +66,15 @@ const ELEMENTS: Record<string, ChoiceLook> = {
   air: show("air", "swirl", "mist-out", { cloud: "mist" }), earth: show("soil", "fall", "blunt-hit", { cloud: "mist" }),
   fire: show("flame", "rise", "fire-hit", { cloud: "fire" }), water: show("water", "fan", "mist-in", { cloud: "mist" }),
 };
-const SYMBOLS: Record<string, ChoiceLook> = {
-  death: show("smoke", "pull", "necrotic-hit", { cloud: "murk" }), discord: show("red", "swirl", "psychic-hit"), fear: show("shade", "rise", "necrotic-hit", { cloud: "murk" }),
-  hopelessness: show("dream", "fall", "veil-fall", { cloud: "murk" }), insanity: show("violet", "swirl", "psychic-hit"), pain: show("blood", "pull", "blade-hit"),
-  sleep: show("dream", "drift", "heal-breath", { cloud: "mist" }), stunning: show("gold", "out", "spark-hit"),
+const SYMBOL_LOOKS: Record<string, ChoiceLook> = {
+  death: show("smoke", "pull", "necrotic-hit", { cloud: "murk" }), discord: show("blood", "swirl", "psychic-hit"), fear: show("shade", "rise", "necrotic-hit", { cloud: "murk" }),
+  hopelessness: show("dream", "fall", "veil-fall", { cloud: "murk" }), insanity: show("shade", "swirl", "psychic-hit"), pain: show("gall", "pull", "blade-hit"),
+  sleep: show("dream", "drift", "heal-breath", { cloud: "mist" }), stunning: show("stone", "out", "heavy-thump"),
 };
+const SYMBOLS = Object.fromEntries(Object.entries(SYMBOL_LOOKS).map(([choice, look]) => [choice, { ...look, staging: TRIGGERED_SYMBOLS[choice] }]));
+
+const stageEach = (looks: Readonly<Record<string, ChoiceLook>>, stagings: Readonly<Record<string, ChoiceStaging>>) =>
+  Object.fromEntries(Object.entries(looks).map(([choice, look]) => [choice, { ...look, staging: stagings[choice] }]));
 
 const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   /// Звичні «Духи захисники» й «Подих дракона» і так сяйні та вогняні.
@@ -75,21 +85,21 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   "conjure-elemental": ELEMENTS, "elementalism": { ...ELEMENTS, sculpt: show("stone", "swirl", "weave-hum") },
   "symbol": SYMBOLS,
   "pulse-wave": { pull: show("shade", "pull", "mist-in", { cloud: "murk" }), push: show("force", "out", "force-hit", { cloud: "glow" }) },
-  "enlarge-reduce": { enlarge: show("amber", "out", "weave-hum"), reduce: show("dream", "pull", "veil-fall") },
+  "enlarge-reduce": stageEach({ enlarge: show("amber", "out", "weave-hum"), reduce: show("dream", "pull", "veil-fall") }, RESIZED),
   "control-water": { flood: show("water", "rise", "mist-in"), part: show("ice", "fan", "mist-out"), redirect: show("water", "out", "mist-out"), whirlpool: show("blue", "swirl", "weave-hum") },
   "control-winds": { gusts: show("air", "fan", "mist-out"), downdraft: show("steel", "fall", "blunt-hit"), updraft: show("pearl", "rise", "mist-in") },
-  "gust": { creature: show("air", "fan", "blunt-hit"), object: show("stone", "out", "blunt-hit"), harmless: show("leaf", "swirl", "mist-out") },
+  "gust": stageEach({ creature: show("air", "fan", "blunt-hit"), object: show("stone", "out", "blunt-hit"), harmless: show("leaf", "swirl", "mist-out") }, GUSTS),
   "control-flames": { spread: show("flame", "out", "fire-hit"), douse: show("smoke", "drift", "mist-out", { cloud: "murk" }), recolor: show("violet", "rise", "weave-hum"), images: show("amber", "swirl", "weave-hum") },
-  "shape-water": { flow: show("water", "fan", "mist-out"), forms: show("water", "swirl", "weave-hum"), recolor: show("violet", "drift", "mist-in"), freeze: show("ice", "pull", "frost-hit", { cloud: "frost" }) },
+  "shape-water": stageEach({ flow: show("water", "fan", "mist-out"), forms: show("blue", "swirl", "weave-hum"), recolor: show("steel", "drift", "mist-in"), freeze: show("ice", "pull", "frost-hit", { cloud: "frost" }) }, SHAPED_WATER),
   "mold-earth": { move: show("soil", "out", "blunt-hit"), pattern: show("soil", "swirl", "weave-hum"), terrain: show("stone", "fall", "blunt-hit") },
-  "druidcraft": { weather: show("air", "swirl", "mist-out"), bloom: show("bloom", "drift", "heal-breath"), nature: show("leaf", "fall", "step-grass"), fire: show("flame", "rise", "fire-hit") },
-  "prestidigitation": { sensory: show("gold", "out", "arcane-hit"), fire: show("flame", "rise", "fire-hit"), clean: show("water", "swirl", "mist-in"), flavor: show("bloom", "drift", "heal-breath"), mark: show("blue", "pull", "weave-hum"), trinket: show("steel", "fall", "shield-glass") },
-  "thaumaturgy": { voice: show("gold", "out", "thunder-hit"), fire: show("flame", "rise", "fire-hit"), tremor: show("stone", "fall", "blunt-hit"), sound: show("dream", "swirl", "thunder-hit"), doors: show("soil", "fan", "blunt-hit"), eyes: show("red", "pull", "psychic-hit") },
-  "create-or-destroy-water": { create: show("water", "fall", "mist-in"), destroy: show("air", "drift", "mist-out", { cloud: "mist" }) },
-  "transmute-rock": { mud: show("soil", "drift", "mist-in", { zone: { wash: "slick" } }), rock: show("stone", "fall", "blunt-hit") },
-  "move-earth": { raise: show("soil", "rise", "blunt-hit"), lower: show("soil", "pull", "blunt-hit"), trench: show("soil", "fan", "blunt-hit"), wall: show("stone", "out", "blunt-hit"), pillar: show("stone", "rise", "blunt-hit") },
-  "plant-growth": { overgrowth: show("green", "rise", "step-grass", { zone: VINES }), enrich: show("bloom", "drift", "heal-breath") },
-  "pyrotechnics": { fireworks: show("gold", "out", "fire-hit"), smoke: show("smoke", "drift", "mist-out", { cloud: "murk", zone: { cloud: { look: "murk", strength: 1.6 } } }) },
+  "druidcraft": stageEach({ weather: show("air", "swirl", "mist-out"), bloom: show("bloom", "drift", "heal-breath"), nature: show("leaf", "fall", "step-grass"), fire: show("flame", "rise", "fire-hit") }, DRUID_SIGNS),
+  "prestidigitation": stageEach({ sensory: show("gold", "out", "arcane-hit"), fire: show("flame", "rise", "fire-hit"), clean: show("soil", "swirl", "mist-in"), flavor: show("bloom", "drift", "heal-breath"), mark: show("shade", "pull", "weave-hum"), trinket: show("steel", "fall", "shield-glass") }, SMALL_WONDERS),
+  "thaumaturgy": stageEach({ voice: show("gold", "out", "thunder-hit"), fire: show("flame", "rise", "fire-hit"), tremor: show("stone", "fall", "blunt-hit"), sound: show("dream", "swirl", "thunder-hit"), doors: show("soil", "fan", "blunt-hit"), eyes: show("red", "pull", "psychic-hit") }, WONDERS),
+  "create-or-destroy-water": { create: show("water", "fall", "mist-in"), destroy: show("water", "drift", "mist-out", { staging: DESTROYED_WATER }) },
+  "transmute-rock": { mud: show("soil", "drift", "mist-in", { zone: { wash: "slick" } }), rock: show("stone", "fall", "blunt-hit", { staging: HARDENED_MUD }) },
+  "move-earth": stageEach({ raise: show("soil", "rise", "blunt-hit"), lower: show("soil", "pull", "blunt-hit"), trench: show("soil", "fan", "blunt-hit"), wall: show("stone", "out", "blunt-hit"), pillar: show("steel", "rise", "blunt-hit") }, MOVED_EARTH),
+  "plant-growth": { overgrowth: show("thicket", "rise", "step-grass", { zone: VINES, staging: OVERGROWN_PLANTS }), enrich: show("tilth", "drift", "heal-breath", { staging: ENRICHED_LAND }) },
+  "pyrotechnics": { fireworks: {}, smoke: show("smoke", "drift", "mist-out", { zone: { cloud: { look: "murk", strength: 1.6 } }, staging: SMOKE_OUT }) },
   "bigbys-hand": { fist: show("force", "out", "blunt-hit", { slash: "blow" }), forceful: show("blue", "fan", "force-hit"), grasping: show("violet", "pull", "force-hit"), interposing: show("steel", "drift", "shield-glass") },
   "contaminated-hands": { strike: show("sick", "out", "blunt-hit", { slash: "blow" }), throw: show("sick", "fan", "blunt-hit"), grasp: show("green", "swirl", "acid-hit"), crush: show("shade", "pull", "blunt-hit") },
   "eyebite": { asleep: show("dream", "drift", "heal-breath"), panicked: show("shade", "rise", "necrotic-hit"), sickened: show("sick", "swirl", "acid-hit") },
@@ -97,7 +107,21 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   "antipathy-sympathy": { antipathy: show("red", "out", "psychic-hit"), sympathy: show("bloom", "pull", "heal-breath") },
   "hallow": { darkness: show("shade", "pull", "necrotic-hit", { zone: { cloud: { look: "murk", strength: 3.4 } } }), daylight: show("pearl", "rise", "radiant-hit", { zone: { wash: "light" } }) },
   "imprisonment": { burial: show("soil", "fall", "blunt-hit"), chaining: show("steel", "swirl", "shield-block"), hedged: show("leaf", "drift", "weave-hum"), minimus: show("gold", "pull", "shield-glass"), slumber: show("dream", "drift", "heal-breath") },
-  "guardian-of-nature": { beast: show("blood", "out", "blunt-hit"), tree: show("leaf", "rise", "step-grass") },
+  "guardian-of-nature": {
+    beast: show("blood", "out", "blunt-hit", { palette: paint("#ffd428", "#8a5a2c", "#cdbb94", "#281608"), adds: [
+      ...[-0.45, 0.45].map((turn) => prop("star", "light", "source", "brow", 0.07, 2600, { at: 500, radius: 0.12, turn, lift: -0.07, opensMs: 300, tint: "core", glow: 1 })),
+      prop("thorn", "bone", "source", "brow", 0.46, 2900, { at: 300, count: 2, radius: 0.16, turn: 1.57, lift: 0.1, points: "up", motion: "open", opensMs: 1500, tint: "edge", trim: "body" }),
+      overgrow("islands", "body", 0.55, 2900, { place: "source", at: 300, course: "down", opensMs: 900, glow: 0, palette: paint("#ffd428", "#5a3a1c", "#6a4420", "#1c0e04") }),
+      prop("thorn", "bone", "source", "wrist", 0.3, 2800, { count: 3, radius: 0.1, points: "down", opensMs: 500, tint: "edge", trim: "body" }),
+      ...[900, 1900].map((at) => puff("mist", "source", 0.6, 800, 200, { at, strength: 1 })),
+    ] }),
+    tree: show("leaf", "rise", "step-grass", { palette: paint("#9cc84a", "#6a4c28", "#8a6a40", "#2a1c0e"), adds: [
+      puff("mist", "source", 1, 2900, 600, { strength: 0.3, swirl: 1.5 }),
+      overgrow("whole", "body", 1, 3200, { place: "source", matter: "bark", course: "up", opensMs: 1300, glow: 0 }),
+      thread("ground", "source", 9, 0.035, 3200, { radius: 0.9, opensMs: 1100, on: "feet", glow: 0 }),
+      swarm("leaf", "source", 28, 0.09, 3000, { at: 600, height: 1.7, meters: 0.45, tint: "core", trim: "core" }),
+    ] }),
+  },
   "tashas-otherworldly-guise": { lower: show("flame", "rise", "fire-hit", { cloud: "murk" }), upper: show("gold", "drift", "radiant-hit", { cloud: "glow" }) },
   "alter-self": { aquatic: show("water", "swirl", "mist-in"), appearance: show("dream", "drift", "veil-fall"), weapons: show("blood", "fan", "blade-hit") },
   "forcecage": { cage: show("steel", "fall", "shield-block"), box: show("force", "out", "shield-glass", { figure: "box", zone: { cloud: { look: "glow", strength: 0.35 } } }) },
@@ -121,9 +145,10 @@ export function findChoiceLook(ruleset: Ruleset, spell: string | null, choice?: 
 
 /// Власний показ закляття у вбранні вибору.
 export function dressPresentation(shown: EffectPresentation, chosen: ChoiceLook, isHidden = false): EffectPresentation {
+  const added = isHidden ? [] : chosen.adds ?? [];
   return {
     ...shown, palette: chosen.palette ?? shown.palette,
-    steps: shown.steps.flatMap((step) => dressStep(step, chosen, isHidden) ?? []),
+    steps: [...shown.steps.flatMap((step) => dressStep(step, chosen, isHidden) ?? []), ...added],
     sounds: shown.sounds.map((sound) => (chosen.sound && sound.from === "impact" && sound.when !== "miss" ? { ...sound, name: chosen.sound } : sound)),
   };
 }

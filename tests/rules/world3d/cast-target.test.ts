@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countCastPicks } from "@/rules/world3d/combat/cast-target";
+import { countCastPicks, isCastPlaced } from "@/rules/world3d/combat/cast-target";
 
 describe("countCastPicks", () => {
   it("asks for one creature for single-target spells", () => {
@@ -22,5 +22,12 @@ describe("countCastPicks", () => {
   it("follows the edition facts", () => {
     expect(countCastPicks("RULES_2014", "True Strike")).toBe(1);
     expect(countCastPicks("RULES_2024", "True Strike")).toBe(0);
+  });
+});
+
+describe("isCastPlaced", () => {
+  it("asks for a place only when the spell has an area away from a plain aura", () => {
+    expect(["Web", "Fog Cloud", "Fireball", "Cone of Cold"].map((spell) => isCastPlaced("RULES_2014", spell))).toEqual([true, true, true, true]);
+    expect(["Spirit Guardians", "Mage Armor", "Homebrew Thing"].map((spell) => isCastPlaced("RULES_2014", spell))).toEqual([false, false, false]);
   });
 });

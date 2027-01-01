@@ -4,8 +4,12 @@ import { createMotion } from "../creatures/creature-figure";
 import type { CreatureFacts } from "../creatures/creature-pack";
 import { CreatureRig, placeCreature } from "../creatures/creature-rig";
 import type { FindGround, Stand } from "../motion/foot-planter";
+import { DEAD_BENDS } from "./dead-bodies";
+import { ENVOY_BENDS } from "./envoy-body";
 import { GROWN_BENDS } from "./grown-poses";
+import { HOMUNCULUS_BENDS } from "./homunculus-body";
 import { RISEN_BENDS } from "./risen-poses";
+import { VISION_BENDS } from "./vision-body";
 import { WORM_BENDS } from "./worm-body";
 
 /// age — секунди від появи, opens — скільки збирається, left — скільки лишилося. Повертає місце постаті у світі.
@@ -63,6 +67,10 @@ const LIMB_BENDS: Record<LimbForm, (rig: CreatureRig) => Bend> = {
   ...GROWN_BENDS,
   ...RISEN_BENDS,
   ...WORM_BENDS,
+  ...DEAD_BENDS,
+  ...HOMUNCULUS_BENDS,
+  ...ENVOY_BENDS,
+  ...VISION_BENDS,
   palm: () => (rig, { age, opens, left }) => {
     bendHand(rig, (finger) => 1 - settle((age - opens * 0.72 - finger * FINGER_LAG) / 0.7) * (1 - 0.35 * ease(1 - left / 0.9)));
     rig.bend(0, 14 * (1 - ease((age - opens * 0.6) / 0.5)) - 6, Math.sin(age * 1.3) * 3, Math.sin(age * 1.7) * 2);
@@ -71,10 +79,8 @@ const LIMB_BENDS: Record<LimbForm, (rig: CreatureRig) => Bend> = {
     bendHand(rig, (finger) => 0.18 + 0.82 * settle((age - opens * 0.7 - finger * FINGER_LAG) / 0.45));
     rig.bend(0, -12 + 22 * settle((age - opens * 0.8) / 0.4), 0, Math.sin(age * 1.5) * 1.5);
   },
-  grasp: () => (rig, { age, opens }) => {
-    bendHand(rig, (finger) => 0.1 + 0.75 * settle((age - opens - 0.12 - finger * FINGER_LAG) / 0.3));
-    rig.bend(0, -16 + 30 * settle((age - opens - 0.1) / 0.32), 0, Math.sin(age * 9) * 0.8);
-  },
+  grasp: () => clutch,
+  claw: () => clutch,
   jaw: ({ facts, find }) => {
     const jaw = find("jaw");
     return (rig, { age, opens }) => {
@@ -95,6 +101,11 @@ const LIMB_BENDS: Record<LimbForm, (rig: CreatureRig) => Bend> = {
     };
   },
 };
+
+function clutch(rig: CreatureRig, { age, opens }: BodyMoment) {
+  bendHand(rig, (finger) => 0.1 + 0.75 * settle((age - opens - 0.12 - finger * FINGER_LAG) / 0.3));
+  rig.bend(0, -16 + 30 * settle((age - opens - 0.1) / 0.32), 0, Math.sin(age * 9) * 0.8);
+}
 
 /// closed(finger) — наскільки палець стиснутий: 0 — розкрита долоня, 1 — кулак.
 function bendHand(rig: CreatureRig, closed: (finger: number) => number) {

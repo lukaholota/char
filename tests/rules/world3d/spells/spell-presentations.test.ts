@@ -7,6 +7,7 @@ import type { EffectPresentation, EffectStep } from "@/rules/world3d/spells/effe
 import { COMMON_SPELLS } from "@/rules/world3d/spells/common-presentations";
 import { findFrontMs, findFrontTime, scheduleEffect } from "@/rules/world3d/spells/effect-timing";
 import { chooseSteps, findPresentation, type ShownFacts } from "@/rules/world3d/spells/find-presentation";
+import { PILLAR_FALLS } from "@/rules/world3d/spells/presentation-parts";
 import { buildCasting, findSchoolLook } from "@/rules/world3d/spells/school-casting";
 import { SPELL_SCHOOLS } from "@/rules/world3d/spells/spell-schools";
 import { findSpatialProfile, PROFILED_SPELLS } from "@/rules/world3d/spells/spatial-profile";
@@ -50,7 +51,7 @@ function expectComplete(shown: EffectPresentation) {
   Object.values(shown.palette).forEach((color) => expect(color).toMatch(/^#[0-9a-f]{6}$/));
 }
 
-const LASTING_KINDS = ["cloud", "wash", "circles", "slash", "beam", "flight", "crystals", "strands", "facet", "weave", "seam", "spirits", "veil", "syllables", "figure", "tongues", "growth", "skin", "prop", "plates", "swarm", "ribbon", "thread", "double", "liquid", "sign", "rift", "structure", "body"];
+const LASTING_KINDS = ["cloud", "wash", "circles", "slash", "beam", "flight", "crystals", "strands", "facet", "weave", "seam", "spirits", "veil", "syllables", "figure", "tongues", "growth", "skin", "prop", "plates", "swarm", "ribbon", "thread", "double", "liquid", "sign", "rift", "structure", "body", "breath"];
 /// Після дотику має лишитися хоч щось видиме, хай і без жодної рухливої частинки.
 function expectCalm(steps: readonly EffectStep[]) {
   expect(steps.filter((step) => ["flash", "sparks", "vortex"].includes(step.kind) || (step.kind === "gather" && step.motes > 0))).toEqual([]);
@@ -145,7 +146,7 @@ describe("фронт хвилі", () => {
   it.each(["flame-strike", "moonbeam"])("стовп %s торкається землі разом із числом, а не після нього", (spell) => {
     const { steps, windupMs } = findSpellPresentation("RULES_2014", spell)!;
     const column = steps.find((step) => step.kind === "cloud" && (step.look === "pillar" || step.look === "shaft"))!;
-    expect(column).toMatchObject({ from: "start", at: 0, opensMs: windupMs });
+    expect(column).toMatchObject({ from: "start", at: windupMs - PILLAR_FALLS, opensMs: PILLAR_FALLS });
     expect(findFrontMs(steps, 1)).toBe(0);
   });
 
@@ -237,14 +238,26 @@ describe("прихований нападник", () => {
 
 describe("чаклування без цілі", () => {
   const cast = { damageType: null, isHealing: false, hasVolume: false, hasFlight: false, isOwnCast: true };
+
+  it.each(EDITIONS)("не обводять колами заклинача, що зник і став кимось іншим: %s", (ruleset) => {
+    const kinds = findPresentation({ ...cast, ruleset, spell: "shapechange" }).steps.map(({ kind }) => kind);
+    expect(kinds).toEqual(expect.arrayContaining(["react", "body"]));
+    expect(kinds).not.toContain("circles");
+  });
+
   const STRIKES = ["flight", "beam", "slash", "crystals"];
   const everySpell = EDITIONS.flatMap((ruleset) => [...PRESENTED_SPELLS, "unlisted-spell"].map((spell) => ({ ruleset, spell })));
 
   it.each(everySpell)("$spell у $ruleset видно без польоту, удару й відповіді на влучання (денне сяйво — не удар)", ({ ruleset, spell }) => {
     const shown = findPresentation({ ...cast, ruleset, spell });
     expectComplete(shown);
-    expect(shown.steps.filter((step) => (STRIKES.includes(step.kind) && !(step.kind === "slash" && step.form === "sun")) || "when" in step)).toEqual([]);
-    expect(shown.sounds.filter((sound) => "when" in sound)).toEqual([]);
+    expect(shown.steps.filter((step) => (STRIKES.includes(step.kind) && !(step.kind === "slash" && step.form === "sun")) || ("when" in step && step.when !== undefined))).toEqual([]);
+    expect(shown.sounds.filter((sound) => "when" in sound && sound.when !== undefined)).toEqual([]);
+  });
+
+  it("крок із when: undefined стається завжди, тож лишається: заклинач справді зникає", () => {
+    const shown = findPresentation({ ...cast, ruleset: "RULES_2014", spell: "vanish-to-the-space-between-worlds" });
+    expect(shown.steps.filter((step) => step.kind === "react" && step.motion === "vanish")).toHaveLength(1);
   });
 
   it.each(["shield", "invisibility", "misty-step", "counterspell"])("%s без спалаху", (spell) => {

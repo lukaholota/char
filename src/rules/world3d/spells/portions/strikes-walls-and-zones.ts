@@ -1,4 +1,4 @@
-import { burst, buildFan, buildShot, buildZone, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind, drape, overgrow, fume, pour } from "../presentation-parts";
+import { burst, buildFan, buildShot, buildZone, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind, overgrow, fume, pour } from "../presentation-parts";
 import type { EffectPresentation } from "../effect-steps";
 
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
@@ -6,10 +6,11 @@ const WATER = paint("#e4f3f6", "#2b7f9f", "#17566f", "#0b2836");
 const GALE = paint("#f4fbff", "#9fd0e8", "#7f9c33", "#8a6a2a");
 const BARRAGE = paint("#dce2ea", "#7c8898", "#4c5666", "#1a212c");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
-const PATTERN = paint("#e0a020", "#b01458", "#0c7482", "#342498");
+const PATTERN = paint("#c0902c", "#96264e", "#1a6e74", "#43347e");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
 const MUSTARD = paint("#c9c6a6", "#868a60", "#5a5c3e", "#2e2b20");
 const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
+const SLIVER = paint("#6f8f5c", "#2f5222", "#1e3a16", "#0e1c0a");
 const WISP = paint("#ffffff", "#ffeea0", "#7fa6ff", "#1c2448");
 
 export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -55,11 +56,10 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     react("flinch", 0.5, 300, { at: 500 }),
   ]),
   "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
-    ...(["body", "edge", "dark"] as const).flatMap((tint, index) => [0, 260].map((late) =>
-      wind("rings", "center", 4, 1.3 - index * 0.15, 0.3, 3200 - late, { at: index * 120 + late, to: 0.4 + index * 0.25, turns: 0.2 + index * 0.05, tint, opensMs: 500 }))),
-    ...([["body", 0.25, 1.55], ["edge", 0.75, 1.45], ["dark", 1.25, 1.35]] as const).map(([tint, rise, around], index) =>
-      drape("cloth", "upright", "center", around * 1.7, 0.36, 3200 - index * 150, { at: index * 150, count: 3, bend: 1.7, rise, turn: index * 1.05, opacity: 0.95, tint, trim: "core" })),
-    react("freeze", 1, 3000, { at: 500 }),
+    wind("silk", "targets", 4, 0.9, 0.3, 4200, { to: 0.8, turns: 0.22, tint: "body", opensMs: 900 }),
+    wind("silk", "targets", 2, 1.15, 0.24, 4000, { at: 200, to: 0.6, turns: 0.2, tint: "edge", opensMs: 900 }),
+    wind("silk", "center", 3, 1.3, 0.3, 4200, { to: 0.7, turns: 0.2, tint: "core", opensMs: 900 }),
+    react("freeze", 1, 3200, { at: 800 }),
   ]),
   "sleet-storm": buildZone(SLEET, "frost-blast", [
     puff("pillar", "center", 1.8, 5400, 240, { from: "start", strength: 0.12, swirl: 0 }),
@@ -70,13 +70,12 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     fume("center", null, 2.1, 5800, { form: "seethe", opensMs: 1500, strength: 1.1 }),
     react("shake", 0.35, 1200, { at: 1500 }),
   ]),
-  "poison-needle": buildShot(VENOM, fly("straight", "shaft", 0.04, 280, 30), "arrow-loose", [
-    onHit(prop("thorn", "metal", "targets", "chest", 1.1, 2400, { radius: 0.3, points: "in", opensMs: 120, ends: "break", tint: "core", trim: "edge", glow: 0.35 })),
-    onHit({ kind: "slash", from: "impact", at: 0, lasts: 500, form: "thrust", size: 0.32 }),
-    onHit(puff("murk", "targets", 0.22, 1400, 300, { at: 500, strength: 0.8, swirl: 0 })),
-    onHit(overgrow("veins", "body", 0.22, 1950, { at: 250, course: "spots", glow: 0.5 })),
-    onHit(toss("grain", "targets", "ball", 3, 0.7, 0.22, { lasts: 3400, pull: 0, tint: "dark" })),
-    onHit(react("flinch", 0.6, 300)),
+  "poison-needle": buildShot(SLIVER, [fly("straight", "shaft", 0.024, 160, 11, { minMs: 420 })], "arrow-loose", [
+    onHit(prop("pointer", "metal", "targets", "body", 0.65, 3400, { points: "in", radius: 0.32, turn: -0.8, lift: 0.45, opensMs: 60, tint: "dark", trim: "core", glow: 0 })),
+    onHit(react("flinch", 0.45, 300)),
+    onHit(overgrow("veins", "body", 0.34, 3200, { at: 150, glow: 0, course: "down", opensMs: 1200 })),
+    onHit(pour("runs", "targets", 2, 0.04, 2600, { at: 500, on: "body", clear: 0.1, opensMs: 1200 })),
+    onHit(react("shake", 0.45, 1600, { at: 900 })),
   ], [say("pierce-hit", "targets", 0.7, { when: "hit" })]),
   "starry-wisp": buildShot(WISP, fly("arc", "orb", 0.17, 620, 15, { maxMs: 700 }), "missile-note", [
     onHit(prop("star", "glass", "targets", "chest", 0.7, 3400, { motion: "swing", opensMs: 200, ends: "break", tint: "body", trim: "core", glow: 0.7 })),

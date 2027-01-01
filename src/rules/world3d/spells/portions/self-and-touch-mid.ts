@@ -1,58 +1,56 @@
-import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep } from "../effect-steps";
+import { burst, fume, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, lick, overgrow, react, double, grow, prop, rift, thread, plate, pour, wind, inscribe, limb } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
-const sign = (form: FigureStep["form"], stands: FigureStep["stands"], size: number, lasts: number, more: Partial<FigureStep> = {}) => figure(form, "source", size, lasts, { stands, ...more });
-const mark = (form: FigureStep["form"], stands: FigureStep["stands"], size: number, lasts: number, more: Partial<FigureStep> = {}) => figure(form, "targets", size, lasts, { stands, ...more });
 
 export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "banishing-smite": stage("body", paint("#f8f0ff", "#b48cff", "#5a2aa8", "#0e0620"), [say("blade-swing", "source", 0.45), say("mist-in", "targets", 0.55, { at: 800 })], [
-    sign("sword", "chest", 0.7, 1600, { motion: "swing", shift: [-0.7, 0] }),
-    { kind: "seam", from: "impact", at: 400, lasts: 1800 },
-    later(600, sign("door", "floor", 0.95, 2300, { motion: "close", shift: [1.7, 0], tint: "body" })),
-    ...([[0.7, 0.2, 500], [0.48, 0.95, 850], [0.28, 1.7, 1200]] as const).map(([size, side, at]) => later(at, sign("person", "chest", size, size < 0.3 ? 1000 : 450, { shift: [side, 0], tint: "core" }))),
-    burst("targets", "inward", 40, 2, { at: 1200, lasts: 1200, pull: 0, size: 0.03, tint: "core" }),
+  "banishing-smite": stage("aura", paint("#fff8e0", "#e6cc94", "#b08c40", "#2c2210"), [say("blade-swing", "source", 0.45), say("mist-in", "targets", 0.55, { at: 800 })], [
+    prop("sword", "metal", "targets", "chest", 1.2, 1300, { motion: "swing", opensMs: 200, tint: "body", trim: "dark", glow: 0.1 }),
+    react("flinch", 0.6, 300, { at: 600 }),
+    { ...rift("slit", "light", "targets", 0.9, 2.4, 2600, { at: 500, opensMs: 350, glow: 1.3 }), onWall: -0.7 },
+    react("vanish", 1, 2200, { at: 900, course: "up" }),
+    toss("grain", "targets", "rise", 34, 1.1, 0.028, { at: 900, lasts: 1300, tint: "body" }),
   ]),
   commune: stage("aura", paint("#fffaf0", "#ffd878", "#e0a03c", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
     puff("shaft", "source", 1.4, 4400, 300, { form: "triad", tall: 7, strength: 3.6, swirl: 0 }),
     ...[100, 700, 1300].map((at) => later(at, lightUp("source", 1.6, 4, 520))),
   ]),
-  "commune-with-nature": stage("aura", paint("#efffc8", "#9cc44c", "#7a5a26", "#241c0c"), [say("step-grass", "source", 0.6), say("weave-hold", "source", 0.4, { at: 600 })], [
+  "commune-with-nature": stage("aura", paint("#d8e0a8", "#5c7434", "#4a3a1c", "#1c1408"), [say("step-grass", "source", 0.6), say("weave-hold", "source", 0.4, { at: 600 })], [
     leave("roots", "source", 3.4, 4400, 900),
-    later(500, circle("sigil", "source", 2, 0, 3, 3000)),
-    later(700, sign("mountain", "floor", 0.55, 2900, { shift: [-1.3, 0.3] })),
-    later(950, sign("mountain", "floor", 0.36, 2700, { shift: [0.9, 1.3], tint: "core" })),
-    later(1200, sign("tree", "floor", 0.38, 2500, { shift: [1.3, -0.3] })),
+    thread("ground", "source", 9, 0.02, 3800, { radius: 1.4, sag: 0.12, opensMs: 1100, pulse: 1 }),
+    prop("shard", "stone", "source", "ground", 0.34, 3000, { at: 700, count: 7, radius: 1.2, motion: "open", opensMs: 800, ends: "break", tint: "edge", trim: "dark" }),
+    grow("shoot", "source", 36, 0.3, 1.4, 3200, { at: 500, sown: "patch", opensMs: 1000, glow: 0.2 }),
+    toss("leaf", "source", "swirl", 18, 1.2, 0.09, { at: 1200, lasts: 2200, pull: -0.2, tint: "body" }),
+    lightUp("source", 1.4, 4, 1200, { at: 900 }),
   ]),
   "contact-other-plane": stage("aura", paint("#cfc4f4", "#6a52b0", "#35226a", "#07040f"), [say("spirits-rise", "source", 0.5), say("mist-in", "source", 0.4, { at: 700 })], [
-    sign("rays", undefined, 2.4, 1100, { tint: "body" }),
-    later(500, sign("spiral", "face", 0.75, 2700, { motion: "close", shift: [0.75, 0] })),
-    later(900, sign("ear", "face", 0.34, 2200, { shift: [0.75, 0], tint: "core" })),
-    puff("murk", "source", 1, 2600, 600, { strength: 0.45, swirl: -0.6 }),
-    burst("source", "inward", 40, 1.2, { at: 500, lasts: 1800, pull: 0, tint: "edge" }),
+    rift("round", "void", "source", 1.2, 1.5, 3800, { aside: 1.15, rise: 0.8, turn: -0.35, opensMs: 1100, glow: 1.1 }),
+    wind("spiral", "source", 2, 0.55, 0.07, 3200, { at: 500, to: 1.15, turns: 0.9, tint: "body", opensMs: 1100 }),
+    { kind: "spirits", from: "impact", at: 700, lasts: 2600, count: 5 },
+    overgrow("veins", "body", 0.22, 2000, { place: "source", at: 1300, course: "down", opensMs: 800, glow: 0.8 }),
+    puff("murk", "source", 0.8, 2800, 600, { at: 600, strength: 0.25 }),
+    burst("source", "inward", 40, 1.2, { at: 500, lasts: 1800, pull: 0, tint: "core" }),
   ]),
-  "dispel-evil-and-good": stage("boon", paint("#ffffff", "#fff0b0", "#d8ac48", "#2c2034"), [say("radiant-hit", "source", 0.5, { at: 500 }), say("shield-glass", "source", 0.4)], [
-    sign("person", "floor", 1.15, 1700, { motion: "shatter", tint: "edge" }),
-    later(600, toss("shard", "source", "ball", 30, 3.4, 0.11, { tint: "dark", lasts: 1200, pull: 2 })),
-    later(600, puff("glow", "source", 1.4, 900, 500, { swirl: 0, strength: 0.18 })),
-    later(600, leave("ring", "source", 2.6, 1500, 600)),
-    later(600, lightUp("source", 1.3, 4, 500)),
-    later(1100, sign("star", "overhead", 0.4, 1800)),
+  "dispel-evil-and-good": stage("aura", paint("#ffffff", "#fff0b0", "#d8ac48", "#2c2034"), [say("radiant-hit", "source", 0.5, { at: 500 }), say("shield-glass", "source", 0.4)], [
+    double("shadow", "source", "split", [0.9, -0.5, 0.15], 2300, { at: 500, opensMs: 1300, glow: 0.6 }),
+    burst("source", "inward", 40, 2, { lasts: 600, pull: 0, tint: "core" }),
+    lightUp("source", 1.6, 4, 700, { at: 500 }),
+    burst("source", "ball", 30, 2.6, { at: 700, tint: "body" }),
   ]),
-  divination: stage("aura", paint("#fff4d0", "#d4b478", "#8a6c3a", "#342812"), [say("step-gravel", "source", 0.5), say("arcane-gather", "source", 0.4, { at: 600 })], [
-    leave("dust", "source", 1.8, 3200),
-    toss("grain", "source", "rise", 90, 1.1, 0.05, { lasts: 1900, pull: -0.2, tint: "body" }),
-    later(700, sign("mask", "face", 0.55, 1900, { shift: [0.85, 0.2], tint: "core" })),
-    later(700, puff("mist", "source", 1.1, 1700, 300, { strength: 0.3 })),
+  divination: stage("aura", paint("#ffe9c0", "#f4deb0", "#c8a870", "#7a6448"), [say("step-gravel", "source", 0.5), say("arcane-gather", "source", 0.4, { at: 600 })], [
+    prop("jug", "metal", "center", "ground", 0.3, 5200, { radius: 1.4, turn: 2.19, tint: "edge", trim: "dark" }),
+    limb("vision", "smoke", "center", 3, 5000, { at: 300, opensMs: 1900, aside: 1.15, ahead: -0.8, glow: 0.9 }),
+    fume("center", 1.3, 0.3, 4600, { form: "creep", strength: 0.5 }),
+    lightUp("center", 0.8, 2, 900, { at: 1500 }),
   ]),
-  "fire-shield": stage("ward", paint("#fff2c8", "#ff7a1c", "#54b8ff", "#2a1408"), [say("fire-gather", "source", 0.5), say("frost-gather", "source", 0.4, { at: 300 })], [
-    ...([["body", -1], ["edge", 1]] as const).flatMap(([tint, side]) => [
-      sign("flame", "face", 0.34, 650, { shift: [side * 1.3, 0], tint }),
-      later(450, sign("flame", "chest", 0.42, 2500, { shift: [side * 0.55, 0], tint })),
-    ]),
-    later(450, puff("fire", "source", 0.75, 2200, 300, { strength: 0.35 })),
-    later(450, { ...circle("wrap", "source", 0.55, 0, 2, 2200) }),
+  "fire-shield": stage("ward", paint("#fff0c2", "#ff7a1c", "#c22a06", "#1b1512"), [say("fire-gather", "source", 0.6)], [
+    burst("source", "inward", 40, 2, { lasts: 600, pull: 0, size: 0.05 }),
+    ...(["feet", "body", "shoulders"] as const).map((on, index) => later(450 + index * 100, lick("bright", "source", 24, 0.26, 0.34, 2600 - index * 100, { on }))),
+    ...[600, 1500].map((at) => burst("source", "rise", 26, 0.7, { at, lasts: 1300, pull: -0.4, size: 0.022, tint: "core" })),
+    later(450, puff("fire", "source", 0.7, 2000, 400, { strength: 0.2 })),
+    later(500, leave("scorch", "source", 0.8, 2600)),
+    later(500, lightUp("source", 1.4, 4, 1800)),
   ]),
   "fount-of-moonlight": stage("aura", paint("#f8fcff", "#bcdcff", "#5c8ce0", "#1c2848"), [say("mist-out", "source", 0.45), say("step-puddle", "source", 0.5, { at: 500 })], [
     puff("shaft", "source", 0.5, 4200, 900, { form: "well", tall: 2.2, strength: 9, swirl: 0 }),
@@ -60,43 +58,35 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     burst("hand", "inward", 40, 0.5, { at: 700, lasts: 900, pull: 0, size: 0.012, tint: "body" }),
     puff("shaft", "hand", 0.15, 3300, 500, { at: 900, form: "well", tall: 0.55, strength: 20, glow: 0.4, swirl: 0 }), lightUp("hand", 1.1, 1.8, 3300, { at: 900 }),
   ]),
-  "guardian-of-nature": stage("body", paint("#f4ffc8", "#b8a03c", "#5c8a2c", "#241c0c"), [say("heavy-thump", "source", 0.5, { at: 300 }), say("spirits-rise", "source", 0.4)], [
-    leave("roots", "source", 1.6, 3200),
-    sign("tree", "floor", 1.25, 2900, { shift: [0, -0.5] }),
-    later(500, sign("horns", "overhead", 0.42, 2400, { tint: "core" })),
-    later(800, sign("paw", "chest", 0.28, 2100, { shift: [-0.6, 0], tint: "core" })),
-    later(800, sign("paw", "chest", 0.28, 2100, { shift: [0.6, 0], tint: "core" })),
-    { kind: "veil", from: "impact", at: 0, lasts: 2800, coat: "rime" },
+  "guardian-of-nature": stage("aura", paint("#f4ffc8", "#b8a03c", "#5c8a2c", "#241c0c"), [say("heavy-thump", "source", 0.5, { at: 300 }), say("spirits-rise", "source", 0.4)], [
+    puff("mist", "source", 1, 2900, 600, { strength: 0.12, swirl: 1.5 }),
+    react("shake", 0.3, 700, { at: 700 }),
+    lightUp("source", 1.4, 3, 500, { at: 1200 }),
   ]),
   "legend-lore": stage("aura", paint("#fff4d8", "#dcb876", "#8e6a32", "#362612"), [say("veil-fall", "source", 0.45), say("weave-hum", "source", 0.4, { at: 500 })], [
-    sign("gem", "floor", 0.3, 3400, { shift: [0, 0.9], tint: "core" }),
-    ...([["tower", -1.3, 0.2], ["crown", -0.45, 1.5], ["sword", 0.55, 1.5], ["ship", 1.35, 0.2]] as const).map(([form, side, ahead], index) =>
-      later(200 + index * 350, sign(form === "ship" ? "anchor" : form, "chest", 0.36, 2300, { motion: "turn", shift: [side, ahead] }))),
-    toss("card", "source", "swirl", 16, 2.2, 0.13, { lasts: 2800, pull: 0, tint: "body" }),
+    prop("page", "paper", "source", "body", 0.3, 3400, { count: 7, radius: 0.85, tall: 1.1, turns: 0.22, points: "along", opensMs: 700, ends: "break", tint: "core", trim: "edge", glow: 0.25 }),
+    prop("page", "paper", "source", "body", 0.36, 3000, { at: 400, count: 4, radius: 1.2, tall: 0.6, turns: -0.16, isCrossed: true, points: "along", opensMs: 700, ends: "break", tint: "body", trim: "dark", glow: 0.15 }),
+    leave("dust", "source", 1.6, 3400),
+    { kind: "spirits", from: "impact", at: 600, lasts: 2600, count: 4 },
+    burst("source", "rise", 30, 0.7, { at: 500, lasts: 2400, pull: -0.3, size: 0.02, tint: "core" }),
+    lightUp("source", 1.3, 3, 900, { at: 700 }),
   ]),
-  "locate-creature": stage("aura", paint("#fff2e8", "#ff7c54", "#c03c2c", "#2c100c"), [200, 700, 1200].map((at) => say("step-stone", "source", 0.55, { at })), [
-    sign("footprints", "ground", 0.55, 2800),
-    sign("compass", "overhead", 0.36, 2800, { tint: "core" }),
-    ...[0, 1, 2].flatMap((index) => [
-      later(200 + index * 500, sign("arrow", "chest", 0.3 + index * 0.06, 1500, { shift: [0.7 + index * 0.6, 0], tint: "body" })),
-      later(200 + index * 500, circle("sigil", "source", 0.7 + index * 0.4, 0, 1, 500)),
-    ]),
+  "locate-creature": stage("aura", paint("#f2fcff", "#7cd0e8", "#2c6c8c", "#0c2430"), [200, 700, 1200].map((at) => say("step-stone", "source", 0.55, { at })), [
+    ...[-0.7, -1.3, -1.9, -2.5, -3.1].map((around, index) => inscribe("paw", "burnt", "source", 0.16, 3400 - index * 250, { at: index * 250, around, drawMs: 150, lightsMs: 160, glow: 1 })),
+    inscribe("paw", "burnt", "source", 0.4, 1600, { at: 1400, around: -3.8, drawMs: 200, lightsMs: 200, glow: 1 }),
+    lightUp("source", 1.4, 4, 500, { at: 1700 }),
   ]),
-  mislead: stage("body", paint("#f6f2ff", "#bcaaf0", "#6e58bc", "#1a1236"), [say("veil-fall", "source", 0.55), say("step-wood", "source", 0.45, { at: 900 })], [
-    { kind: "veil", from: "impact", at: 0, lasts: 3000 },
-    sign("person", "floor", 0.95, 3200, { tint: "edge" }),
-    ...([[0.8, 300, 550], [1.55, 750, 550], [2.3, 1200, 2000]] as const).flatMap(([side, at, lasts]) => [
-      later(at, sign("person", "floor", 0.95, lasts, { shift: [side, 0], tint: "core" })),
-      later(at, sign("footprints", "ground", 0.3, 3200 - at, { shift: [side, -0.35], tint: "core" })),
-    ]),
+  mislead: stage("aura", paint("#f6f2ff", "#bcaaf0", "#6e58bc", "#1a1236"), [say("veil-fall", "source", 0.55), say("step-wood", "source", 0.45, { at: 900 })], [
+    { kind: "veil", from: "impact", at: 0, lasts: 3200 },
+    double("ghost", "source", "split", [0, 0, 0], 3200, { pose: "still", opensMs: 200, glow: 1 }),
+    double("solid", "source", "split", [1.6, 0.2, 0], 3000, { at: 350, opensMs: 1500, glow: 0.2 }),
+    leave("dust", "source", 1.1, 2200),
   ]),
-  scrying: stage("aura", paint("#eafcff", "#56cce8", "#1c6cac", "#081e32"), [say("step-puddle", "source", 0.45), say("shield-glass", "source", 0.35, { at: 1300 })], [
-    leave("pool", "source", 1.7, 3600, 700),
-    puff("mist", "source", 0.9, 1300, 200, { strength: 0.55 }),
-    sign("bubble", "overhead", 0.95, 1100, { tint: "body" }),
-    later(700, sign("bubble", "overhead", 0.7, 1100, { tint: "body" })),
-    later(1400, sign("bubble", "overhead", 0.55, 2000, { tint: "core" })),
-    later(1600, sign("eye", "overhead", 0.3, 1800, { tint: "core" })),
+  scrying: stage("aura", paint("#cfe4ee", "#1c5470", "#123450", "#04101c"), [say("step-puddle", "source", 0.45), say("shield-glass", "source", 0.35, { at: 1300 })], [
+    pour("pool", "source", 1, 0.55, 3400, { opensMs: 900, clear: 0.15, glow: 0.2 }),
+    puff("mist", "source", 0.6, 1500, 200, { strength: 0.2 }),
+    burst("source", "rise", 16, 0.6, { at: 900, lasts: 2000, pull: -0.3, size: 0.018, tint: "core" }),
+    lightUp("source", 1.2, 3, 500, { at: 1400 }),
   ]),
   "shadow-of-moil": stage("body", paint("#c8a0ff", "#3a1c58", "#8c3cd4", "#05020a"), [say("necrotic-hit", "source", 0.45), say("fire-embers", "source", 0.45, { at: 400 })], [
     drape("murk", "upright", "source", 3.6, 2.5, 3400, { motion: "rise", bend: 6.28, opacity: 0.8, tint: "dark" }),
@@ -104,81 +94,77 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     burst("source", "rise", 60, 1, { lasts: 2800, pull: -0.4, size: 0.04, tint: "edge" }),
     leave("scorch", "source", 1.2, 3200),
   ]),
-  "staggering-smite": stage("body", paint("#ffe8fc", "#e462cc", "#84228e", "#220830"), [say("blade-swing", "source", 0.45), say("psychic-hit", "source", 0.55, { at: 500 })], [
-    sign("sword", "chest", 0.62, 2500, { motion: "swing" }),
-    ...[1, 2].flatMap((step) => [-1, 1].map((side) =>
-      later(350 + step * 250, sign("sword", "chest", 0.62 - step * 0.09, 1900 - step * 200, { motion: "swing", shift: [side * step * 0.55, 0], tint: step === 1 ? "body" : "edge" })))),
-    later(600, leave("ring", "source", 2.2, 1200)),
+  "staggering-smite": stage("aura", paint("#fff4ec", "#c898a0", "#7c4c60", "#221018"), [say("blade-swing", "source", 0.45), say("psychic-hit", "source", 0.55, { at: 500 })], [
+    prop("sword", "metal", "targets", "chest", 1.15, 1100, { motion: "swing", opensMs: 200, tint: "body", trim: "dark", glow: 0.1 }),
+    ...[-1, 1].map((side) => double("ghost", "targets", "split", [side * 0.8, 0, 0], 1900, { at: 500, opensMs: 1400, glow: 0.9, spirit: "echo" })),
+    burst("targets", "ball", 50, 3, { at: 500, lasts: 600, size: 0.035, tint: "core" }),
+    react("flinch", 0.8, 300, { at: 500 }),
   ]),
   "tree-stride": stage("step", paint("#f2ffd4", "#92b446", "#6e4c20", "#221606"), [say("step-wood", "source", 0.55), say("step-wood", "source", 0.55, { at: 1500 }), say("weave-hum", "source", 0.35)], [
-    sign("tree", "floor", 0.85, 2700, { shift: [-1.5, 0.3] }),
-    later(1200, sign("tree", "floor", 0.85, 2200, { shift: [1.5, 0.3], tint: "core" })),
-    ...[-0.75, 0, 0.75].map((side, index) => later(400 + index * 350, sign("footprints", "ground", 0.34, 1800, { shift: [side, 0.3], tint: "core" }))),
-    later(1500, toss("leaf", "source", "ball", 30, 2.2, 0.12, { lasts: 1500 })),
+    leave("roots", "source", 2.4, 3600, 700),
+    overgrow("whole", "body", 0.35, 2600, { place: "source", matter: "bark", course: "up", opensMs: 900, glow: 0.2 }),
+    rift("arch", "void", "source", 0.9, 2.1, 1900, { aside: -1.3, turn: 0.35, opensMs: 600, glow: 0.7 }),
+    rift("arch", "light", "source", 0.9, 2.1, 1800, { at: 1400, aside: 1.3, turn: -0.35, opensMs: 500, glow: 1.1 }),
+    grow("shoot", "source", 20, 0.55, 1.5, 3200, { opensMs: 900, glow: 0.2 }),
+    thread("ground", "source", 6, 0.022, 2800, { radius: 1.3, sag: 0.15, opensMs: 800 }),
+    toss("leaf", "source", "swirl", 30, 1.6, 0.11, { at: 1300, lasts: 1600, pull: 0, tint: "body" }),
   ]),
-  contagion: stage("curse", paint("#eeffa0", "#8cb42c", "#6a3a78", "#161e08"), [say("necrotic-hit", "targets", 0.65, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
-    ...([["chest", -0.55, 0.22], ["face", 0.42, 0.17], ["chest", 0.62, 0.28], ["floor", -0.45, 0.2], ["overhead", -0.15, 0.18]] as const).map(([stands, side, size], index) =>
-      onHit(later(index * 220, mark("star", stands, size, 2800 - index * 200, { shift: [side, 0], tint: "core" })))),
-    onHit(later(900, { kind: "weave", from: "impact", at: 0, lasts: 1900 })),
-    onHit(puff("murk", "targets", 0.6, 2600, 500, { strength: 0.3 })),
+  contagion: stage("curse", paint("#e8f0a0", "#8cb42c", "#76782e", "#342e10"), [say("necrotic-hit", "targets", 0.65, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
+    onHit(overgrow("islands", "body", 0.35, 2600, { opensMs: 1500, glow: 0.8 })),
+    onHit(overgrow("veins", "body", 0.4, 1900, { at: 800, opensMs: 1100, glow: 0.7 })),
+    onHit(react("flinch", 0.5)),
+    onHit(puff("murk", "targets", 0.45, 2600, 500, { strength: 0.15 })),
     onHit(leave("slick", "targets", 0.9, 2600)),
     burst("targets", "fan", 12, 2.4, { lasts: 400, tint: "edge", when: "miss" }),
   ]),
   "death-ward": stage("boon", paint("#fffbe4", "#ffd458", "#c23c28", "#38120e"), [say("weave-cut", "targets", 0.45), say("weave-hold", "targets", 0.6, { at: 900 })], [
-    mark("needle", "face", 0.34, 1100, { motion: "swing", shift: [-0.45, 0], tint: "core" }),
-    { kind: "seam", from: "impact", at: 200, lasts: 1900 },
-    later(1000, mark("knot", "chest", 0.45, 2300, { motion: "close" })),
-    later(1000, lightUp("targets", 2, 4, 500)),
-    later(1000, circle("wrap", "targets", 0.45, 0, 1, 1900)),
+    double("ghost", "targets", "join", [0, -0.6, 0.35], 2800, { spirit: "soul", opensMs: 1900, size: 1.15, glow: 0.7 }),
+    ...[-0.22, 0.22].map((aside) => limb("palm", "spirit", "targets", 0.4, 2600, { at: 200, rise: 1.3, aside, ahead: -0.05, opensMs: 800, glow: 0.5 })),
+    lightUp("targets", 1.8, 4, 600, { at: 1900 }),
   ]),
-  "forced-evolution": stage("boon", paint("#f6e8ff", "#c47cf2", "#2cc4a8", "#180e28"), [say("ice-settle", "targets", 0.55), say("frost-blast", "targets", 0.4, { at: 1200 })], [
-    ...([["floor", -0.6], ["chest", 0], ["floor", 0.6]] as const).map(([stands, side]) => mark("gem", stands, 0.34, 1900, { motion: "shatter", shift: [side, 0] })),
-    later(1400, mark("snowflake", "overhead", 0.55, 2000, { motion: "close", tint: "edge" })),
-    later(1400, mark("mountain", "floor", 0.6, 2000, { motion: "rise", tint: "edge" })),
-    { kind: "veil", from: "impact", at: 1400, lasts: 1500, coat: "rime" },
-    later(1000, toss("shard", "targets", "ball", 26, 2.6, 0.1, { lasts: 1200, pull: 3, tint: "core" })),
+  "forced-evolution": stage("boon", paint("#f4fffc", "#70d0bc", "#2c7c88", "#102026"), [say("ice-settle", "targets", 0.55), say("frost-blast", "targets", 0.4, { at: 1400 })], [
+    plate("bark", "bone", "targets", 3200, { opensMs: 1300, tint: "dark", trim: "edge", glow: 0.15 }),
+    burst("targets", "inward", 24, 2, { at: 1000, lasts: 700, pull: 0, tint: "body" }),
+    react("shake", 0.5, 600, { at: 1300 }),
+    lightUp("targets", 1.8, 4, 500, { at: 1600 }),
   ]),
   "freedom-of-movement": stage("boon", paint("#f2fcff", "#8cd8ff", "#3880c4", "#0e2234"), [say("weave-cut", "targets", 0.55, { at: 900 }), say("step-metal", "targets", 0.5, { at: 1400 })], [
-    mark("shackles", "chest", 0.55, 2600, { motion: "shatter" }),
-    ...[-0.6, 0.6].map((side, index) => later(1100 + index * 150, mark("chain", "floor", 0.3, 1900, { motion: "drop", shift: [side, 0.2], tint: "edge" }))),
-    later(1100, leave("blown", "targets", 1.5, 1700)),
-    later(1100, burst("targets", "rise", 30, 1.6, { lasts: 1400, pull: -0.6, tint: "core" })),
+    thread("rings", "targets", 3, 0.014, 1500, { radius: 0.26, opensMs: 400, glow: 0.15, snaps: true }),
+    plate("clamps", "metal", "targets", 1800, { opensMs: 500, ends: "break", tint: "body", trim: "core", glow: 0.1 }),
+    later(1350, toss("shard", "targets", "fan", 18, 1.2, 0.07, { lasts: 1200, pull: 8, tint: "edge" })),
+    later(1500, lightUp("targets", 1.4, 3, 400)),
+    later(1700, burst("targets", "rise", 20, 1.6, { lasts: 1200, pull: -0.6, tint: "core" })),
   ]),
   "greater-restoration": stage("boon", paint("#ffffff", "#d4f4ff", "#94b4dc", "#1c1426"), [say("shield-glass", "targets", 0.55), say("radiant-hit", "targets", 0.55, { at: 900 })], [
-    puff("murk", "targets", 0.6, 700, 150, { strength: 0.7 }),
-    ...([-0.65, 0.65] as const).map((side) => later(400, mark("gem", "chest", 0.38, 1900, { motion: "shatter", shift: [side, 0], tint: "core" }))),
-    { kind: "veil", from: "impact", at: 900, lasts: 2200, coat: "rime" },
-    later(800, toss("shard", "targets", "ball", 40, 3.6, 0.13, { tint: "dark", lasts: 1400, pull: 3 })),
-    later(900, mark("gem", "overhead", 0.55, 2100)),
-    later(800, lightUp("targets", 2.8, 6, 700)),
-    later(900, leave("light", "targets", 1.2, 2100)),
+    plate("armour", "stone", "targets", 1800, { opensMs: 500, tint: "edge", trim: "body", ends: "break" }),
+    prop("shard", "glass", "targets", "body", 0.22, 2600, { at: 600, count: 5, radius: 0.7, turns: 0.45, motion: "close", opensMs: 600, tint: "core", trim: "body", glow: 0.7 }),
+    prop("shard", "glass", "targets", "body", 0.3, 1500, { at: 1500, count: 3, radius: 0.55, motion: "spread", opensMs: 300, tint: "core", trim: "body", glow: 0.9 }),
+    later(1600, lightUp("targets", 2.8, 6, 800)),
   ]),
   "horrific-transformation": stage("boon", paint("#e4c8ff", "#7a3c9c", "#b02c48", "#09040e"), [say("psychic-hit", "targets", 0.5), say("wound-thud", "targets", 0.5, { at: 800 })], [
-    leave("slick", "targets", 1.5, 3400, 1200),
-    { kind: "veil", from: "impact", at: 200, lasts: 2200 },
-    later(600, mark("claw", "ground", 1.25, 2600)),
-    later(900, mark("horns", "overhead", 0.6, 2300)),
-    puff("murk", "targets", 1, 2800, 900, { strength: 0.6, swirl: -1 }),
+    double("ghost", "targets", "join", [1.1, 0, 0], 1600, { size: 1.18, opensMs: 1000, glow: 0.8 }),
+    overgrow("veins", "body", 0.35, 2400, { at: 800, opensMs: 900, glow: 0.8 }),
+    double("shadow", "targets", "loom", [0, -0.95, 0], 2100, { at: 1400, size: 1.25, opensMs: 900, glow: 0.6 }),
+    react("shake", 0.5, 1200, { at: 800 }),
+    puff("murk", "targets", 0.6, 2400, 900, { strength: 0.35, swirl: -1 }),
   ]),
-  reincarnate: stage("boon", paint("#f8ffe2", "#a4e45c", "#e4a43c", "#1c300e"), [say("spirits-rise", "targets", 0.55), say("heal-breath", "targets", 0.55, { at: 1100 })], [
-    mark("sprout", "floor", 0.55, 2900, { shift: [-0.8, 0] }),
-    { kind: "veil", from: "impact", at: 300, lasts: 2600 },
-    later(900, mark("person", "floor", 1.05, 2300, { tint: "core" })),
-    later(300, circle("wrap", "targets", 0.55, 0, 4, 2400)),
-    toss("leaf", "targets", "rise", 44, 1.2, 0.12, { lasts: 2600, pull: -0.4 }),
-    later(1200, mark("bird", "overhead", 0.45, 1900, { tint: "core" })),
+  reincarnate: stage("boon", paint("#e8f0d0", "#557436", "#c89440", "#1c300e"), [say("spirits-rise", "targets", 0.55), say("heal-breath", "targets", 0.55, { at: 1100 })], [
+    double("shadow", "targets", "lie", [-0.95, 0.2, 0], 3600, { pose: "still", opensMs: 800, glow: 0.3 }),
+    double("ghost", "targets", "stand", [0, 0, 0], 2600, { at: 900, opensMs: 1500, glow: 1 }),
+    grow("shoot", "targets", 12, 0.35, 0.8, 3000, { at: 300, sown: "patch" }),
+    toss("leaf", "targets", "rise", 11, 1.2, 0.08, { lasts: 2600, pull: -0.4, tint: "body" }),
     leave("roots", "targets", 1.3, 3200),
   ]),
-  "skill-empowerment": stage("boon", paint("#fff0dc", "#eca452", "#a25c20", "#2e1e0c"), [say("step-metal", "targets", 0.4), say("arcane-gather", "targets", 0.45, { at: 700 })], [
-    ...([["floor", -0.85], ["chest", -0.5], ["face", -0.05]] as const).map(([stands, side], index) =>
-      later(index * 250, mark("hammer", stands, 0.26, 900, { shift: [side, 0], tint: "body" }))),
-    later(750, mark("hammer", "overhead", 0.46, 2300, { motion: "swing" })),
-    later(900, mark("gear", "chest", 0.36, 2100, { motion: "turn", shift: [0.65, 0], tint: "core" })),
-    later(900, burst("targets", "ball", 26, 2.4, { lasts: 700, tint: "core" })),
+  "skill-empowerment": stage("boon", paint("#f4f0ff", "#9c8cf0", "#4c3ca0", "#181030"), [say("step-metal", "targets", 0.4), say("arcane-gather", "targets", 0.45, { at: 700 })], [
+    ...[-0.65, 0.65].map((aside) => double("ghost", "targets", "join", [aside, 0, 0.05], 2600, { spirit: "echo", count: 2, opensMs: 1900, glow: 1 })),
+    burst("targets", "inward", 26, 1.2, { at: 1500, lasts: 700, pull: 0, size: 0.02, tint: "core" }),
+    lightUp("targets", 1.6, 3, 500, { at: 1600 }),
   ]),
-  stoneskin: stage("boon", paint("#fbfbf2", "#aaaa9a", "#6c6c5c", "#28281e"), [say("step-stone", "targets", 0.55), say("ice-settle", "targets", 0.4, { at: 600 })], [
-    drape("rock", "upright", "targets", 0.7, 1.55, 3200, { motion: "close", count: 5, radius: 0.5, opacity: 0.88, trim: "core" }),
-    ...([["chest", -0.35], ["face", 0.25], ["floor", 0.4], ["overhead", -0.2]] as const).map(([stands, side], index) => later(500 + index * 350, mark("glint", stands, 0.3, 900, { shift: [side, 0], tint: "core" }))),
+  stoneskin: stage("boon", paint("#ffffff", "#cbd4d8", "#b4bec2", "#6c767c"), [say("step-stone", "targets", 0.55), say("ice-settle", "targets", 0.4, { at: 600 })], [
+    overgrow("veins", "body", 0.6, 3200, { course: "up", opensMs: 800, glow: 1 }),
+    overgrow("whole", "body", 0.55, 2600, { at: 600, course: "up", opensMs: 1200, glow: 0.7, matter: "stone" }),
+    leave("dust", "targets", 1, 2600),
     burst("targets", "rise", 30, 0.6, { at: 600, lasts: 2000, pull: -0.2, size: 0.022, tint: "core" }),
+    later(200, toss("shard", "targets", "inward", 14, 1.6, 0.09, { lasts: 800, pull: 0, tint: "edge" })),
   ]),
 };

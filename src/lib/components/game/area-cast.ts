@@ -7,7 +7,7 @@ import { findPressedAction } from "@/lib/components/dice/roll-contexts";
 import { useDiceUIStore, type AimSpending, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { findSpellSaveDamage } from "@/rules/creature-save";
-import type { AreaShape } from "@/rules/game-areas";
+import type { AreaPlacement, AreaShape } from "@/rules/game-areas";
 import { findGameRollKind } from "@/rules/game-roll-target";
 import type { RollTargets } from "@/rules/map-target-picks";
 import { showRoomTab } from "@/components/games/room-tabs";
@@ -16,7 +16,8 @@ import { findOwnSheetPersId } from "./own-sheet-hero";
 import { findZoneForm } from "./zone-orders";
 
 export type CastArea = { name: string; shape: AreaShape; sizeFeet: number };
-export type AreaCast = { sessionId: number; roll: DiceRollContext; area: CastArea; isPlaced: boolean; spending?: AimSpending };
+/// show — закляття без кидка: замість кубиків стіл побачить його в поставленій зоні.
+export type AreaCast = { sessionId: number; roll: DiceRollContext; area: CastArea; isPlaced: boolean; spending?: AimSpending; show?: (area: AreaPlacement, targets: RollTargets) => void };
 
 const spellLists = new Map<string, Promise<AreaSpellList | null>>();
 const readyMapBoards = new Map<number, number>();
@@ -69,10 +70,23 @@ export async function startAreaCast({ spending, ...roll }: DiceRollContext): Pro
   const sessionId = findCastSessionId(roll);
   const area = sessionId === null ? null : await findCastArea(sessionId, roll);
   if (sessionId === null || !area) return false;
-  cancelAreaCast();
-  useAreaCastStore.setState({ cast: { sessionId, roll, area, isPlaced: false, spending } });
-  showMapForPicking();
+  openAreaCast({ sessionId, roll, area, isPlaced: false, spending });
   return true;
+}
+
+/// «Павутиння» чи «Туманна хмара» нічого не кидають, але місце на мапі в них є.
+export async function startShownAreaCast(engName: string, { spending, show }: Pick<AreaCast, "spending" | "show">): Promise<boolean> {
+  const sessionId = findMapRoomId({ needsGrid: true });
+  const area = sessionId === null ? null : await findListedArea(sessionId, engName);
+  if (sessionId === null || !area) return false;
+  openAreaCast({ sessionId, roll: { title: area.name, actions: [] }, area, isPlaced: false, spending, show });
+  return true;
+}
+
+function openAreaCast(cast: AreaCast) {
+  cancelAreaCast();
+  useAreaCastStore.setState({ cast });
+  showMapForPicking();
 }
 
 export const canCastOnArea = (roll: DiceRollContext) => findCastSessionId(roll) !== null;
@@ -97,9 +111,10 @@ async function findCastArea(sessionId: number, roll: DiceRollContext): Promise<C
   if (roll.targetArea) return { name: roll.targetArea.label, shape: roll.targetArea.shape, sizeFeet: roll.targetArea.sizeFeet };
   const engName = roll.targetSave?.spell?.engName;
   if (!engName) return null;
-  const listed = (await loadAreaSpells(sessionId))?.spells.find((spell) => spell.engName === engName);
-  return listed ?? (roll.worldCue ? findWorldArea(engName, roll.title) : null);
+  return (await findListedArea(sessionId, engName)) ?? (roll.worldCue ? findWorldArea(engName, roll.title) : null);
 }
+
+const findListedArea = async (sessionId: number, engName: string): Promise<CastArea | null> => (await loadAreaSpells(sessionId))?.spells.find((spell) => spell.engName === engName) ?? null;
 
 /// Стіни на пласкій мапі не мають форми, тож їх знає лише відкритий 3D-світ.
 function findWorldArea(engName: string, name: string): CastArea | null {
@@ -131,9 +146,11 @@ function takeAreaCast() {
   return cast?.spending;
 }
 
-/// Кидок шкоди чи ряткидка йде одразу: зону вже обрано, тож панель лише показує результат.
-export function castOnArea(cast: AreaCast, targets: RollTargets) {
+/// Кидок шкоди чи ряткидка йде одразу: зону вже обрано, тож панель лише показує результат. area — зона на пласкій мапі.
+export function castOnArea({ show, ...cast }: AreaCast, targets: RollTargets, area?: AreaPlacement) {
   keepAreaCast();
+  if (show && area) return show(area, targets);
+  const worldCue = cast.roll.worldCue && area ? { ...cast.roll.worldCue, area } : cast.roll.worldCue;
   const damage = findPressedAction(cast.roll)?.targetSave ? undefined : cast.roll.actions.find((action) => findGameRollKind(action) === "damage");
-  useDiceUIStore.getState().openRoll({ ...cast.roll, areaTargets: targets, ...(damage ? { autoRollKey: damage.key } : {}) });
+  useDiceUIStore.getState().openRoll({ ...cast.roll, ...(worldCue ? { worldCue } : {}), areaTargets: targets, ...(damage ? { autoRollKey: damage.key } : {}) });
 }

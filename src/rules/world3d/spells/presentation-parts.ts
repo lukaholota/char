@@ -1,4 +1,4 @@
-import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlashStep, FlightStep, GatherStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SparksStep, SwarmStep, SkinStep, TonguesStep, WashStep, SurfaceStep, BeastForm, BodyStep, DoubleStep, LimbForm, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep, VolumeLook } from "./effect-steps";
+import type { BreathStep, Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlashStep, FlightStep, GatherStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SparksStep, SwarmStep, SkinStep, TonguesStep, WashStep, SurfaceStep, BeastForm, BodyStep, DoubleStep, LimbForm, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep, VolumeLook } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
@@ -33,23 +33,23 @@ export const puff = (look: CloudLook | VolumeLook, place: CloudStep["place"], me
 export const leave = (look: WashStep["look"], place: WashStep["place"], meters: number | null, lasts: number, opensMs = 450): WashStep => ({ kind: "wash", from: "impact", at: 0, lasts, place, look, meters, opensMs });
 export const circle = (form: CirclesStep["form"], place: CirclesStep["place"], radius: number, corners: number, count: number, lasts: number): CirclesStep => ({ kind: "circles", from: "impact", at: 0, lasts, place, form, radius, corners, count });
 
-/// Наслідок удару на землі за видом шкоди: розлом і уламки. Лід має власні скалки, тож без уламків.
-const GROUND_BREAKERS: Readonly<Record<string, { cracks: boolean; debris: number }>> = {
-  FIRE: { cracks: true, debris: 1 }, LIGHTNING: { cracks: true, debris: 0.6 }, THUNDER: { cracks: true, debris: 1.3 },
-  FORCE: { cracks: true, debris: 0.8 }, COLD: { cracks: true, debris: 0 }, BLUDGEONING: { cracks: true, debris: 1 },
-  SLASHING: { cracks: false, debris: 0.5 }, PIERCING: { cracks: false, debris: 0.5 },
+/// Наслідок удару на землі за видом шкоди: слід і уламки. Холод не ламає каменю, а вкриває його інеєм.
+const GROUND_BREAKERS: Readonly<Record<string, { mark: "cracks" | "frost" | null; debris: number }>> = {
+  FIRE: { mark: "cracks", debris: 1 }, LIGHTNING: { mark: "cracks", debris: 0.6 }, THUNDER: { mark: "cracks", debris: 1.3 },
+  FORCE: { mark: "cracks", debris: 0.8 }, COLD: { mark: "frost", debris: 0 }, BLUDGEONING: { mark: "cracks", debris: 1 },
+  SLASHING: { mark: null, debris: 0.5 }, PIERCING: { mark: null, debris: 0.5 },
 };
 const DAMAGE_RECIPES: readonly EffectRecipe[] = ["projectile", "beam", "cone", "burst", "touch", "strike", "pillar"];
 export type GroundImpactFacts = { damageType: string | null; isSpell: boolean; hasVolume: boolean; isHealing: boolean };
 
-/// Зброя лише кришить: розлом лишають тільки чари.
+/// Зброя лише кришить: слід лишають тільки чари.
 export function listImpactLayers(recipe: EffectRecipe, { damageType, isSpell, hasVolume, isHealing }: GroundImpactFacts): EffectStep[] {
   const breaker = damageType && !isHealing && DAMAGE_RECIPES.includes(recipe) ? GROUND_BREAKERS[damageType] : undefined;
   if (!breaker) return [];
   const place = hasVolume ? "center" : "targets";
   const when = hasVolume ? {} : { when: "hit" as const };
   return [
-    ...(breaker.cracks && isSpell ? [{ ...leave("cracks", place, hasVolume ? null : 1.3, 3600, 140), ...when }] : []),
+    ...(breaker.mark && isSpell ? [{ ...leave(breaker.mark, place, hasVolume ? null : breaker.mark === "frost" ? 1.8 : 1.3, 3600, 140), ...when }] : []),
     ...(breaker.debris ? [burst(place, "ball", Math.round(breaker.debris * (hasVolume ? 24 : 10)), hasVolume ? 5 : 3.4, { lasts: 950, pull: 12, size: 0.09, tint: "dark", chip: "grain", ...when })] : []),
   ];
 }
@@ -213,6 +213,8 @@ export const shine = (place: CloudStep["place"], meters: number, tall: number, l
 ];
 /// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000), shake (400–2000) і vanish (600–4000: разом із розсипанням і поверненням).
 export const react = (motion: ReactStep["motion"], strength: number, lasts = 300, more: Partial<ReactStep> = {}): ReactStep => ({ kind: "react", from: "impact", at: 0, lasts, place: "targets", motion, strength, when: "hit", ...more });
+/// Видимий подих: meters 0.3–1 (для across — висота дуги), lasts 500–1200 на один.
+export const breath = (place: BreathStep["place"], course: BreathStep["course"], meters: number, lasts: number, more: Partial<BreathStep> = {}): BreathStep => ({ kind: "breath", from: "impact", at: 0, lasts, place, course, meters, breaths: 1, gapMs: 0, ...more });
 /// Іскра від цілі в долоню. crossings 1–5 (непарне — закінчується в долоні), metersPerSecond 4–30, maxMs до 1000 на один переліт.
 export const flyBack = (path: FlightStep["path"], head: "flame" | "dart" | "void", width: number, tailMs: number, metersPerSecond: number, crossings = 1, more: Partial<FlightStep> = {}): FlightStep => fly(path, head, width, tailMs, metersPerSecond, { course: "back", crossings, when: "hit", maxMs: 900, ...more });
 

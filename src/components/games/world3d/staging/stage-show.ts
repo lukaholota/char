@@ -15,7 +15,7 @@ import { ALL_IMPACT_LAYERS, applyImpact, findImpact, type ImpactFacts } from "./
 import type { FloatText } from "./float-text";
 
 export type Aimed = { target: BeatTarget; actor: CrewActor };
-export type Plan = { beat: Beat; attacker: CrewActor | null; aimed: Aimed[]; ruleset: Ruleset; isFollowUp: boolean };
+export type Plan = { beat: Beat; attacker: CrewActor | null; aimed: Aimed[]; ruleset: Ruleset; isFollowUp: boolean; isAddedStrike: boolean };
 
 const HEAD_GAP = 0.45;
 /// Один повільний кадр: захист, якому бракує лише його, рушає разом із замахом.
@@ -73,8 +73,8 @@ export class StageShow {
   }
 
   private swing(): number {
-    const { attacker, isFollowUp, beat, aimed } = this.plan;
-    if (!attacker || isFollowUp) return 0;
+    const { attacker, isFollowUp, isAddedStrike, beat, aimed } = this.plan;
+    if (!attacker || isFollowUp || isAddedStrike) return 0;
     const isClose = aimed.length === 1 && findGap(attacker, aimed[0].actor) <= CLOSE_GAP_METERS;
     const act = findStrikeAct({ isSpell: this.cue.spell !== null || beat.kind === "heal" || this.cue.volume !== null, isShot: !!this.cue.isShot, isClose, damageType: beat.damageType, seq: beat.seq });
     return this.context.crew.act(attacker.key, act, findAimSpot(this.cue), aimed.length === 1 ? findStepRadius(attacker, aimed[0]) : undefined);
@@ -123,10 +123,10 @@ export class StageShow {
     const standing = new Set(due.flatMap(({ actor }) => (actor.person.isDown ? [] : [actor])));
     due.forEach(({ actor }) => this.context.crew.release(actor.key));
     this.hasStruck = !this.waiting.length;
-    const { beat, isFollowUp } = this.plan;
+    const { beat, isFollowUp, isAddedStrike } = this.plan;
     for (const { target, actor } of due) {
       this.land({ target, actor }, standing.has(actor) && actor.person.isDown);
-      const isSecondFlinch = isFollowUp && beat.kind === "damage" && actor.person.isDown;
+      const isSecondFlinch = (isFollowUp || isAddedStrike) && beat.kind === "damage" && actor.person.isDown;
       if (target.reaction === "hurt" && !isSecondFlinch) this.react(actor, "hurt");
       this.floats.show(actor.spot.clone().setY(actor.spot.y + actor.figure.height + HEAD_GAP), target.notes, target.tone);
     }

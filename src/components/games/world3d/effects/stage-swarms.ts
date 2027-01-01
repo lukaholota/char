@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import type { RibbonStep, SwarmStep } from "@/rules/world3d/spells/effect-steps";
 import { findFieldReach } from "../spell-field";
-import { FRONT_LOOPS } from "./effect-bands";
+import { FRONT_LOOPS, RIPPLE_LOOPS, SILK_LOOPS } from "./effect-bands";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
 
@@ -23,6 +23,7 @@ export function releaseSwarm(stage: EffectStage, show: EffectShow, step: SwarmSt
 
 export function windRibbons(stage: EffectStage, show: EffectShow, step: RibbonStep) {
   if (step.course === "front") return pushFront(stage, show, step);
+  if (step.course === "ripple") return sendRipples(stage, show, step);
   const { roll, colors, isCalm } = show;
   const [lasts, opens] = [step.lasts / 1000, isCalm ? 0.01 : step.opensMs / 1000];
   for (const { at, when } of listSpots(show, step)) {
@@ -30,7 +31,7 @@ export function windRibbons(stage: EffectStage, show: EffectShow, step: RibbonSt
     const feet = actor?.spot ?? stage.findFloor(at);
     const reach = step.to * (actor?.figure.height ?? 1.8);
     const isRings = step.course === "rings";
-    const bands = Array.from({ length: step.count }, (_, index) => {
+    const bands = step.course === "silk" ? windSilk(stage, show, step, feet, when, reach) : Array.from({ length: step.count }, (_, index) => {
       const share = (index + 1) / step.count;
       const late = isCalm || !isRings ? 0 : (1 - share) * opens * 0.5;
       return stage.bands.wind({
@@ -40,6 +41,15 @@ export function windRibbons(stage: EffectStage, show: EffectShow, step: RibbonSt
     });
     if (actor) stage.follow({ until: when + lasts, step: () => bands.forEach((band) => stage.bands.move(band, "iFrom", actor.spot.x, actor.spot.y, actor.spot.z)) });
   }
+}
+
+const SILK_TILT = [0.24, -0.42, 0.34, -0.2, 0.46, -0.3];
+/// Кожна стрічка на своїй висоті й нахилі, кожна друга біжить назустріч.
+function windSilk(stage: EffectStage, { roll, colors, isCalm }: EffectShow, step: RibbonStep, feet: Vector3, when: number, reach: number) {
+  return Array.from({ length: step.count }, (_, index) => stage.bands.wind({
+    at: feet, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.01 : step.opensMs / 1000, radius: step.radius * (0.82 + 0.12 * (index % 3)), width: step.width * (0.85 + roll() * 0.3),
+    rise: reach * (0.45 + (0.55 * index) / Math.max(1, step.count - 1)), climb: SILK_TILT[index % SILK_TILT.length], turns: (index % 2 ? -1 : 1) * step.turns * (0.75 + roll() * 0.5), loops: SILK_LOOPS, seed: (index + roll() * 0.4) / step.count, tint: colors[step.tint],
+  }));
 }
 
 const WALL_METERS = 1.8;
@@ -53,4 +63,15 @@ function pushFront(stage: EffectStage, show: EffectShow, step: RibbonStep) {
       rise: step.to * WALL_METERS, climb: 0, turns: turn, loops: FRONT_LOOPS, seed: roll(), tint: colors[step.tint],
     });
   }
+}
+
+function sendRipples(stage: EffectStage, show: EffectShow, step: RibbonStep) {
+  const { roll, colors, towards, isCalm } = show;
+  const yaw = step.place === "center" ? stage.base.stage.rig.now.yaw : Math.atan2(towards.x, towards.z);
+  const [lasts, opens] = [step.lasts / 1000, step.opensMs / 1000];
+  const gap = (lasts - opens) / Math.max(1, step.count - 1);
+  for (const { at, when } of listSpots(show, step)) for (let index = 0; index < step.count; index += 1) stage.bands.wind({
+    at: stage.findFloor(at), bornAt: when + index * gap, lasts: opens, opens: isCalm ? 0.01 : opens, radius: step.radius * (1 - index * 0.06), width: step.width,
+    rise: step.to * WALL_METERS, climb: step.turns, turns: yaw, loops: RIPPLE_LOOPS, seed: roll(), tint: colors[step.tint],
+  });
 }
