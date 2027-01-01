@@ -3,7 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import { listBlades, listPlantSpots, type PlantBlade, type PlantForm, type PlantPart } from "@/rules/world3d/spells/plant-forms";
 import { drawGlow, drawShade, mix, mixColors, smooth, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawPalm } from "./palm";
-import { easeOut, findAnchors, findBodyLayer, findBodyScale, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
+import { easeOut, findAnchors, findBodyLayer, findBodyScale, holdFrames, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
 
 /// Згори стебла не видно, тож висота трохи зсуває рослину до верхнього краю мапи — туди ж, куди здіймається полумʼя.
 const LIFT = 0.42;
@@ -18,6 +18,7 @@ const HELD_BEYOND = 0.4;
 const UNWINDS = 3.2;
 /// Насінину видно на долоні ще до першого листка.
 const SEED_SCALE = 2;
+const MANY_PLANTS = 24;
 
 interface Plant extends Spot { turn: number; height: number; form: PlantForm; opened: number; glow: number }
 interface Bone { x: number; z: number; up: number }
@@ -26,18 +27,23 @@ export const paintGrowth: StepPainter<"growth"> = (step, show, seed) => [...find
   const random = createRandom(seed + anchor.index * 53), { palette, castFrom } = show.presentation, isHeld = step.radius === 0, scale = step.place === "center" ? 1 : findBodyScale(anchor), size = step.size * scale * (isHeld ? HELD_SCALE : 1.15);
   const plants = listPlantSpots(step.amount, step.radius, random, step.sown).map((spot) => ({ ...seatPlant(spot, step.radius, step.sown === "patch" || step.place === "center" ? null : anchor), height: spot.height, wait: isHeld ? 0 : spot.wait * WAIT_SHARE, turn: isHeld ? 0 : Math.atan2(spot.z, spot.x) }))
     .map((plant) => ({ ...plant, x: plant.x + anchor.x, y: plant.y + anchor.y })).toSorted((first, second) => first.y - second.y);
+  const findTall = (ctx: CanvasRenderingContext2D) => isHeld ? widenThin(ctx, size, HELD_LEAST_PX) : size;
+  const sprout = (ctx: CanvasRenderingContext2D, ms: number) => {
+    for (const { wait, height, ...plant } of plants) {
+      const opened = Math.min(1, ms / step.opensMs * (1 + wait) - wait);
+      if (opened > 0) drawPlant(ctx, { ...plant, height: findTall(ctx) * height, form: step.form, opened, glow: step.glow, turn: plant.turn + (isHeld ? (easeOut(opened) - 1) * UNWINDS : 0) }, { ...palette, edge: step.petal ?? palette.edge });
+    }
+  };
+  const draw = plants.length > MANY_PLANTS ? holdFrames(sprout, (ms) => ms >= step.opensMs) : sprout;
   return {
     layer: isHeld ? findBodyLayer(anchor) : "ground", startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
-      const shown = smooth(step.lasts, step.lasts * 0.84, ms) * smooth(0, 120, ms), tall = isHeld ? widenThin(ctx, size, HELD_LEAST_PX) : size;
+      const shown = smooth(step.lasts, step.lasts * 0.84, ms) * smooth(0, 120, ms), tall = findTall(ctx);
       ctx.save();
       if (isHeld) ctx.translate(Math.cos(show.towards) * tall * HELD_BEYOND, Math.sin(show.towards) * tall * HELD_BEYOND);
       if (isHeld && castFrom === "palm") drawPalm(ctx, { x: anchor.x, y: anchor.y, angle: show.towards, size: tall * 0.75 }, PALM, shown, 1);
       ctx.globalAlpha *= shown;
-      for (const { wait, height, ...plant } of plants) {
-        const opened = Math.min(1, ms / step.opensMs * (1 + wait) - wait);
-        if (opened > 0) drawPlant(ctx, { ...plant, height: tall * height, form: step.form, opened, glow: step.glow, turn: plant.turn + (isHeld ? (easeOut(opened) - 1) * UNWINDS : 0) }, { ...palette, edge: step.petal ?? palette.edge });
-      }
+      draw(ctx, ms);
       ctx.restore();
     },
   };

@@ -108,3 +108,28 @@ export function widenThin(ctx: CanvasRenderingContext2D, meters: number, leastPx
 }
 
 export const listHotColors = ({ edge, body, core }: EffectPalette): string[] => [edge, body, core];
+
+const REPAINT_MS = 66;
+
+/// Сотні брил чи листків щокадру коштують десятки мілісекунд: рухоме перемальовуємо 15 разів на секунду, а нерухоме — один раз.
+export function holdFrames(paint: (ctx: CanvasRenderingContext2D, ms: number) => void, isStill: (ms: number) => boolean) {
+  let held: HTMLCanvasElement | null = null, drawn = "";
+  return (ctx: CanvasRenderingContext2D, ms: number): void => {
+    const { width, height } = ctx.canvas ?? {};
+    if (width) held ??= document.createElement("canvas");
+    const own = held?.getContext("2d");
+    if (!held || !own) return paint(ctx, ms);
+    const { a, b, c, d, e, f } = ctx.getTransform(), wanted = [isStill(ms) ? "still" : Math.floor(ms / REPAINT_MS), a, b, c, d, e, f, width, height].join();
+    if (wanted !== drawn) {
+      held.width = width!;
+      held.height = height!;
+      own.setTransform(a, b, c, d, e, f);
+      paint(own, ms);
+      drawn = wanted;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(held, 0, 0);
+    ctx.restore();
+  };
+}

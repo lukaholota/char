@@ -54,11 +54,11 @@ function clearFace(puff: Puff, { x, y, radius }: Spot & { radius: number }): Puf
 const seatAround = (puff: Puff, { x, y, radius }: Spot & { radius: number }, share: number): Puff => ({ ...puff, x: x + Math.cos(share * Math.PI * 2) * radius * 1.3, y: y + Math.sin(share * Math.PI * 2) * radius * 1.3, size: radius * (1 + puff.drift * 0.4), bornAt: share * 260 });
 
 function scatterPuffs({ opensMs, look }: CloudStep, field: CastField, seed: number): Puff[] {
-  const random = createRandom(seed), area = measureArea(field), isFine = look === "jet" || look === "frost";
+  const random = createRandom(seed), area = measureArea(field), isFine = look === "jet" || look === "frost", isBreath = look === "murk" && field.shape === "cone";
   /// Вузька смуга лишається смугою: клуби не товщі за неї.
   const grain = field.shape === "line" ? field.width * 0.55 : 0;
   const count = Math.round(Math.min(MOST_PUFFS, Math.max(isFine ? 22 : 9, grain ? area / grain ** 2 : area * 0.85)));
-  const size = (grain || Math.sqrt(area / count)) * (isFine ? 2.3 : 2.7);
+  const size = (grain || Math.sqrt(area / count)) * (isFine ? 2.3 : isBreath ? 2 : 2.7);
   return scatterField(field, count, random, size * 0.3).map((spot) => ({
     ...spot, bornAt: opensMs * findFrontTime(spot.share), size: size * (0.75 + random() * 0.55), turn: random() * Math.PI * 2, drift: random() - 0.5, variant: Math.floor(random() * 4),
   }));
@@ -163,11 +163,13 @@ const drawMist: CloudDrawer = (ctx, ms, cloud) => drawVapour(ctx, ms, cloud, "mi
 /// Клуби диму мають освітлений бік і просвіти між собою: рівно темний круг читався діркою в мапі.
 const drawMurk: CloudDrawer = (ctx, ms, cloud) => {
   const { palette, field, step, puffs, density } = cloud, lit = [mixColors(palette.edge, "#6a5f58", 0.5), mixColors(palette.edge, palette.body, 0.5), mixColors(palette.body, palette.core, 0.35)];
-  for (const lobe of listLobes(field)) drawShade(ctx, lobe, lobe.across * 1.1, palette.dark, 0.36 * lobe.share * fadeInOut(ms, step.lasts, step.opensMs, step.lasts * 0.4) * cloud.density);
-  drawVapour(ctx, ms, cloud, "smoke", [palette.dark, mixColors(palette.dark, palette.edge, 0.45), mixColors(palette.edge, palette.body, 0.35)], mix(0.5, 0.78, density));
+  /// Подих рветься на освітлені клуби: суцільний конус читався пласкою плямою. Ледь помітний серпанок не густішає до білої завіси.
+  const isBreath = field.shape === "cone", thickness = Math.min(1, step.strength * 10) ** 2;
+  for (const lobe of listLobes(field)) drawShade(ctx, lobe, lobe.across * 1.1, palette.dark, (isBreath ? 0.14 : 0.36) * lobe.share * fadeInOut(ms, step.lasts, step.opensMs, step.lasts * 0.4) * density * thickness);
+  drawVapour(ctx, ms, cloud, "smoke", [palette.dark, mixColors(palette.dark, palette.edge, 0.45), mixColors(palette.edge, palette.body, 0.35)], mix(0.5, 0.78, density) * thickness);
   for (const puff of puffs) {
     const age = ms - puff.bornAt, { x, y } = carryPuff(puff, ms, cloud, 420);
-    if (age > 0) stampSprite(ctx, findSprite("smoke", puff.variant + 1, lit), { x: x - puff.size * 0.13, y: y - puff.size * 0.17, size: puff.size * 0.62, angle: puff.turn * 2 - puff.drift * ms / 900, alpha: fadeInOut(age, step.lasts - puff.bornAt, 400, step.lasts * 0.45) * density * 0.34 });
+    if (age > 0) stampSprite(ctx, findSprite("smoke", puff.variant + 1, lit), { x: x - puff.size * 0.13, y: y - puff.size * 0.17, size: puff.size * 0.62, angle: puff.turn * 2 - puff.drift * ms / 900, alpha: fadeInOut(age, step.lasts - puff.bornAt, 400, step.lasts * 0.45) * density * thickness * (isBreath ? 0.75 : 0.34) });
   }
 };
 const drawFrostBreath: CloudDrawer = (ctx, ms, cloud) => {

@@ -64,8 +64,8 @@ const MATTERS: Record<SignStep["matter"], (palette: EffectPalette) => Pass[]> = 
   burnt: ({ edge }) => [{ width: 3.4, color: "#1a100a", alpha: 0.4 }, { width: 1.7, color: "#0c0705", alpha: 0.9 }, { width: 0.6, color: edge, alpha: 0.75, isRough: true }],
   carved: () => [{ width: 2, color: "#ffffff", alpha: 0.25, shift: 0.55 }, { width: 2, color: "#0b0908", alpha: 0.5, shift: -0.2 }, { width: 1.1, color: "#0b0908", alpha: 0.9 }],
   frost: ({ body, core }) => [{ width: 3.4, color: body, alpha: 0.3, isRough: true }, { width: 1.5, color: body, alpha: 0.85 }, { width: 0.6, color: core, alpha: 1 }],
-  /// Глибока борозна, залита матерією барви закляття.
-  inlaid: ({ body, dark, core }) => [{ width: 2.1, color: "#ffffff", alpha: 0.25, shift: 0.5 }, { width: 1.9, color: "#0b0908", alpha: 0.8, shift: -0.15 }, { width: 1.1, color: mixColors(body, dark, 0.55), alpha: 1 }, { width: 0.75, color: body, alpha: 0.95 }, { width: 0.22, color: core, alpha: 0.85 }],
+  /// Глибока борозна, залита матерією барви закляття. Заливка пласка з відблиском при краю: світла середина читалася б гумовою трубкою.
+  inlaid: ({ body, dark, core }) => [{ width: 1.7, color: "#efe2c4", alpha: 0.28, shift: 0.32 }, { width: 1.65, color: "#0b0908", alpha: 0.92, shift: -0.12 }, { width: 0.85, color: mixColors(body, dark, 0.35), alpha: 1 }, { width: 0.16, color: core, alpha: 0.75, shift: -0.28 }],
   wax: ({ body, dark, core }) => [{ width: 2.3, color: dark, alpha: 0.6, shift: 0.45 }, { width: 2, color: mixColors(body, dark, 0.25), alpha: 1 }, { width: 0.5, color: core, alpha: 0.6, shift: -0.4 }],
 };
 
