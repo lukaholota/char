@@ -39,9 +39,50 @@ function findTones(color: string, isShadow: boolean): readonly string[] {
   return tones;
 }
 
-/// Кладе тінь речі в поточний контур: багато брил кидають одну спільну тінь, а не стос темніших.
-export function traceShadow(ctx: CanvasRenderingContext2D, style: SolidStyle, pose: SolidPose): void {
-  projectFaces(findSolid(style.form), style, pose).forEach(({ ground }) => traceFace(ctx, ground));
+let shade: HTMLCanvasElement | null = null;
+
+/// Багато брил кидають одну спільну тінь, а не стос темніших. Кожна ложиться непрозорою на окреме полотно, а те — раз на мапу:
+/// спільний контур із сотень брил заливався десятки мілісекунд.
+export function castSharedShadow(ctx: CanvasRenderingContext2D, things: readonly { style: SolidStyle; pose: SolidPose }[], alpha: number): void {
+  const shadows = things.map(({ style, pose }) => projectFaces(findMesh(ctx, style, pose), style, pose).map(({ ground }) => ground));
+  const spots = shadows.flat(2);
+  if (!spots.length || alpha <= 0) return;
+  shade ??= document.createElement("canvas");
+  const own = shade.getContext("2d"), box = own && ctx.canvas?.width ? findPixelBox(ctx, spots) : null;
+  if (box && (box.width <= 0 || box.height <= 0)) return;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = "#000000";
+  if (!own || !box) {
+    ctx.beginPath();
+    shadows.flat().forEach((face) => traceFace(ctx, face));
+    ctx.fill();
+  } else {
+    shade.width = box.width;
+    shade.height = box.height;
+    own.setTransform(box.matrix.a, box.matrix.b, box.matrix.c, box.matrix.d, box.matrix.e - box.left, box.matrix.f - box.top);
+    own.fillStyle = "#000000";
+    for (const faces of shadows) {
+      own.beginPath();
+      faces.forEach((face) => traceFace(own, face));
+      own.fill();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(shade, box.left, box.top);
+  }
+  ctx.restore();
+}
+
+/// Прямокутник полотна в пікселях, який накривають ці точки мапи.
+function findPixelBox(ctx: CanvasRenderingContext2D, spots: readonly Spot[]) {
+  const matrix = ctx.getTransform(), { a, b, c, d, e, f } = matrix;
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y } of spots) {
+    const across = a * x + c * y + e, down = b * x + d * y + f;
+    [left, top, right, bottom] = [Math.min(left, across), Math.min(top, down), Math.max(right, across), Math.max(bottom, down)];
+  }
+  [left, top, right, bottom] = [Math.max(0, Math.floor(left) - 1), Math.max(0, Math.floor(top) - 1), Math.min(ctx.canvas.width, Math.ceil(right) + 1), Math.min(ctx.canvas.height, Math.ceil(bottom) + 1)];
+  return { matrix, left, top, width: right - left, height: bottom - top };
 }
 
 interface Drawn { flat: Spot[]; ground: Spot[]; depth: number; color: string }
@@ -50,7 +91,7 @@ interface Drawn { flat: Spot[]; ground: Spot[]; depth: number; color: string }
 export function drawSolid(ctx: CanvasRenderingContext2D, style: SolidStyle, pose: SolidPose, hasShadow = true): void {
   const matter = MATTERS[style.matter], alpha = pose.alpha * matter.alpha * smooth(1, 0.45, pose.broken);
   if (alpha <= 0.01 || pose.size[0] <= 0) return;
-  const faces = projectFaces(findSolid(style.form), style, pose);
+  const faces = projectFaces(findMesh(ctx, style, pose), style, pose);
   ctx.save();
   ctx.lineJoin = "round";
   const base = ctx.globalAlpha;
@@ -79,6 +120,14 @@ export function drawSolid(ctx: CanvasRenderingContext2D, style: SolidStyle, pose
     ctx.fill();
   }
   ctx.restore();
+}
+
+const SMALL_PX = 72;
+
+/// Дрібній на екрані речі вистачає вдвічі рідшої сітки.
+function findMesh(ctx: CanvasRenderingContext2D, { form }: SolidStyle, { size }: SolidPose): readonly SolidFace[] {
+  const { a, b } = ctx.getTransform();
+  return findSolid(form, Math.max(...size) * Math.hypot(a, b) < SMALL_PX);
 }
 
 function projectFaces(solid: readonly SolidFace[], style: SolidStyle, pose: SolidPose): Drawn[] {

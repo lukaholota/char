@@ -57,15 +57,21 @@ const RISE_ON_BODY = 0.78;
 
 function placeBody(step: BodyStep, anchor: Anchor, { presentation: { palette }, towards }: CastShow, seed: number): Body {
   const { form, tall, rise, aside = 0, ahead = 0, turn = 0 } = step, isAimed = anchor.key === AIM_KEY, isCreature = !LIMBS.includes(form), spread = form === "dryad" ? CROWN_SPREAD : 1, scale = isAimed ? (isCreature ? CREATURE_AIM_SCALE : AIM_SCALE) : findBodyScale(anchor);
-  const least = !isAimed && form in LEAST_RADII ? anchor.radius * LEAST_RADII[form as keyof typeof LEAST_RADII] : 0, isAround = least > 0;
+  const least = !isAimed && form in LEAST_RADII ? anchor.radius * LEAST_RADII[form as keyof typeof LEAST_RADII] : 0, isAround = least > 0 && !isFlyingBeside(step);
   const spot = isAround ? { x: anchor.x, y: anchor.y } : { x: anchor.x + aside * spread * scale, y: anchor.y + ahead * spread * scale - (isAimed ? rise * LIFT * scale : rise * RISE_ON_BODY * anchor.radius) };
   const isBeside = !isAimed && Math.hypot(spot.x - anchor.x, spot.y - anchor.y) > 0.2;
   const heading = form === "eye" || form === "jaw" ? 0 : form === "wings" ? -Math.PI / 2 : form === "sword" || form === "claw" ? Math.PI / 2 : form === "tentacles" ? (Math.round(turn) % 2) * Math.PI * 0.8 : isBeside ? Math.atan2(anchor.y - spot.y, anchor.x - spot.x) : towards + turn;
-  return { step, isCreature, palette, spot, heading, lean: form === "grasp" || form === "claw" || form === "snake" ? heading : isCreature ? heading - Math.round(heading / HERD_TURN) * HERD_TURN : 0, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
+  return { step, isCreature, palette, spot, heading, lean: form === "grasp" || form === "claw" || form === "snake" ? heading : isCreature ? heading - Math.round(heading / HERD_TURN) * HERD_TURN : 0, seed, size: Math.max(isAround ? least : least * BESIDE_SHARE, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
 }
 
+/// Крила збоку від фігури — це пташка-вісник, а не крила за спиною: вона летить поруч і над жетоном.
+const isFlyingBeside = ({ form, aside }: BodyStep) => form === "wings" && Boolean(aside);
+const BESIDE_SHARE = 0.65;
+
 /// Звір і крила стоять під фігурами; що хапає чи дивиться — над ними.
-function findLayer({ form }: BodyStep, isAimed: boolean): PaintLayer {
+function findLayer(step: BodyStep, isAimed: boolean): PaintLayer {
+  const { form } = step;
+  if (isFlyingBeside(step)) return "top";
   if (form === "grasp" || form === "claw" || form === "jaw" || form === "eye" || form === "palm" || form === "fist" || form === "sword" || form === "worm") return isAimed ? "air" : "top";
   return "ground";
 }

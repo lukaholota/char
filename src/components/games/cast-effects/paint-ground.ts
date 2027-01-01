@@ -1,4 +1,4 @@
-import { METERS_PER_FOOT, outlineField, placeField, scatterField, turnPoint, type CastField, type CastShow, type Spot } from "@/rules/cast-show";
+import { METERS_PER_FOOT, outlineField, placeField, scatterField, turnPoint, type CastField, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
 import { buildBolt, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
@@ -10,7 +10,7 @@ import { drawGlassDome, drawGlassStrip } from "./paint-glass";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, hasCloud, listHotColors, listLobes, listMarks, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type WashStep = StepOf<"wash">;
-interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number; isWall: boolean; isSwirled: boolean }
+interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number; isWall: boolean; isSwirled: boolean; figures: readonly ShownToken[] }
 /// Далі за цю площу (м²) суцільний шар сховав би мапу.
 const BROAD_AREA = 80;
 /// У такій калюжі великі плями вже зливаються в прямокутник.
@@ -28,7 +28,7 @@ export const paintWash: StepPainter<"wash"> = (step, show, seed) => (isLitByShaf
   const isBody = step.place !== "center";
   const field = findStepField(isBody && step.meters !== null ? Math.max(step.meters, anchor.radius * PEEKS_OUT / 1.5) : step.meters, anchor, show, isBody);
   const lasts = isSettlingDust(step, show) ? Math.min(step.lasts, SETTLES_MS) : step.lasts;
-  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts, random: createRandom(seed + anchor.index * 53), isWall: show.isWall, isSwirled: hasCloud(show, "funnel") };
+  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts, random: createRandom(seed + anchor.index * 53), isWall: show.isWall, isSwirled: hasCloud(show, "funnel"), figures: show.figures };
   return { layer: "ground", startsAt: anchor.startsAt, lasts, paint: isPetalLight(step, show) ? layPetalLight(wash) : WASHES[step.look](wash) };
 });
 
@@ -128,7 +128,27 @@ const layFrost = (wash: Wash): WashDrawer => {
 };
 
 const LIGHT_TUFTS = 9;
-const layLight = ({ field, palette, opensMs, lasts, isWall }: Wash): WashDrawer => (ctx, ms) => {
+/// Велике світло з однієї точки видно по тінях: без них широке сяйво читалося пласкою плямою.
+const SHADOWING_METERS = 8;
+function castTokenShadows(ctx: CanvasRenderingContext2D, source: Spot, figures: readonly ShownToken[], reach: number, alpha: number): void {
+  ctx.save();
+  for (const { x, y, radius } of figures) {
+    const away = Math.hypot(x - source.x, y - source.y);
+    if (away < radius || away > reach) continue;
+    const along = { x: (x - source.x) / away, y: (y - source.y) / away }, long = radius * (2.2 + 2.6 * away / reach), tip = { x: x + along.x * long, y: y + along.y * long };
+    const shade = ctx.createLinearGradient(x, y, tip.x, tip.y);
+    shade.addColorStop(0, "rgba(10, 8, 4, 1)");
+    shade.addColorStop(1, "rgba(10, 8, 4, 0)");
+    ctx.fillStyle = shade;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    tracePath(ctx, [{ x: x - along.y * radius * 0.9, y: y + along.x * radius * 0.9 }, { x: tip.x - along.y * radius * 1.3, y: tip.y + along.x * radius * 1.3 }, { x: tip.x + along.y * radius * 1.3, y: tip.y - along.x * radius * 1.3 }, { x: x + along.y * radius * 0.9, y: y - along.x * radius * 0.9 }]);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const layLight = ({ field, palette, opensMs, lasts, isWall, figures }: Wash): WashDrawer => (ctx, ms) => {
   if (isWall) return drawSheet(ctx, ms, field, { opensMs, lasts }, palette, 0.85);
   const hot = listHotColors(palette), grown = easeOut(ms / opensMs), shown = fadeInOut(ms, lasts, opensMs * 0.6, lasts * 0.4), isBroad = field.shape === "circle" && field.meters > 3.2;
   for (const { across, share, ...spot } of listLobes(field)) {
@@ -137,6 +157,7 @@ const layLight = ({ field, palette, opensMs, lasts, isWall }: Wash): WashDrawer 
     if (!isBroad) drawGlow(ctx, spot, across * grown * 0.85, palette.body, 0.35 * share * shown);
   }
   if (field.shape !== "circle") return;
+  if (field.meters > SHADOWING_METERS) castTokenShadows(ctx, field.centre, figures, field.meters * grown, 0.62 * shown);
   /// Край світла рваний і нерівний: рівний обруч читається намальованим значком.
   for (let tuft = 0; tuft < LIGHT_TUFTS; tuft++) {
     const angle = tuft * 2.4 + ms / 5200, far = field.meters * grown * (0.72 + (tuft * 0.618 % 1) * 0.24);
@@ -181,11 +202,11 @@ const layRing = ({ field, palette, lasts, random }: Wash): WashDrawer => {
 interface Crack { points: Spot[]; bornAt: number }
 
 /// Тріщини й коріння: ламані від середини назовні, з меншими гілками.
-function spreadCracks({ field, random, opensMs }: Wash, ways: number, reach: number): Crack[] {
-  const { centre } = field;
+function spreadCracks({ field, random, opensMs }: Pick<Wash, "field" | "random" | "opensMs">, ways: number, reach: number): Crack[] {
+  const { centre } = field, isAround = field.shape === "circle" || field.shape === "square", far = field.shape === "square" ? reach * 0.6 : reach;
   return Array.from({ length: ways }, (_, way) => {
-    const angle = field.shape === "circle" ? (way + random() * 0.85) / ways * Math.PI * 2 : field.angle + (random() - 0.5) * 0.9;
-    const start = field.shape === "circle" ? centre : field.origin, length = reach * (0.65 + random() * 0.35);
+    const angle = isAround ? (way + random() * 0.85) / ways * Math.PI * 2 : field.angle + (random() - 0.5) * 0.9;
+    const start = isAround ? centre : field.origin, length = far * (0.65 + random() * 0.35);
     const points = buildBolt(start, { x: start.x + Math.cos(angle) * length, y: start.y + Math.sin(angle) * length }, Math.floor(random() * 1e6), 0.13, 4);
     const forkAt = 5 + Math.floor(random() * 6), fork = points[forkAt], turn = angle + (random() < 0.5 ? -0.7 : 0.7);
     const twig = buildBolt(fork, { x: fork.x + Math.cos(turn) * length * 0.4, y: fork.y + Math.sin(turn) * length * 0.4 }, Math.floor(random() * 1e6), 0.13, 3);
@@ -250,10 +271,10 @@ const layRoots = (wash: Wash): WashDrawer => {
 const findHub = ({ shape, centre, origin }: CastField) => (shape === "circle" ? centre : origin);
 
 const layDust = (wash: Wash): WashDrawer => {
-  const { palette, lasts, field } = wash, hub = findHub(field), isBroad = measureArea(field) > BROAD_AREA, puffs = spreadBlots(wash, isBroad ? 2.1 : 2.9), colors = [mixColors(palette.dark, "#6b6156", 0.5), mixColors(palette.body, "#d8ccb8", 0.6)];
+  const { palette, lasts, field } = wash, hub = findHub(field), isBroad = measureArea(field) > BROAD_AREA, puffs = spreadBlots(wash, isBroad ? 2.1 : 2.9), colors = [mixColors(palette.dark, "#6b6156", 0.5), mixColors(palette.body, "#b3a38a", 0.7)];
   return (ctx, ms) => {
     const out = easeOut(ms / lasts);
-    for (const puff of puffs) stampSprite(ctx, findSprite("smoke", puff.variant, colors), { x: mix(hub.x, puff.x, 0.35 + out * 0.8), y: mix(hub.y, puff.y, 0.35 + out * 0.8), size: puff.size * (0.6 + out * 0.7), angle: puff.turn + out, alpha: (isBroad ? 0.3 : 0.55) * fadeInOut(ms, lasts, 160, lasts * 0.7) });
+    for (const puff of puffs) stampSprite(ctx, findSprite("smoke", puff.variant, colors), { x: mix(hub.x, puff.x, 0.35 + out * 0.8), y: mix(hub.y, puff.y, 0.35 + out * 0.8), size: puff.size * (0.6 + out * 0.7), angle: puff.turn + out, alpha: (isBroad ? 0.23 : 0.55) * fadeInOut(ms, lasts, 160, lasts * 0.7) });
   };
 };
 
@@ -387,7 +408,7 @@ function raiseSpike(ctx: CanvasRenderingContext2D, { x, y, angle, slim, length }
 
 export const paintStrands: StepPainter<"strands"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const field = findStepField(null, anchor, show, false), random = createRandom(seed), palette = show.presentation.palette;
-  const paint = step.form === "web" ? weaveWeb(field, step, palette, random) : growVines(field, step, palette, random);
+  const grow = { web: weaveWeb, vines: growVines, thorns: growBrambles }[step.form], paint = grow(field, step, palette, random);
   return { layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts, paint };
 });
 
@@ -453,35 +474,98 @@ function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPale
   };
 }
 
-/// Лози звиваються з землі й розгалужуються листям, терен — шпичаками.
+const findGrowingField = (field: CastField, { within }: StepOf<"strands">): CastField => within ? { ...field, shape: "circle", centre: field.centre, meters: Math.min(field.meters, within) } : field;
+
+/// Лози звиваються з землі й розгалужуються листям.
 function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPalette, random: () => number): WashDrawer {
-  const isThorny = step.form === "thorns", count = Math.min(step.amount, isThorny ? 90 : 64);
-  const vines = scatterField(step.within ? { ...field, shape: "circle", centre: field.centre, meters: Math.min(field.meters, step.within) } : field, count, random, 0.6).map((spot) => {
+  const vines = scatterField(findGrowingField(field, step), Math.min(step.amount, 64), random, 0.6).map((spot) => {
     let angle = random() * Math.PI * 2;
-    const bend = (random() - 0.5) * (isThorny ? 1.9 : 0.9), length = isThorny ? 1.7 + random() * 1.1 : 1 + random() * 1.3, points: Spot[] = [spot];
+    const bend = (random() - 0.5) * 0.9, length = 1 + random() * 1.3, points: Spot[] = [spot];
     for (let step = 0; step < 9; step++) {
       const last = points[points.length - 1];
       angle += bend * 0.6 + (random() - 0.5) * 0.5;
       points.push({ x: last.x + Math.cos(angle) * length / 9, y: last.y + Math.sin(angle) * length / 9 });
     }
-    /// Колючка стирчить убік від пагона, листок лягає як хоче.
-    const findBudAngle = (at: number) => (isThorny ? Math.atan2(points[at + 1].y - points[at].y, points[at + 1].x - points[at].x) + (at % 4 ? 1.1 : -1.1) : random() * 6.3);
-    return { points, bornAt: 700 * findFrontTime(spot.share) + random() * 200, buds: [2, 4, 6, 8].map((at) => ({ ...points[at], angle: findBudAngle(at), size: isThorny ? 0.14 : 0.17 + random() * 0.15, bornAt: at * 55 })) };
+    return { points, bornAt: 700 * findFrontTime(spot.share) + random() * 200, buds: [2, 4, 6, 8].map((at) => ({ ...points[at], angle: random() * 6.3, size: 0.17 + random() * 0.15, bornAt: at * 55 })) };
   });
   /// До кінчика пагін тоншає.
   const stems = vines.map(({ points, bornAt }) => ({ points: points.slice(0, 6), bornAt }));
-  /// Терен тонший за лозу: товсті короткі пагони читалися ковбасками.
-  const girth = step.width * (isThorny ? 0.4 : 1);
   return (ctx, ms) => {
     const kept = smooth(step.lasts, step.lasts - 700, ms);
-    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", girth * 2.2, 4, 0.26 * kept], [palette.dark, girth * 1.1, 2.4, kept], [mixColors(palette.edge, palette.body, 0.5), girth * 0.7, 1.4, kept]]);
-    strokeGrown(ctx, stems, ms, 650, [[palette.dark, girth * 1.9, 3.4, kept], [palette.edge, girth * 1.3, 2.2, kept], [mixColors(palette.body, palette.core, 0.6), girth * 0.45, 0.9, (isThorny ? 0.3 : 0.9) * kept]]);
+    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", step.width * 2.2, 4, 0.26 * kept], [palette.dark, step.width * 1.1, 2.4, kept], [mixColors(palette.edge, palette.body, 0.5), step.width * 0.7, 1.4, kept]]);
+    strokeGrown(ctx, stems, ms, 650, [[palette.dark, step.width * 1.9, 3.4, kept], [palette.edge, step.width * 1.3, 2.2, kept], [mixColors(palette.body, palette.core, 0.6), step.width * 0.45, 0.9, 0.9 * kept]]);
     for (const { buds, bornAt } of vines) for (const bud of buds) {
       const grown = easeOut((ms - bornAt - bud.bornAt) / 260);
-      if (grown <= 0) continue;
-      if (isThorny) drawShard(ctx, { ...bud, length: bud.size * 1.6 * grown, slim: 0.24, alpha: kept }, { light: palette.core, mid: palette.body, shade: palette.dark });
-      else drawLeaf(ctx, bud, bud.size * grown, palette, kept);
+      if (grown > 0) drawLeaf(ctx, bud, bud.size * grown, palette, kept);
     }
+  };
+}
+
+const CANE_PARTS = 10;
+const CANE_MS = 650;
+const BARB_METERS = 0.42;
+const CANES = 3;
+
+/// Терен — сплетені батоги з шипами й тінню: рівні обводки читалися паличками чи хробаками, тож кожен батіг звужується в гостряк.
+function growBrambles(field: CastField, step: StepOf<"strands">, palette: EffectPalette, random: () => number): WashDrawer {
+  const clumps = scatterField(findGrowingField(field, step), Math.ceil(Math.min(step.amount, 90) * 0.8 / CANES), random, 0.6);
+  const canes = clumps.flatMap((clump) => Array.from({ length: CANES }, () => {
+    const spot = { x: clump.x + (random() - 0.5) * 1.2, y: clump.y + (random() - 0.5) * 1.2 };
+    let angle = random() * Math.PI * 2, x = 0, y = 0;
+    const bend = (random() < 0.5 ? -1 : 1) * (0.08 + random() * 0.24), turnsAt = 3 + Math.floor(random() * 5), part = (2 + random() * 1.8) / CANE_PARTS, points: Spot[] = [{ x, y }], normals: Spot[] = [];
+    for (let grown = 0; grown < CANE_PARTS; grown++) {
+      angle += (grown < turnsAt ? bend : -bend * 1.6) + (random() - 0.5) * 0.3;
+      normals.push({ x: -Math.sin(angle), y: Math.cos(angle) });
+      points.push({ x: x += Math.cos(angle) * part, y: y += Math.sin(angle) * part });
+    }
+    normals.push(normals[CANE_PARTS - 1]);
+    const middle = points[CANE_PARTS / 2];
+    return { normals, points: points.map((point) => ({ x: spot.x + point.x - middle.x, y: spot.y + point.y - middle.y })), bornAt: CANE_MS * findFrontTime(clump.share) + random() * 200 };
+  }));
+  const leaves = canes.filter((_, index) => index % 3 === 0).map(({ points, bornAt }) => ({ ...points[3 + Math.floor(random() * 5)], angle: random() * 6.3, size: 0.14 + random() * 0.14, bornAt: bornAt + CANE_MS }));
+  const half = step.width * 0.6, thorn = mixColors(palette.body, palette.core, 0.4);
+  const traceCane = (ctx: CanvasRenderingContext2D, { points, normals }: (typeof canes)[number], shown: number) => {
+    const side = (way: number) => points.slice(0, shown).map(({ x, y }, index) => {
+      const out = way * half * (1 - index / (shown - 1));
+      return { x: x + normals[index].x * out, y: y + normals[index].y * out };
+    });
+    ctx.beginPath();
+    tracePath(ctx, [...side(1), ...side(-1).reverse()]);
+    ctx.closePath();
+  };
+  return (ctx, ms) => {
+    const kept = smooth(step.lasts, step.lasts - 700, ms);
+    const grown = canes.map((cane) => ({ cane, shown: Math.ceil(cane.points.length * Math.min(1, (ms - cane.bornAt) / CANE_MS)) })).filter(({ shown }) => shown > 1);
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.globalAlpha *= kept * 0.4;
+    ctx.translate(0.16, 0.2);
+    ctx.fillStyle = "#000000";
+    for (const { cane, shown } of grown) { traceCane(ctx, cane, shown); ctx.fill(); }
+    ctx.restore();
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.globalAlpha *= kept;
+    ctx.strokeStyle = "#0c0a06";
+    ctx.lineWidth = widenThin(ctx, 0.05, 1.2);
+    for (const { cane, shown } of grown) {
+      ctx.fillStyle = thorn;
+      ctx.beginPath();
+      for (let node = 1; node < shown - 1; node++) {
+        const spot = cane.points[node], normal = cane.normals[node], way = node % 2 ? 1 : -1, long = BARB_METERS * (1 - node * 0.06);
+        tracePath(ctx, [{ x: spot.x - normal.y * 0.08, y: spot.y + normal.x * 0.08 }, { x: spot.x + (normal.x * way + normal.y * 0.6) * long, y: spot.y + (normal.y * way - normal.x * 0.6) * long }, { x: spot.x + normal.y * 0.08, y: spot.y - normal.x * 0.08 }]);
+        ctx.closePath();
+      }
+      ctx.stroke();
+      ctx.fill();
+      ctx.fillStyle = palette.dark;
+      traceCane(ctx, cane, shown);
+      ctx.stroke();
+      ctx.fill();
+    }
+    ctx.restore();
+    strokeGrown(ctx, canes.map(({ points, bornAt }) => ({ points: points.slice(0, 7), bornAt })), ms, CANE_MS, [[palette.edge, half * 0.5, 0.9, 0.85 * kept]]);
+    for (const leaf of leaves) drawLeaf(ctx, leaf, leaf.size * easeOut((ms - leaf.bornAt) / 300), palette, kept);
   };
 }
 
@@ -505,7 +589,7 @@ function paintReach(step: StepOf<"crack">, anchor: Anchor, show: CastShow, seed:
 const FISSURE_METERS = 0.1;
 export const paintCrack: StepPainter<"crack"> = (step, show, seed) => findAnchors({ ...step, place: "center" }, show).map((anchor) => {
   const field = findStepField(show.field ? null : step.meters, anchor, show, false), growsMs = Math.min(900, step.lasts * 0.35);
-  const cracks = spreadCracks({ field, random: createRandom(seed), palette: show.presentation.palette, opensMs: growsMs, lasts: step.lasts, isWall: false, isSwirled: false }, step.ways, field.meters);
+  const cracks = spreadCracks({ field, random: createRandom(seed), opensMs: growsMs }, step.ways, field.meters);
   if (step.course === "reach") return paintReach(step, anchor, show, seed);
   const shown = step.course === "converge" ? cracks.map(({ points }) => ({ points: [...points].reverse(), bornAt: 0 })) : cracks;
   const { body, core } = show.presentation.palette, wide = step.width * FISSURE_METERS, roots = cracks.map(({ points }) => ({ points: points.slice(0, Math.ceil(points.length * 0.5)), bornAt: 0 }));

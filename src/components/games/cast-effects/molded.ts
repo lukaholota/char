@@ -84,7 +84,8 @@ export function thinMold(mold: HTMLCanvasElement, share: number): HTMLCanvasElem
 }
 
 function measureDepth(pixels: Uint8ClampedArray): Float32Array {
-  const cover = Float32Array.from({ length: PX * PX }, (_, index) => pixels[index * 4 + 3] / 255), tufts = findWisps();
+  const cover = new Float32Array(PX * PX), tufts = findWisps();
+  for (let index = 0; index < cover.length; index++) cover[index] = pixels[index * 4 + 3] / 255;
   return blurWide(cover, 9).map((value, index) => smooth(0.3, 1, value) * 0.65 + tufts[index] * 0.35);
 }
 
@@ -118,13 +119,16 @@ function spread(from: Float32Array, into: Float32Array, side: number, radius: nu
   }
 }
 
-/// Широке розмиття дрібниць не має, тож рахується на сітці вдвічі рідшій: учетверо дешевше.
+/// Широке розмиття дрібниць не має, тож рахується на сітці вдвічі рідшій. Прості цикли: Float32Array.from з функцією удвічі сповільнював ліплення.
 function blurWide(field: Float32Array, radius: number): Float32Array {
-  const half = PX / 2, coarse = Float32Array.from({ length: half * half }, (_, index) => {
-    const at = (index % half) * 2 + Math.floor(index / half) * 2 * PX;
-    return (field[at] + field[at + 1] + field[at + PX] + field[at + PX + 1]) / 4;
-  }), soft = blur(coarse, Math.round(radius / 2));
-  return Float32Array.from(field, (_, index) => soft[(index % PX >> 1) + (Math.floor(index / PX) >> 1) * half]);
+  const half = PX / 2, coarse = new Float32Array(half * half), wide = new Float32Array(field.length);
+  for (let line = 0; line < half; line++) for (let column = 0; column < half; column++) {
+    const at = column * 2 + line * 2 * PX;
+    coarse[line * half + column] = (field[at] + field[at + 1] + field[at + PX] + field[at + PX + 1]) / 4;
+  }
+  const soft = blur(coarse, Math.round(radius / 2));
+  for (let line = 0; line < PX; line++) for (let column = 0; column < PX; column++) wide[line * PX + column] = soft[(column >> 1) + (line >> 1) * half];
+  return wide;
 }
 
 export const grey = (height: number, alpha = 1) => `rgba(${height * 255},${height * 255},${height * 255},${alpha})`;

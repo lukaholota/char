@@ -13,11 +13,21 @@ const TURN = Math.PI * 2;
 const PLATES: readonly string[] = [...PLATE_SHAPES, "block", "drum", "cone"];
 const known = new Map<string, readonly SolidFace[]>();
 
+/// Яка частка рядів і граней лишається, поки ліпиться дрібна річ.
+let fineness = 1;
+const thin = (count: number, least: number) => Math.max(Math.min(count, least), Math.round(count * fineness));
+const SMALL_FINENESS = 0.5;
+
 /// Ті самі речі, що й у 3D-столі, лише з меншою сіткою: вістря вгору, лице вперед, найдовша сторона — 1. Накладка на тіло займає куб 1×1×1.
-export function findSolid(form: SolidForm): readonly SolidFace[] {
-  const found = known.get(form) ?? shapeSolid(form);
-  known.set(form, found);
-  return found;
+/// isSmall — на екрані річ така дрібна, що пів сотні граней не видно: кільця ланцюга коштували кілька мілісекунд на кадр.
+export function findSolid(form: SolidForm, isSmall = false): readonly SolidFace[] {
+  const key = isSmall ? `${form}~` : form, found = known.get(key);
+  if (found) return found;
+  fineness = isSmall ? SMALL_FINENESS : 1;
+  const shaped = shapeSolid(form);
+  fineness = 1;
+  known.set(key, shaped);
+  return shaped;
 }
 
 function shapeSolid(form: SolidForm): SolidFace[] {
@@ -81,14 +91,21 @@ function joinRings(rings: readonly (readonly Point[])[], isLooped = false): Poin
 
 /// Рівень леза — [висота, півширина, півтовщина].
 const loft = (role: SolidRole, rings: readonly Point[], from: number): Part => [role, joinRings(rings.map(([y, wide, deep]) => [[wide, y + from, 0], [0, y + from, deep], [-wide, y + from, 0], [0, y + from, -deep]]))];
-const turnProfile = (role: SolidRole, points: readonly Flat[], around = 16): Part => [role, joinRings(points.map(([radius, y]) => Array.from({ length: around }, (_, at): Point => [Math.sin(at / around * TURN) * radius, y, Math.cos(at / around * TURN) * radius])))];
+const circle = (radius: number, y: number, around: number): Point[] => Array.from({ length: around }, (_, at): Point => [Math.sin(at / around * TURN) * radius, y, Math.cos(at / around * TURN) * radius]);
+const turnProfile = (role: SolidRole, points: readonly Flat[], around = 16): Part => [role, joinRings(points.map(([radius, y]) => circle(radius, y, thin(around, 5))))];
 const rod = (role: SolidRole, long: number, top: number, bottom = top): Part => turnProfile(role, [[bottom, -long / 2], [top, long / 2]], 6);
-const ball = (role: SolidRole, radius: number, [rows, around] = [4, 8]): Part => turnProfile(role, Array.from({ length: rows + 1 }, (_, row): Flat => [Math.sin(row / rows * Math.PI) * radius, Math.cos(row / rows * Math.PI) * radius]), around);
+const ball = (role: SolidRole, radius: number, [fineRows, around] = [4, 8]): Part => {
+  const rows = thin(fineRows, 3);
+  return turnProfile(role, Array.from({ length: rows + 1 }, (_, row): Flat => [Math.sin(row / rows * Math.PI) * radius, Math.cos(row / rows * Math.PI) * radius]), around);
+};
 /// Обідок лежить у площині лиця.
-const hoop = (role: SolidRole, radius: number, thick: number): Part => [role, joinRings(Array.from({ length: 20 }, (_, at) => Array.from({ length: 4 }, (_, side): Point => {
-  const turn = at / 20 * TURN, away = radius + Math.cos(side / 4 * TURN) * thick;
-  return [Math.sin(turn) * away, Math.cos(turn) * away, Math.sin(side / 4 * TURN) * thick];
-})), true)];
+const hoop = (role: SolidRole, radius: number, thick: number): Part => {
+  const around = thin(20, 10), sides = thin(4, 3);
+  return [role, joinRings(Array.from({ length: around }, (_, at) => Array.from({ length: sides }, (_, side): Point => {
+    const turn = at / around * TURN, away = radius + Math.cos(side / sides * TURN) * thick;
+    return [Math.sin(turn) * away, Math.cos(turn) * away, Math.sin(side / sides * TURN) * thick];
+  })), true)];
+};
 const cutPlate = (role: SolidRole, outline: readonly Flat[], deep: number): Part => {
   const [front, back] = [deep / 2, -deep / 2].map((z) => outline.map(([x, y]): Point => [x, y, z]));
   return [role, joinRings([back, front])];
@@ -103,12 +120,12 @@ function burst(role: SolidRole, rays: number, long: number, short: number, deep:
   return [role, rim.flatMap((from, at) => { const to = rim[(at + 1) % rim.length]; return [[[0, 0, deep], from, to], [[0, 0, -deep], to, from]] as Point[][]; })];
 }
 function tube(role: SolidRole, points: readonly Point[], thick: number, isTapered = false): Part {
-  const along = points.length > 2 ? 9 : 1;
+  const along = points.length > 2 ? thin(9, 4) : 1, sides = thin(6, 4);
   return [role, joinRings(Array.from({ length: along + 1 }, (_, step) => {
     const share = step / along, middle = followCurve(points, share), radius = isTapered ? thick * (1 - share) ** 0.8 : thick, before = followCurve(points, Math.max(0, share - 0.02)), after = followCurve(points, Math.min(1, share + 0.02));
     const [dx, dy, dz] = [0, 1, 2].map((axis) => after[axis] - before[axis]), long = Math.hypot(dx, dy, dz) || 1, flat = Math.hypot(dx, dy) || 1;
     const aside: Point = [-dy / flat, dx / flat, 0], deep: Point = [dz * aside[1] / -long, dz * aside[0] / long, (dx * aside[1] - dy * aside[0]) / long];
-    return Array.from({ length: 6 }, (_, side): Point => [0, 1, 2].map((axis) => middle[axis] + (aside[axis] * Math.cos(side / 6 * TURN) + deep[axis] * Math.sin(side / 6 * TURN)) * radius) as unknown as Point);
+    return Array.from({ length: sides }, (_, side): Point => [0, 1, 2].map((axis) => middle[axis] + (aside[axis] * Math.cos(side / sides * TURN) + deep[axis] * Math.sin(side / sides * TURN)) * radius) as unknown as Point);
   }))];
 }
 function followCurve(points: readonly Point[], share: number): Point {
@@ -121,10 +138,13 @@ const sickle = (radius: number, [from, to]: Flat, thickest: number): Part => ["m
   return [place(radius - wide, 0), place(radius - wide * 0.3, thickest * 0.13), place(radius, 0), place(radius - wide * 0.3, -thickest * 0.13)];
 }))];
 /// Тонкий лист без товщини, видний з обох боків.
-const sheet = (role: SolidRole, across: number, along: number, place: (u: number, v: number) => Point): Part => [role, Array.from({ length: across * along }, (_, at) => {
-  const [u, v] = [at % across, Math.floor(at / across)];
-  return [[u, v], [u + 1, v], [u + 1, v + 1], [u, v + 1]].map(([x, y]) => place(x / across, y / along));
-}), true];
+const sheet = (role: SolidRole, fineAcross: number, fineAlong: number, place: (u: number, v: number) => Point): Part => {
+  const across = thin(fineAcross, 3), along = thin(fineAlong, 3);
+  return [role, Array.from({ length: across * along }, (_, at) => {
+    const [u, v] = [at % across, Math.floor(at / across)];
+    return [[u, v], [u + 1, v], [u + 1, v + 1], [u, v + 1]].map(([x, y]) => place(x / across, y / along));
+  }), true];
+};
 
 function placeHeater(u: number, v: number): Point {
   const down = 1 - v, wide = 0.4 * (down < 0.45 ? 1 : Math.sqrt(Math.max(0, 1 - ((down - 0.45) / 0.55) ** 2))), x = (u - 0.5) * 2 * wide;
@@ -184,7 +204,7 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   banner: () => [move(rod("grip", 1, 0.012), [0, 0.5, -0.03]), move(lean(rod("grip", 0.46, 0.009), Math.PI / 2), [0, 0.93, -0.012]), sheet("main", 8, 8, (u, v) => [(u - 0.5) * 0.42, 0.93 - v * (0.6 - 0.14 * (1 - Math.abs(u - 0.5) * 2)), Math.sin(u * 11) * 0.02 * (0.3 + v)]), move(burst("trim", 8, 0.12, 0.05, 0.02), [0, 0.68, 0.03])],
   candle: () => [turnProfile("main", [[0, 0], [0.14, 0], [0.14, 0.05], [0.12, 0.06], [0.12, 0.66], [0.1, 0.7], [0, 0.67]], 12), move(turnProfile("heart", [[0, 0], [0.045, 0.05], [0.05, 0.1], [0.025, 0.2], [0, 0.27]], 8), [0, 0.72, 0])],
   seal: () => [lay(turnProfile("main", [[0, 0.02], [0.34, 0.02], [0.37, 0.06], [0.45, 0.06], [0.5, 0], [0.45, -0.05], [0, -0.05]], 20)), move(burst("trim", 6, 0.27, 0.12, 0.05), [0, 0, 0.02])],
-  ring: () => [["main", joinRings(([[0.44, -0.06], [0.5, -0.065], [0.5, 0.065], [0.44, 0.06]] as const).map(([radius, y]) => Array.from({ length: 24 }, (_, at): Point => [Math.sin(at / 24 * TURN) * radius, y, Math.cos(at / 24 * TURN) * radius])), true)], ...ringOf(6, (turn) => twist(move(ball("heart", 0.028, [3, 6]), [0, 0, 0.5]), turn))],
+  ring: () => [["main", joinRings(([[0.44, -0.06], [0.5, -0.065], [0.5, 0.065], [0.44, 0.06]] as const).map(([radius, y]) => circle(radius, y, thin(24, 12))), true)], ...ringOf(fineness < 1 ? 0 : 6, (turn) => twist(move(ball("heart", 0.028, [3, 6]), [0, 0, 0.5]), turn))],
   scales: () => [move(rod("main", 0.86, 0.014, 0.02), [0, 0.43, 0]), turnProfile("main", [[0, 0.05], [0.17, 0.02], [0.18, 0], [0, 0]], 12), tube("main", [[-0.42, 0.76, 0], [-0.2, 0.84, 0], [0, 0.82, 0], [0.2, 0.84, 0], [0.42, 0.76, 0]], 0.015), ...[-0.42, 0.42].flatMap((side) => [move(turnProfile("trim", [[0, 0], [0.09, 0.012], [0.14, 0.05], [0.085, 0.03], [0, 0.02]], 12), [side, 0.34, 0]), ...ringOf(3, (turn) => tube("trim", [[side, 0.76, 0], [side + Math.sin(turn) * 0.133, 0.385, Math.cos(turn) * 0.133]], 0.005))])],
   rune: () => [bar("main", 0.09, 1, 0.09), ...[0.3, 0.02].map((up) => move(lean(bar("main", 0.085, 0.42, 0.085), -0.85), [0.16, up, 0]))],
   chevron: () => [cutPlate("main", [[-0.11, 0], [-0.11, 0.52], [-0.28, 0.52], [0, 1], [0.28, 0.52], [0.11, 0.52], [0.11, 0]], 0.07)],

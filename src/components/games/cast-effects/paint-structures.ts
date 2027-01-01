@@ -1,9 +1,9 @@
 import type { CastShow, Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { planStructure, type StructureBlock } from "@/rules/world3d/spells/structure-plans";
-import { drawSolid, LIFT, traceShadow, type SolidPose, type SolidStyle } from "./draw-solid";
+import { castSharedShadow, drawSolid, LIFT, type SolidPose, type SolidStyle } from "./draw-solid";
 import { drawGlow, findSprite, mixColors, mix, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
-import { AIM_KEY, findAnchors, findBodyScale, type Anchor, type StepOf, type StepPainter } from "./painting";
+import { AIM_KEY, findAnchors, findBodyScale, holdFrames, type Anchor, type StepOf, type StepPainter } from "./painting";
 
 type StructureStep = StepOf<"structure">;
 type Matter = StructureStep["matter"];
@@ -25,13 +25,7 @@ export const paintStructures: StepPainter<"structure"> = (step, show, seed) => f
     const posed = standing.map((stone) => ({ ...stone, pose: poseStone(stone, stone.risen, stone.broken) }));
     const floor = posed.filter(({ block }) => block.isFloor), built = posed.filter(({ block }) => !block.isFloor);
     floor.forEach(({ style, pose }) => drawSolid(ctx, style, pose, false));
-    ctx.save();
-    ctx.globalAlpha *= 0.34 * smooth(step.lasts, step.lasts - FALLS_MS, ms);
-    ctx.fillStyle = "#000000";
-    ctx.beginPath();
-    built.forEach(({ style, pose }) => traceShadow(ctx, style, pose));
-    ctx.fill();
-    ctx.restore();
+    castSharedShadow(ctx, built, 0.34 * smooth(step.lasts, step.lasts - FALLS_MS, ms));
     built.forEach((stone) => raiseDust(ctx, stone, palette, step, ms));
     const fallsBehind = ({ broken, toss }: Standing) => broken > 0 && toss.y < 0;
     [...built.filter(fallsBehind), ...built.filter((stone) => !fallsBehind(stone))].forEach(({ style, pose }) => drawSolid(ctx, style, pose, false));
@@ -43,29 +37,6 @@ export const paintStructures: StepPainter<"structure"> = (step, show, seed) => f
 });
 
 const MANY_STONES = 60;
-const REPAINT_MS = 66;
-
-/// Сотні брил щокадру коштують десятки мілісекунд: рухому споруду перемальовуємо 15 разів на секунду, а зведену — один раз.
-function holdFrames(paint: (ctx: CanvasRenderingContext2D, ms: number) => void, isStill: (ms: number) => boolean) {
-  const held = document.createElement("canvas"), own = held.getContext("2d");
-  let drawn = "";
-  return (ctx: CanvasRenderingContext2D, ms: number): void => {
-    const { width, height } = ctx.canvas ?? {};
-    if (!own || !width) return paint(ctx, ms);
-    const { a, b, c, d, e, f } = ctx.getTransform(), wanted = [isStill(ms) ? "still" : Math.floor(ms / REPAINT_MS), a, b, c, d, e, f, width, height].join();
-    if (wanted !== drawn) {
-      held.width = width;
-      held.height = height;
-      own.setTransform(a, b, c, d, e, f);
-      paint(own, ms);
-      drawn = wanted;
-    }
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(held, 0, 0);
-    ctx.restore();
-  };
-}
 
 /// Стіна закляття займає всю свою довжину на мапі; решта стає лицем до заклинача.
 function findSeat({ meters, tall }: StructureStep, anchor: Anchor, { isWall, field, towards }: CastShow): Seat {
