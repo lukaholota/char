@@ -22,7 +22,7 @@ const MATTERS: Record<PropMatter, { dim: number; gloss: number; sharp: number; r
   metal: { dim: 0.12, gloss: 0.85, sharp: 14, rim: 0.12, alpha: 1 }, wood: { dim: 0.22, gloss: 0.08, sharp: 6, rim: 0, alpha: 1 }, stone: { dim: 0.16, gloss: 0.05, sharp: 4, rim: 0, alpha: 1 },
   glass: { dim: 0.3, gloss: 0.9, sharp: 22, rim: 0.35, alpha: 0.62 }, bone: { dim: 0.3, gloss: 0.2, sharp: 8, rim: 0, alpha: 1 }, paper: { dim: 0.42, gloss: 0, sharp: 1, rim: 0, alpha: 1 },
   cloth: { dim: 0.26, gloss: 0, sharp: 1, rim: 0.05, alpha: 1 }, light: { dim: 0.45, gloss: 0.3, sharp: 5, rim: 0.4, alpha: 0.82 }, shadow: { dim: 0.1, gloss: 0.5, sharp: 9, rim: 0.62, alpha: 0.92 },
-  snow: { dim: 0.46, gloss: 0.08, sharp: 3, rim: 0.08, alpha: 1 },
+  snow: { dim: 0.46, gloss: 0.08, sharp: 3, rim: 0.08, alpha: 1 }, ghost: { dim: 0.45, gloss: 0.5, sharp: 10, rim: 0.7, alpha: 0.6 },
 };
 const ROLE_COLORS: Record<SolidRole, (style: SolidStyle) => string> = {
   main: ({ tint }) => tint, trim: ({ tint, trim }) => (trim === tint ? mixColors(trim, "#ffffff", 0.45) : trim), heart: ({ core }) => core, grip: ({ tint }) => mixColors(tint, "#2a1a10", 0.72), pane: ({ core }) => mixColors(core, "#10131c", 0.55),

@@ -13,7 +13,7 @@ export type Prop = { form: Shape; matter: PropMatter; at: Vector3; turn: Quatern
 /// Поставлена річ: далі її рухає показ, щокадру.
 export type PlacedProp = { move: (at: Vector3, turn: Quaternion, scale: number) => void };
 /// Прозоре й димне малюється після знімка сцени, бо читає його; решта — до нього, тож хмари й туман лягають на неї як на справжню річ.
-const isClear = (matter: PropMatter) => matter === "glass" || matter === "shadow";
+const isClear = (matter: PropMatter) => matter === "glass" || matter === "shadow" || matter === "ghost";
 
 /// Речі з матерії. На кожну форму — власний запас, створений з першою такою річчю; шейдерів лише два, тож нова форма нічого не компілює.
 export class EffectProps {
@@ -121,7 +121,7 @@ void main(){
   else if(matter>3.5&&matter<4.5){ pigment=mix(pigment*vec3(.5,.4,.3),pigment,smoothstep(.25,.6,grain.y))*(.85+.25*fine.x); gloss=.1; sharp=22.; }
   else if(matter>4.5&&matter<5.5){ pigment*=(isTrim?.16:.86+.2*fine.x)*mix(.8,1.,grain.x); through=pigment*.4; gloss=.01; }
   else if(matter>5.5&&matter<6.5){ vec2 thread=sin(vLocal.xy*900.); pigment*=.8+.12*thread.x*thread.y*smoothstep(.004,.0,fwidth(vLocal.x))+.2*(grain.x-.5); through=pigment*.25; gloss=.01; if(isTrim) isMetal=true; }
-  else if(matter>8.5){ /// Збитий сніг: м'яті грані, крупинки, у западинах холодна тінь; світло трохи проходить углиб.
+  else if(matter>8.5&&matter<9.5){ /// Збитий сніг: м'яті грані, крупинки, у западинах холодна тінь; світло трохи проходить углиб.
     n=normalize(mix(n,hard,.45)+(vec3(grain,fine.x)-.5)*.7+(vec3(fine,grain.x)-.5)*.35); pigment*=mix(.42,.86,smoothstep(.3,.62,grain.x*.6+fine.y*.4)); through=pigment*vec3(.3,.42,.55); gloss=.03; sharp=30.; }
   float sun=dot(n,uSunWay), bulb=dot(n,lampWay), facing=max(dot(n,eye),0.); vec3 shade=air*(.4+.4*max(n.y,0.)+.3*max(dot(n,SKY),0.))+lamp*(.3+.95*max(bulb*.75+.25,0.))+uFogSun*max(sun,0.)*lit.a;
   /// Скол читається ребрами: одна грань світла, сусідня в тіні.
@@ -141,6 +141,9 @@ void main(){
 #ifndef CLEAR
   gl_FragColor=vec4(color,1.);
 #else
+  if(matter>9.5){ /// Привид справжньої речі: крізь нього видно, краї яскравіші, а грані, смуги й держак читаються.
+    float rim=pow(1.-facing,1.5), facet=.25+.75*max(dot(hard,SKY),0.), cover=(isGrip?.8:isTrim?.65:.34+.45*rim)*vLeft; vec3 body=(isGrip?vTint*.4:vTint*.7)*facet*(air+lamp);
+    gl_FragColor=vec4(liftShade(body)*cover+liftGlow(mix(vTint,vTrim,rim)*(.04+.9*rim*rim+(isTrim?.3:isGrip?.22:0.)+.25*smoothstep(.5,.75,swirl))*(.35+own))*vLeft,cover); return; }
   if(matter>7.5){ /// Тінь має товщу: густа посередині, краї їсть дим, і всередині тьмяно жевріє власна барва.
     float smoke=texture(uNoise,vWorld*2.1+vec3(0.,-uNow*.3,0.)).r*.65+texture(uNoise,vWorld*5.7+vec3(uNow*.1,-uNow*.55,0.)).g*.35; float cover=smoothstep(0.,.3,facing*.9+smoke*.8-.3)*(.86+.1*facing)*smoothstep(0.,.5,vLeft); if(cover<.02) discard; float form=.12+.95*max(dot(n,SKY),0.)+.7*max(bulb,0.);
     vec3 deep=pigment*(air+lamp)*form*(.6+.5*smoke)+(air+lamp)*.05*pow(1.-facing,3.)+liftGlow(heat*own*(.25+.75*smoothstep(.42,.7,smoke))*form); gl_FragColor=vec4(liftShade(deep)*cover,cover); return; }

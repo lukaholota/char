@@ -97,8 +97,8 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
     gather(0.18, 18),
-    prop("hammer", "glass", "center", "chest", 1.9, 900, { motion: "open", opensMs: 450, lift: -0.1, glow: 0.9, tint: "body", trim: "core" }),
-    onHit(prop("hammer", "glass", "targets", "chest", 1.9, 1200, { at: 850, lift: -0.05, motion: "fall", opensMs: 300, points: "down", glow: 0.9, tint: "body", trim: "core", ends: "break" })),
+    prop("hammer", "ghost", "center", "chest", 1.2, 900, { motion: "open", opensMs: 450, lift: -0.1, glow: 0.6, tint: "body", trim: "core" }),
+    onHit(prop("hammer", "ghost", "targets", "chest", 1.2, 1200, { at: 850, lift: -0.05, motion: "fall", opensMs: 300, points: "down", glow: 0.6, tint: "body", trim: "core", ends: "break" })),
     burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
     { kind: "slash", from: "impact", at: 1150, lasts: 500, form: "cut", size: 1, when: "hit" },
     react("flinch", 1, 300, { at: 1150 }),

@@ -33,6 +33,8 @@ export function startleBody(stage: EffectStage, show: EffectShow, step: ReactSte
       if (!show.isCalm) stage.wait(when, () => shiftBody(stage, actor, step));
     } else if (step.motion === "shove" || step.motion === "cover" || step.motion === "swipe") {
       if (!show.isCalm) stage.wait(when + AFTER_BLOW, () => playReaction(stage, show, actor, step));
+    } else if (step.motion === "glance") {
+      if (!show.isCalm) stage.wait(when, () => stage.base.crew.glance(actor.key, step.strength, step.course, step.lasts / 1000));
     } else if (!show.isCalm && step.motion === "flinch") stage.wait(when + AFTER_BLOW, () => flinch(stage, show, actor, step.strength));
     else if (!show.isCalm) for (let wait = 0; wait < step.lasts / 1000; wait += SHAKE.every) stage.wait(when + wait, () => strike(stage, actor, SHAKE.stop, SHAKE.kick * step.strength, findWay(show, actor).applyAxisAngle(new Vector3(0, 1, 0), Math.round(wait / SHAKE.every) % 2 ? 1.2 : -1.9)));
   }
