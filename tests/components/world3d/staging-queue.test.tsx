@@ -9,6 +9,7 @@ import { EMPTY_GAME_ROLL } from "@/rules/game-roll";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 
 const watching = vi.hoisted(() => ({ count: 0 }));
+const floated = vi.hoisted((): string[][] => []);
 vi.mock("@/components/games/world-hold", async (load) => {
   const real = await load<typeof import("@/components/games/world-hold")>();
   const watchWorldHold: typeof real.watchWorldHold = (listener) => {
@@ -18,7 +19,7 @@ vi.mock("@/components/games/world-hold", async (load) => {
   };
   return { ...real, watchWorldHold };
 });
-vi.mock("@/components/games/world3d/staging/float-text", () => ({ FloatText: class { show() {} update = () => false; clear() {} } }));
+vi.mock("@/components/games/world3d/staging/float-text", () => ({ FloatText: class { show(_: unknown, notes: string[]) { floated.push(notes); } update = () => false; clear() {} } }));
 
 const SESSION = 7;
 const hero = { key: "hero:1", spot: new Vector3(), radius: 0.4, figure: { height: 1.7 }, view: { look: null }, person: { isDown: false, persId: 11 }, walk: null };
@@ -40,7 +41,7 @@ function openScene(isReady = () => true) {
   const [cancelEffect, cancelSound] = [vi.fn(), vi.fn()];
   const play = vi.fn((_: { spell: string | null }) => ({ impact: 0.1, end: 7, targetImpacts: {}, cancel: cancelEffect }));
   const playSound = vi.fn(() => cancelSound);
-  const crew = { act: vi.fn((_key: string, _act: string) => 0), hold: vi.fn(), release: vi.fn(), strike: vi.fn(), list: () => [hero, goblin], find: (key: string | null) => [hero, goblin].find((actor) => actor.key === key) ?? null };
+  const crew = { act: vi.fn((_key: string, _act: string) => 0), findContact: () => 0, hold: vi.fn(), release: vi.fn(), strike: vi.fn(), list: () => [hero, goblin], find: (key: string | null) => [hero, goblin].find((actor) => actor.key === key) ?? null };
   const staging = openStaging({ world: { sceneId: 1 }, stage: {}, crew, effects: { play, isReady, prepare: () => ({ windup: 0, impact: 0, sounds: [{ name: "whoosh", delay: 0 }] }) }, sound: { play: playSound }, readView: () => view, wake: vi.fn(), overlay: document.createElement("div") } as unknown as WorldContext);
   const playOut = () => {
     for (let step = 0; step < 200; step += 1) staging.update!(0.1);
@@ -50,7 +51,7 @@ function openScene(isReady = () => true) {
 }
 
 beforeEach(() => resetLiveSession(SESSION));
-afterEach(() => { resetLiveSession(null); vi.restoreAllMocks(); });
+afterEach(() => { resetLiveSession(null); vi.restoreAllMocks(); floated.length = 0; });
 
 describe("черга показів", () => {
   it("історія, що дійшла вже після входу в 3D, не програється; нове заклинання — так", () => {
@@ -73,13 +74,56 @@ describe("черга показів", () => {
     staging.dispose();
   });
 
-  it("Щит між ударом і шкодою показано на своєму місці, а шкода лишається завершенням того самого удару", () => {
+  const listActs = (crew: { act: { mock: { calls: unknown[][] } } }) => crew.act.mock.calls.map(([key, act]) => `${key} ${act}`);
+
+  it("влучання чекає шкоду й грає з нею одним ударом", () => {
+    setConnectionStatus(SESSION, "live");
+    const { staging, playOut, crew } = openScene();
+    addGameEvents(SESSION, [buildGoblinRoll(2, "attack")]);
+    expect(playOut()).toEqual([]);
+    expect([listActs(crew), staging.update!(0.1)]).toEqual([[], true]);
+    addGameEvents(SESSION, [buildGoblinRoll(3, "damage")]);
+    expect(playOut()).toEqual([null]);
+    expect(listActs(crew)).toEqual(["creature:9 chop", "hero:1 hurt"]);
+    expect(floated).toEqual([["Влучання −5"]]);
+    expect(crew.release).toHaveBeenCalled();
+    staging.dispose();
+  });
+
+  it("не дочекавшись, удар грає сам, а пізня шкода додає лише число", () => {
+    setConnectionStatus(SESSION, "live");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { staging, playOut, crew, playSound } = openScene();
+    addGameEvents(SESSION, [buildGoblinRoll(2, "attack")]);
+    clock.mockReturnValue(7100);
+    playOut();
+    const [sounds, blows] = [playSound.mock.calls.length, crew.strike.mock.calls.length];
+    addGameEvents(SESSION, [buildGoblinRoll(3, "damage")]);
+    playOut();
+    expect(listActs(crew)).toEqual(["creature:9 chop", "hero:1 hurt"]);
+    expect(floated).toEqual([["Влучання"], ["−5"]]);
+    expect(playSound).toHaveBeenCalledTimes(sounds);
+    expect(crew.strike).toHaveBeenCalledTimes(blows);
+    staging.dispose();
+  });
+
+  it("промах шкоди не чекає", () => {
+    setConnectionStatus(SESSION, "live");
+    const { staging, playOut } = openScene();
+    const attack = buildGoblinRoll(1, "attack");
+    addGameEvents(SESSION, [{ ...attack, heroTarget: { ...attack.heroTarget!, isHit: false } }]);
+    expect(playOut()).toEqual([null]);
+    expect(floated).toEqual([["Промах"]]);
+    staging.dispose();
+  });
+
+  it("Щит, кинутий між ударом і шкодою, удар не роздвоює", () => {
     setConnectionStatus(SESSION, "live");
     const { staging, playOut, crew } = openScene();
     addGameEvents(SESSION, [buildGoblinRoll(6, "attack"), buildCast(7, "Shield"), buildGoblinRoll(8, "damage")]);
     expect(playOut()).toEqual([null, "shield"]);
-    expect(crew.act.mock.calls.map(([key, act]) => `${key} ${act}`)).toEqual(["creature:9 chop", "hero:1 hurt", "hero:1 cast", "hero:1 hurt"]);
-    expect(crew.release).toHaveBeenCalledTimes(crew.hold.mock.calls.length);
+    expect(listActs(crew)).toEqual(["creature:9 chop", "hero:1 hurt", "hero:1 cast"]);
+    expect(crew.release).toHaveBeenCalled();
     expect(staging.update!(0.1)).toBe(false);
     staging.dispose();
   });
@@ -90,15 +134,17 @@ describe("черга показів", () => {
     const rolls = order.map((isWeapon, index) => (isWeapon ? buildGoblinRoll(22 + index, "damage") : buildSmite(22 + index)));
     addGameEvents(SESSION, [buildGoblinRoll(20, "attack"), ...rolls]);
     expect(playOut()).toEqual([null, "searing-smite"]);
-    expect(crew.act.mock.calls.map(([key, act]) => `${key} ${act}`)).toEqual(["creature:9 chop", "hero:1 hurt", "hero:1 hurt", "hero:1 hurt"]);
+    expect(crew.act.mock.calls.map(([key, act]) => `${key} ${act}`)).toEqual(["creature:9 chop", "hero:1 hurt", "hero:1 hurt"]);
     staging.dispose();
   });
 
   it("скасування вже після появи числа прибирає слід і звук саме того кидка й не відпускає цілі вдруге", () => {
     setConnectionStatus(SESSION, "live");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
     const { staging, playOut, crew, cancelEffect, cancelSound } = openScene();
     addGameEvents(SESSION, [buildGoblinRoll(9, "attack")]);
     addGameEvents(SESSION, [buildCast(10, "Shield")]);
+    clock.mockReturnValue(7100);
     playOut();
     expect(cancelEffect).not.toHaveBeenCalled();
     const releases = crew.release.mock.calls.length;
@@ -130,8 +176,10 @@ describe("світ закрито майстернею", () => {
 
   it("показ і черга, які застала пауза, минають разом із нею, і цілі відпущено одразу", () => {
     setConnectionStatus(SESSION, "live");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
     const { staging, playOut, crew, play, cancelEffect } = openScene();
     addGameEvents(SESSION, [buildGoblinRoll(33, "attack"), buildCast(34, "Shield")]);
+    clock.mockReturnValue(7100);
     staging.update!(0.1);
     staging.update!(0.05);
     const release = holdWorld("майстерня");
@@ -170,8 +218,10 @@ describe("поки ефекти ще їдуть", () => {
 
   it("подія без показу в світі їх не чекає", () => {
     setConnectionStatus(SESSION, "live");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
     const { staging, playOut, crew } = openScene(() => false);
     addGameEvents(SESSION, [strike("attack", true)]);
+    clock.mockReturnValue(7100);
     playOut();
     expect(crew.act.mock.calls.map(([key]) => key)).toContain("hero:1");
     staging.dispose();

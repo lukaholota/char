@@ -109,6 +109,17 @@ export const isAddedStrike = (previous: Beat | null, beat: Beat): boolean => !be
 /// Завершення того самого удару: лише здригання й число.
 export const isFollowUp = (previous: Beat | null, beat: Beat): boolean => beat.isConfirmation || (isAfterAttack(previous, beat) && !namesOtherSpell(previous, beat));
 
+export const awaitsDamage = (beat: Beat): boolean => beat.kind === "attack" && beat.targets[0]?.outcome === "hit";
+
+/// Удар і його шкода однією миттю: замах від атаки, наслідок від шкоди.
+export function mergeStrike(attack: Beat, damage: Beat): Beat {
+  const [hit] = attack.targets;
+  const [harm] = damage.targets;
+  const [first, ...others] = harm.notes;
+  const notes = first.startsWith("−") ? [`${hit.notes[0]} ${first}`, ...others] : [...hit.notes, ...harm.notes];
+  return { ...attack, damageType: damage.damageType ?? attack.damageType, isCritical: attack.isCritical || damage.isCritical, dice: damage.dice, targets: [{ ...harm, notes }] };
+}
+
 export type StrikeAct = "cast" | "shoot" | "throw" | "slash" | "cut" | "chop" | "bash";
 export type StrikeFacts = { isSpell: boolean; isShot: boolean; isClose: boolean; damageType: string | null; seq: number };
 

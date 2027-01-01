@@ -15,7 +15,7 @@ import { ALL_IMPACT_LAYERS, applyImpact, findImpact, type ImpactFacts } from "./
 import type { FloatText } from "./float-text";
 
 export type Aimed = { target: BeatTarget; actor: CrewActor };
-export type Plan = { beat: Beat; attacker: CrewActor | null; aimed: Aimed[]; ruleset: Ruleset; isFollowUp: boolean; isAddedStrike: boolean };
+export type Plan = { beat: Beat; attacker: CrewActor | null; aimed: Aimed[]; ruleset: Ruleset; isFollowUp: boolean; isAddedStrike: boolean; hasFlinched: boolean };
 
 const HEAD_GAP = 0.45;
 /// Один повільний кадр: захист, якому бракує лише його, рушає разом із замахом.
@@ -123,10 +123,11 @@ export class StageShow {
     const standing = new Set(due.flatMap(({ actor }) => (actor.person.isDown ? [] : [actor])));
     due.forEach(({ actor }) => this.context.crew.release(actor.key));
     this.hasStruck = !this.waiting.length;
-    const { beat, isFollowUp, isAddedStrike } = this.plan;
+    const { beat, isFollowUp, isAddedStrike, hasFlinched } = this.plan;
     for (const { target, actor } of due) {
-      this.land({ target, actor }, standing.has(actor) && actor.person.isDown);
-      const isSecondFlinch = (isFollowUp || isAddedStrike) && beat.kind === "damage" && actor.person.isDown;
+      const isDowning = standing.has(actor) && actor.person.isDown;
+      if (!hasFlinched || isDowning) this.land({ target, actor }, isDowning);
+      const isSecondFlinch = hasFlinched || ((isFollowUp || isAddedStrike) && beat.kind === "damage" && actor.person.isDown);
       if (target.reaction === "hurt" && !isSecondFlinch) this.react(actor, "hurt");
       this.floats.show(actor.spot.clone().setY(actor.spot.y + actor.figure.height + HEAD_GAP), target.notes, target.tone);
     }

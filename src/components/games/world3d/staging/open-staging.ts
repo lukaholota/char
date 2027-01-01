@@ -1,6 +1,6 @@
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
-import { findBeat, isAddedStrike, isAfterAttack, isFollowUp, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
+import { awaitsDamage, findBeat, isAddedStrike, isAfterAttack, isFollowUp, mergeStrike, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import { isWorldHeld, watchWorldHold } from "../../world-hold";
 import type { WorldContext, WorldExtension } from "../session/world-extension";
@@ -15,6 +15,8 @@ const QUEUE_LIMIT = 6;
 const STALE_MS = 12_000;
 const FOLLOW_UP_MS = 90_000;
 const WALK_WAIT_MS = 3000;
+/// shortcut: шкода, кинута вручну чи пізніше, не зливається з ударом; точніше — коли атака сама скаже, що шкода ще котиться.
+const DAMAGE_WAIT_MS = 6000;
 /// Довше за це показ не чекає: удар і число важливіші за спалах.
 const EFFECTS_WAIT_MS = 3000;
 const PAUSE_SECONDS = 0.45;
@@ -124,7 +126,7 @@ class Staging implements WorldExtension {
 
   private startNext() {
     const [next] = this.queue;
-    if (!next || this.isStillWalking(next) || this.awaitEffects(next)) return;
+    if (!next || this.isStillWalking(next) || this.awaitEffects(next) || this.awaitDamage(next)) return;
     this.queue.shift();
     const isStale = performance.now() - Math.max(next.arrivedAt, this.effectsAwaitedAt) > STALE_MS;
     const plan = isStale ? null : this.buildPlan(next.beat, next.event);
@@ -144,7 +146,9 @@ class Staging implements WorldExtension {
     const previous = this.previous && performance.now() - this.previous.at < FOLLOW_UP_MS ? this.previous.beat : null;
     /// Ні «Щит», ні кара між ударом і його шкодою не роблять шкоду другим замахом: памʼятаємо саму атаку.
     if (!isCast && !isAfterAttack(previous, beat)) this.previous = { beat, at: performance.now() };
-    return { beat, aimed: isOwnCast ? [] : aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, beat), isAddedStrike: isAddedStrike(previous, beat), ruleset: beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014" };
+    const isFinish = isFollowUp(previous, beat);
+    const hasFlinched = beat.isConfirmation || (isFinish && previous?.targets[0]?.reaction === "hurt");
+    return { beat, aimed: isOwnCast ? [] : aimed, attacker: attacker?.actor ?? null, isFollowUp: isFinish, hasFlinched, isAddedStrike: isAddedStrike(previous, beat), ruleset: beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014" };
   }
 
   /// Герой спершу доходить, потім бʼє.
@@ -158,6 +162,16 @@ class Staging implements WorldExtension {
     this.hasWaitedEnough = performance.now() - arrivedAt >= EFFECTS_WAIT_MS;
     if (!this.hasWaitedEnough) this.effectsAwaitedAt = performance.now();
     return !this.hasWaitedEnough;
+  }
+
+  /// Влучання чекає свою шкоду, щоб замах, удар і число стали однією миттю.
+  private awaitDamage(next: Waiting): boolean {
+    if (!awaitsDamage(next.beat)) return false;
+    const damage = this.queue.find(({ beat }) => isAfterAttack(next.beat, beat) && isFollowUp(next.beat, beat));
+    if (!damage) return performance.now() - next.arrivedAt < DAMAGE_WAIT_MS;
+    this.queue = this.queue.filter((waiting) => waiting !== damage);
+    next.beat = mergeStrike(next.beat, damage.beat);
+    return false;
   }
 
   private findAttacker(event: GameRollEventView) {

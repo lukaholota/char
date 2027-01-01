@@ -3,7 +3,7 @@ import { EMPTY_GAME_ROLL, type GameRoll } from "@/rules/game-roll";
 import type { GameRollHeroTargetView } from "@/rules/game-roll-hero-target";
 import type { GameRollSaveRowView } from "@/rules/game-roll-saves";
 import type { GameRollTargetView } from "@/rules/game-roll-target";
-import { findBeat, findStrikeAct, isAddedStrike, isFollowUp, type RolledEvent } from "@/rules/world3d/combat/beats";
+import { findBeat, findStrikeAct, isAddedStrike, isFollowUp, type RolledEvent, awaitsDamage, mergeStrike } from "@/rules/world3d/combat/beats";
 
 const attackRoll = (value: number): GameRoll => ({ ...EMPTY_GAME_ROLL, d20Mode: "NORMAL", groups: [{ sides: 20, values: [value] }], total: value });
 const damageRoll: GameRoll = { ...EMPTY_GAME_ROLL, groups: [{ sides: 8, values: [7] }], total: 7, damageType: "SLASHING" };
@@ -11,6 +11,20 @@ const foe = (over: Partial<GameRollTargetView>): GameRollTargetView => ({ creatu
 const hero = (over: Partial<GameRollHeroTargetView>): GameRollHeroTargetView => ({ persId: 9, name: "Каель", kind: "attack", damage: null, healing: null, isHit: true, armorClass: null, isAppliedToSheet: true, damageDefenses: [], ...over });
 const saveRow = (over: Partial<GameRollSaveRowView>): GameRollSaveRowView => ({ name: "Гоблін", creatureId: 5, persId: null, isSaved: false, damage: 28, condition: null, isAppliedToSheet: false, defenses: [], isUndone: false, gm: null, ...over });
 const event = (over: Partial<RolledEvent>): RolledEvent => ({ seq: 1, authorUserId: 7, label: "Удар", source: "CHARACTER", roll: attackRoll(15), target: null, saves: null, heroTarget: null, ...over });
+
+describe("удар і його шкода", () => {
+  const attack = (isHit: boolean | null) => findBeat(event({ target: foe({ isHit }) }))!;
+  const damage = (over: Parameters<typeof foe>[0]) => findBeat(event({ seq: 2, target: foe({ kind: "damage", damage: 7, ...over }) }))!;
+
+  it("шкоду чекає лише влучання", () => {
+    expect([attack(true), attack(false), attack(null), damage({})].map(awaitsDamage)).toEqual([true, false, false, false]);
+  });
+
+  it("стають одним ударом: замах від атаки, число й наслідок від шкоди", () => {
+    expect(mergeStrike(attack(true), damage({}))).toMatchObject({ seq: 1, kind: "attack", targets: [{ reaction: "hurt", tone: "harm", notes: ["Влучання −7"] }] });
+    expect(mergeStrike(attack(true), damage({ damage: 0 })).targets[0]).toMatchObject({ reaction: null, notes: ["Влучання", "Без шкоди"] });
+  });
+});
 
 describe("findBeat", () => {
   it("рахує кубики з усіх груп: «Магічний дротик» летить стільки разів, скільки кинуто к4", () => {
