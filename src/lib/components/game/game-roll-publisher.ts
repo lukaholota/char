@@ -81,7 +81,7 @@ export function settleGameRollStart(target: GameRollTarget) {
 export function publishTargetSave(context: DiceRollContext, targetSave: TargetSaveRequest) {
   const target = captureGameRollTarget("free", context.rollTarget, context.fromCreatureId, context.rollerCreatureId);
   const targets = target && (context.areaTargets ?? listSingleTarget(target));
-  if (!target || !targets || (isEmpty(targets) && !context.worldCue?.volume)) return void toast.info(`Оберіть ціль ряткидка ${context.worldCue ? "у світі" : "на мапі або в лотку"}`);
+  if (!target || !targets || (isEmpty(targets) && !context.worldCue?.volume)) return void toast.info("Оберіть ціль ряткидка на мапі або в лотку");
   publishGameRoll(target, buildTargetSaveGameRoll(context, targetSave));
 }
 

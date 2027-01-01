@@ -1,24 +1,102 @@
-import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, SlashStep } from "../effect-steps";
-import { burst, circle, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, toss, FLAME, ACID, build } from "../presentation-parts";
+import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, PropStep, SlashStep } from "../effect-steps";
+import { burst, circle, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, puff, say, thread, toss, prop, wind, FLAME, ACID, rune, build } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
 const hear = (name: string, gain: number, at = 0) => say(name, "center", gain, { at });
 const sweep = (form: SlashStep["form"], size: number, at: number, lasts: number): SlashStep => ({ kind: "slash", from: "impact", at, lasts, form, size });
 
+const DOOR_BARS = [{ lift: -0.45, at: 0 }, { lift: 0.05, at: 550 }, { lift: 0.55, at: 1100 }] as const;
+const dropBar = ({ lift, at }: (typeof DOOR_BARS)[number]): EffectStep[] => [
+  prop("band", "metal", "center", "body", 1.05, 4600 - at, { at, turn: 0, radius: 0, lift, motion: "fall", opensMs: 280, tint: "body", trim: "dark" }),
+  { ...toss("grain", "center", "ball", 16, 0.8, 0.028, { lasts: 700, pull: 5, tint: "edge" }), at: at + 280 },
+  { ...lightUp("center", 1.8, 3, 220), at: at + 280 },
+];
+const WISPS = [
+  { turn: -1.2, radius: 1.3, lift: 0.2, turns: 0.2, size: 0.4, flashAt: 300 },
+  { turn: 0.5, radius: 0.9, lift: 1.35, turns: -0.24, size: 0.32, flashAt: 1000 },
+  { turn: 1.9, radius: 1.7, lift: -0.3, turns: 0.15, size: 0.46, flashAt: 1700 },
+  { turn: 3.6, radius: 1.2, lift: 0.8, turns: -0.18, size: 0.36, flashAt: 2600 },
+] as const;
+const floatWisp = ({ turn, radius, lift, turns, size, flashAt }: (typeof WISPS)[number]): EffectStep[] => {
+  const orbit = (at: number, ball: number, lasts: number, tint: "core" | "body") =>
+    prop("orb", "light", "center", "body", ball, lasts, { at, turn: turn + turns * Math.PI * 2 * (at / 1000), radius, lift, turns, tint, trim: "body", glow: 1, motion: "open", opensMs: 300 });
+  return [orbit(0, size, 5600, "body"), orbit(flashAt, size * 1.4, 900, "core"), { ...lightUp("center", 2.4, 5, 320), at: flashAt }];
+};
+
+const FLAME_GESTURES = [
+  { at: 100, inHand: 0.14, onGround: 0.45, reach: 0.12 },
+  { at: 1400, inHand: 0.3, onGround: 1.3, reach: 0.35 },
+  { at: 2700, inHand: 0.1, onGround: 0.3, reach: 0.08 },
+] as const;
+
+const VALUE_TURNS = [
+  { at: 0, matter: "stone", tint: "edge", lasts: 1500 },
+  { at: 1200, matter: "metal", tint: "body", lasts: 1500 },
+  { at: 2400, matter: "stone", tint: "edge", lasts: 1500 },
+  { at: 3600, matter: "metal", tint: "body", lasts: 2000 },
+] as const;
+
+const BLADE_METERS = 0.95;
+const climbBlade = (form: "shard" | "orb", matter: "glass", size: number, tint: "body" | "edge", look: Partial<PropStep>) =>
+  [0.3, 0.42, 0.54, 0.66, 0.78].map((height, step) =>
+    prop(form, matter, "hand", "palm", size, 3600 - step * 350, { at: 500 + step * 350, lift: height * BLADE_METERS - size / 2, radius: 0.04, turn: Math.PI / 2, tint, trim: "core", opensMs: 250, ...look }));
+
+const BLADE_ICE = [[0.28, 1, 0.26], [0.36, -1, 0.17], [0.47, -1, 0.24], [0.6, 1, 0.2], [0.68, -1, 0.14], [0.76, 1, 0.2]] as const;
+
+const JUMBLED_GLYPHS = ["rune", "chevron", "pointer", "crescent"] as const;
+const REWRITTEN_GLYPHS = ["bone", "ring", "chevron", "rune"] as const;
+const SCRIPT_PHASES = [0, 1, 2, 3, 4] as const;
+/// Знаки повзуть зі сплутаних місць у рівні рядки й на півдорозі стають іншою азбукою.
+const writeGlyph = (cell: number): PropStep[] => SCRIPT_PHASES.map((phase) => {
+  const astray = 1 - phase / (SCRIPT_PHASES.length - 1);
+  const isRewritten = phase > 2;
+  const form = (isRewritten ? REWRITTEN_GLYPHS : JUMBLED_GLYPHS)[(cell * 3 + Math.floor(cell / 4)) % 4];
+  const side = ((cell % 4) - 1.5) * 0.13 + (((cell * 7 + 3) % 11) - 5) * 0.03 * astray;
+  const rise = (1.5 - Math.floor(cell / 4)) * 0.17 + (((cell * 5 + 1) % 9) - 4) * 0.035 * astray;
+  const tint = isRewritten ? "body" : "dark";
+  return prop(form, "cloth", "center", "body", 0.11, phase === 4 ? 1700 : 900, { at: 400 + phase * 700, turn: Math.atan2(side, 0.12), radius: Math.hypot(side, 0.12), lift: 0.15 + rise, points: form === "bone" ? "along" : "up", motion: phase === 4 ? "hang" : "tremble", opensMs: 100, tint, trim: tint });
+});
+
+const FEAST = [
+  { form: "coin", matter: "wood", size: 0.55, at: 300, turn: -1.5, radius: 0.8, lift: 0, points: "out", tint: "dark" },
+  { form: "snowball", matter: "cloth", size: 0.34, at: 700, turn: -1.66, radius: 0.88, lift: -0.08, points: "up", tint: "edge" },
+  { form: "snowball", matter: "cloth", size: 0.27, at: 1000, turn: -1.3, radius: 0.72, lift: -0.04, points: "up", tint: "edge" },
+  { form: "bell", matter: "wood", size: 0.34, at: 1400, turn: 0.3, radius: 0.55, lift: 0, points: "down", tint: "dark" },
+  { form: "snowball", matter: "cloth", size: 0.22, at: 1700, turn: 0.3, radius: 0.55, lift: 0.2, points: "up", tint: "edge" },
+  { form: "jug", matter: "stone", size: 0.66, at: 2000, turn: 1.5, radius: 0, lift: 0, points: "up", tint: "dark" },
+] as const;
+const setDown = ({ form, matter, size, at, turn, radius, lift, points, tint }: (typeof FEAST)[number]): EffectStep[] => [
+  prop(form, matter, "center", "ground", size, 5600 - at, { at, turn, radius, lift, points, motion: "fall", opensMs: 350, tint, trim: tint }),
+  { ...toss("grain", "center", "ball", 8, 0.9, 0.022, { lasts: 500, pull: 5, tint: "dark" }), at: at + 340 },
+];
+
+const ROCKFALLS = [{ at: 700, size: 0.75 }, { at: 2300, size: 1 }] as const;
+
+const QUIVER_ARROWS = [{ turn: 0.2, size: 0.92 }, { turn: 2.7, size: 0.84 }, { turn: 1.4, size: 1 }, { turn: 4.1, size: 0.88 }, { turn: 5.3, size: 0.96 }] as const;
+
+const BERRIES = [
+  { turn: 0.3, radius: 0.03, lift: 0.07, size: 0.08 },
+  { turn: 2.4, radius: 0.06, lift: 0.04, size: 0.072 },
+  { turn: 4.2, radius: 0.05, lift: 0.1, size: 0.066 },
+  { turn: 1.3, radius: 0.08, lift: 0.02, size: 0.076 },
+  { turn: 5.4, radius: 0.07, lift: 0.08, size: 0.068 },
+] as const;
+
 export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "alarm": stage("zone", paint("#fffbe8", "#e8d8a0", "#9a8650", "#3a331f"), [
-    circle("sigil", "center", 1.7, 8, 1, 5600),
-    figure("bell", "center", 0.55, 2900, { at: 350, motion: "swing", stands: "floor" }),
-    lightUp("center", 1.4, 4, 260),
-  ], [hear("weave-hold", 0.5), hear("shield-glass", 0.45, 450)]),
+    prop("thorn", "wood", "center", "ground", 0.65, 5600, { count: 5, radius: 1.5, turn: 0.5, motion: "fall", opensMs: 300, tint: "dark", trim: "edge" }),
+    thread("rings", "center", 1, 0.018, 5300, { at: 300, tall: 0.44, radius: 1.5, sag: 0, glow: 0.7, opensMs: 800 }),
+    prop("bell", "metal", "center", "ground", 0.4, 2000, { at: 1100, radius: 1.5, turn: 0.5, lift: 0.03, motion: "swing", opensMs: 100 }),
+    prop("bell", "metal", "center", "ground", 0.4, 2900, { at: 3100, radius: 1.5, turn: 0.5, lift: 0.03, opensMs: 100 }),
+    { ...lightUp("center", 1.4, 4, 260), at: 1200 },
+  ], [hear("weave-hold", 0.5, 300), hear("shield-glass", 0.45, 1200)]),
 
-  "arcane-lock": stage("touch", paint("#fff6d8", "#c89bff", "#6a3fc0", "#1c1030"), [
-    figure("gear", "center", 0.8, 3000, { motion: "close", stands: "floor" }),
-    figure("lock", "center", 0.45, 2600, { at: 650, stands: "floor" }),
-    rune("palm", "center", 0.8, 8, 2),
-    lightUp("center", 2, 3, 420),
-  ], [hear("weave-hum", 0.45), hear("door-close", 0.7, 550)]),
+  "arcane-lock": present("touch", paint("#ffe6a8", "#8d97a6", "#4a505e", "#121016"), [
+    gather(0.12, 10),
+    ...DOOR_BARS.flatMap(dropBar),
+    { ...leave("dust", "center", 1, 3200, 300), at: 250 },
+  ], [hear("weave-hum", 0.45), ...DOOR_BARS.map(({ at }) => hear("door-close", 0.6, at + 280))]),
 
   "catapult": present("projectile", paint("#a58862", "#8a6c48", "#5e4a32", "#2c2218"), [
     gather(0.2, 14),
@@ -36,49 +114,50 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     say("spell-pass", "targets", 0.4, { when: "miss" }),
   ], 170),
   "clairvoyance": stage("zone", paint("#f2f8ff", "#a9c4e4", "#3a5f9a", "#1c2638"), [
-    puff("mist", "center", 1, 4600, 600, { swirl: 1.6, strength: 0.5 }),
-    figure("ear", "center", 0.75, 3800, { at: 500 }),
-    { ...circle("crown", "center", 0.5, 0, 1, 2600), at: 1200 },
+    puff("mist", "center", 1.1, 4400, 500, { swirl: 2.4, strength: 0.75 }),
+    toss("grain", "center", "inward", 60, 1.4, 0.02, { lasts: 1400, pull: 0, tint: "core" }),
+    limb("eye", "veil", "center", 0.34, 3400, { at: 900, rise: 1.35, opensMs: 1300, glow: 0.45 }),
+    { ...lightUp("center", 1.6, 4, 500), at: 2200 },
   ], [hear("mist-in", 0.6), hear("weave-hum", 0.4, 500)]),
-  "continual-flame": stage("touch", paint("#fffbe0", "#ffcf5a", "#e8821e", "#6a4a1c"), [
-    figure("flame", "center", 0.65, 6000, { stands: "floor" }),
-    puff("glow", "center", 0.55, 6000, 700, { swirl: 0, strength: 0.55 }),
-    leave("light", "center", 1.2, 6000),
-    lightUp("center", 1.6, 3.5, 1600),
-  ], [hear("radiant-hit", 0.35)]),
+  "continual-flame": stage("touch", paint("#a8dcff", "#4cb0ff", "#1c50c8", "#565660"), [
+    prop("snowball", "stone", "center", "ground", 0.17, 6200, { count: 7, radius: 0.27, lift: -0.05, motion: "open", opensMs: 300, tint: "dark", trim: "dark" }),
+    ...[200, 400, 600].map((at) => lick("bright", "center", 24, 0.55, 0.07, 6000 - at, { at })),
+    { ...lightUp("center", 3.2, 9, 5600), at: 400 },
+  ], [hear("radiant-hit", 0.35, 500)]),
 
-  "control-flames": stage("zone", FLAME, [
-    puff("blaze", "center", 0.7, 4200, 400, { strength: 0.75 }),
-    figure("fist", "source", 0.55, 4000, { motion: "swing" }),
-    figure("flame", "center", 0.65, 4000, { motion: "swing", stands: "overhead" }),
-  ], [hear("fire-gather", 0.4), hear("fire-embers", 0.45, 500)]),
+  "control-flames": { ...stage("zone", paint("#ffcf6a", "#ff6410", "#b82604", "#2a1208"), [
+    ...FLAME_GESTURES.flatMap(({ at, inHand, onGround, reach }) => [
+      lick("bright", "hand", 14, inHand, 0.05, 1100, { at }),
+      lick("bright", "center", 24, onGround, reach, 1100, { at }),
+      { ...lightUp("center", 2.4, 5, 700), at },
+    ]),
+    leave("scorch", "center", 0.9, 4200),
+  ], [hear("fire-gather", 0.4), hear("fire-embers", 0.45, 500), hear("fire-burst", 0.3, 1400)]), castFrom: "palm" },
   "cordon-of-arrows": stage("zone", paint("#fff4d8", "#d9b26a", "#8a5a2a", "#2e2014"), [
-    circle("sigil", "center", 1.2, 4, 1, 5400),
-    toss("feather", "center", "swirl", 26, 0.3, 0.18, { lasts: 6000, pull: 0 }),
-    figure("arrow", "center", 0.6, 4800, { motion: "drop", stands: "floor" }),
+    prop("arrow", "wood", "center", "ground", 0.95, 1300, { count: 4, radius: 1.2, turn: 0.4, lift: -0.08, points: "down", motion: "fall", opensMs: 320 }),
+    prop("arrow", "wood", "center", "ground", 0.95, 4600, { at: 1000, count: 4, radius: 1.2, turn: 0.4, lift: -0.08, points: "down", motion: "tremble", opensMs: 100 }),
+    toss("grain", "center", "ball", 40, 3, 0.025, { at: 320, lasts: 700, pull: 6, tint: "dark" }),
+    { ...leave("dust", "center", 1.5, 3600, 300), at: 320 },
   ], [hear("arrow-loose", 0.5), hear("pierce-hit", 0.55, 340)]),
 
-  "create-food-and-water": stage("zone", paint("#fff6d0", "#e8a040", "#c87420", "#4a2e14"), [
-    circle("sigil", "center", 0.9, 4, 1, 4600),
-    burst("center", "swirl", 60, 0.8, { pull: 0, size: 0.022, lasts: 2400, tint: "core" }),
-    figure("bread", "center", 0.75, 3800, { at: 500, stands: "chest" }),
-    figure("jug", "center", 0.65, 3400, { at: 900, stands: "overhead" }),
-  ], [hear("arcane-gather", 0.45), hear("heal-breath", 0.5, 700)]),
+  "create-food-and-water": stage("zone", paint("#c4e4f4", "#4c84a8", "#a87846", "#62442a"), [
+    ...FEAST.flatMap(setDown),
+    pour("globe", "center", 1, 0.24, 1500, { at: 2500, opensMs: 800, lift: 0.8, clear: 0.6, foam: 0.25, breaks: true }),
+    pour("pool", "center", 1, 0.45, 1700, { at: 3850, opensMs: 300, clear: 0.7 }),
+    leave("dust", "center", 1.1, 4200, 900),
+    { ...lightUp("center", 1.6, 4, 600), at: 700 },
+  ], [hear("arcane-gather", 0.45), ...[650, 1750, 2350].map((at) => hear("heavy-thump", 0.25, at)), hear("step-puddle", 0.5, 3850)]),
   "dancing-lights": stage("zone", paint("#fffbe6", "#ffe58a", "#7ec8ff", "#2a2c48"), [
     puff("glow", "center", 0.5, 5600, 600, { swirl: 0.4, strength: 0.2 }),
-    burst("center", "swirl", 9, 0.9, { pull: 0, size: 0.28, lasts: 6500 }),
-    burst("center", "swirl", 7, 0.6, { pull: -0.15, size: 0.2, lasts: 6500, tint: "edge" }),
-    burst("center", "swirl", 5, 1.2, { pull: -0.35, size: 0.22, lasts: 5200, tint: "core" }),
-    ...[250, 950, 1650].map((at) => ({ ...lightUp("center", 2.2, 4, 280), at })),
-    ...(["floor", "overhead", "chest"] as const).map((stands, turn) => figure("star", "center", 0.3, 4200, { at: 250 + turn * 700, stands })),
+    burst("center", "swirl", 24, 0.6, { pull: -0.15, size: 0.03, lasts: 5200, tint: "core" }),
+    ...WISPS.flatMap(floatWisp),
   ], [hear("missile-note", 0.45, 250), hear("missile-note", 0.35, 950), hear("missile-note", 0.45, 1650)]),
   "distort-value": stage("touch", paint("#fff2b8", "#d9a52e", "#3f9a82", "#1f3a30"), [
-    figure("coin", "center", 0.65, 3400, { motion: "turn", stands: "floor" }),
-    toss("grain", "center", "swirl", 18, 1.2, 0.14, { at: 250, lasts: 1500, pull: 0, tint: "edge" }),
-    figure("glint", "center", 0.45, 500, { at: 1000 }),
-    toss("coin", "center", "swirl", 12, 1.6, 0.08, { at: 1300, lasts: 1900, pull: 0 }),
-    lightUp("center", 2, 3, 300),
-    figure("glint", "center", 0.45, 600, { at: 2100 }),
+    ...VALUE_TURNS.flatMap(({ at, matter, tint, lasts }) => [
+      prop("jug", matter, "hand", "palm", 0.3, lasts, { at, tint, trim: "dark", opensMs: 250 }),
+      burst("hand", "ball", 14, 0.7, { at, lasts: 500, pull: 0, size: 0.012, tint: "core" }),
+      { ...lightUp("hand", 2, 3, 300), at },
+    ]),
   ], [hear("shield-glass", 0.3, 1000), hear("acid-hit", 0.25, 250)]),
 
   "druidcraft": { ...present("summon", paint("#fff2b8", "#6d9450", "#efc3d6", "#3a2a18"), [
@@ -87,40 +166,37 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     { ...lightUp("hand", 2.6, 3, 3000), at: 1700 },
     burst("hand", "ball", 14, 0.12, { at: 1700, lasts: 2400, pull: -0.04, size: 0.011, tint: "core" }),
   ], [say("step-grass", "source", 0.5), say("heal-breath", "source", 0.35, { at: 1500 })]), castFrom: "palm" },
-  "elemental-weapon": stage("touch", paint("#fff4d0", "#ff8a3a", "#3ab8e8", "#1a2030"), [
-    figure("sword", "center", 0.8, 3600, { stands: "floor" }),
-    toss("shard", "center", "swirl", 16, 1.4, 0.2, { at: 450, lasts: 3200, pull: -0.2, tint: "edge" }),
-    ...[500, 1500].map((at) => burst("center", "swirl", 40, 2.2, { at, pull: -0.5, lasts: 1700, size: 0.05 })),
-    figure("glint", "center", 0.4, 2200, { at: 800 }),
-    lightUp("center", 2.2, 3.5, 700),
-  ], [hear("blade-swing", 0.6), hear("spark-hit", 0.45, 500)]),
-  "elementalism": stage("zone", paint("#ffffff", "#3fa9ff", "#ff6a10", "#8a5a22"), [
-    figure("hand", "source", 0.7, 3200),
-    figure("flame", "source", 0.55, 900, { motion: "swing" }),
-    toss("petal", "source", "swirl", 20, 2, 0.14, { lasts: 1100, pull: -0.6, tint: "edge" }),
-    figure("drop", "source", 0.55, 900, { at: 700, motion: "drop" }),
-    toss("petal", "source", "swirl", 20, 1.4, 0.12, { at: 700, lasts: 1100, pull: 1 }),
-    figure("spiral", "source", 0.55, 900, { at: 1400, motion: "turn" }),
-    burst("source", "swirl", 18, 4, { at: 1400, pull: 0, size: 0.05, tint: "core" }),
-    figure("mountain", "source", 0.55, 1400, { at: 2100, motion: "drop" }),
-    toss("grain", "source", "swirl", 14, 0.8, 0.16, { at: 2100, lasts: 1200, tint: "dark", pull: 0 }),
-  ], [say("fire-gather", "source", 0.35), say("frost-gather", "source", 0.3, { at: 700 }), say("step-stone", "source", 0.5, { at: 2100 })]),
+  "elemental-weapon": stage("touch", paint("#eef6ff", "#c8d4e4", "#3ab8e8", "#5a6272"), [
+    prop("sword", "metal", "hand", "palm", BLADE_METERS, 4400, { turn: 0, tint: "body", trim: "dark" }),
+    ...BLADE_ICE.map(([height, side, size], step) => prop("shard", "glass", "hand", "palm", size, 3600 - step * 250, { at: 500 + step * 250, lift: height * BLADE_METERS - size / 2, radius: 0.05, turn: side * Math.PI / 2, tint: "edge", trim: "core", opensMs: 250, glow: 0.7, ends: "break" })),
+    { ...puff("mist", "hand", 0.55, 2600, 700, { strength: 0.45, swirl: 2 }), at: 900 },
+    toss("grain", "hand", "ball", 40, 0.7, 0.022, { at: 1400, lasts: 2400, pull: 3, tint: "core" }),
+    { ...lightUp("hand", 2.2, 3.5, 2600), at: 600 },
+  ], [hear("blade-swing", 0.6), hear("frost-gather", 0.45, 500), hear("ice-settle", 0.4, 2100)]),
+  "elementalism": { ...stage("zone", paint("#ffffff", "#3fa9ff", "#ff6a10", "#8a5a22"), [
+    lick("bright", "hand", 30, 0.38, 0.06, 1100),
+    pour("crown", "hand", 1, 0.3, 1100, { at: 1100, clear: 0.6, foam: 0.6 }),
+    prop("orb", "glass", "hand", "palm", 0.26, 1100, { at: 1100, tint: "body", trim: "core", motion: "tremble", opensMs: 200 }),
+    puff("mist", "hand", 0.8, 1100, 250, { at: 2200, swirl: 5, strength: 0.75 }),
+    wind("spiral", "source", 2, 0.5, 0.09, 1200, { at: 2200, tint: "core", to: 1.05, turns: 1, opensMs: 300 }),
+    prop("shard", "stone", "hand", "palm", 0.32, 1500, { at: 3300, count: 5, radius: 0.35, tall: 0.24, turns: 0.4, tint: "dark", motion: "spread", opensMs: 300, ends: "break" }),
+    toss("grain", "hand", "ball", 30, 1, 0.032, { at: 3300, lasts: 1100, pull: 5, tint: "dark" }),
+  ], [say("fire-gather", "source", 0.35), say("frost-gather", "source", 0.3, { at: 1100 }), say("step-stone", "source", 0.5, { at: 3300 })]), castFrom: "palm" },
   "fetid-blade": stage("touch", ACID, [
-    figure("sword", "center", 0.8, 3800, { stands: "floor" }),
-    toss("grain", "center", "swirl", 22, 0.5, 0.11, { lasts: 4200, pull: -0.3 }),
-    figure("drop", "center", 0.36, 2600, { at: 700, stands: "overhead" }),
-    leave("pool", "center", 0.7, 3200, 900),
+    prop("sword", "metal", "hand", "palm", BLADE_METERS, 4400, { tint: "dark", trim: "edge" }),
+    ...climbBlade("orb", "glass", 0.065, "body", { glow: 0.5, motion: "tremble" }),
+    toss("grain", "hand", "rise", 40, 0.4, 0.016, { at: 300, lasts: 3800, pull: -0.25, tint: "body" }),
+    { ...lightUp("hand", 1.4, 2.5, 2600), at: 600 },
   ], [hear("acid-hit", 0.55), hear("blade-swing", 0.3)]),
+  // waits for a quiver form
   "flame-arrows": stage("touch", FLAME, [
-    figure("arrow", "center", 0.6, 3800, { stands: "floor" }),
-    figure("arrow", "center", 0.5, 3300, { at: 500, stands: "overhead" }),
-    figure("arrow", "center", 0.8, 2800, { at: 1000, stands: "chest" }),
-    ...[500, 1000, 1500].flatMap((at) => [
-      toss("shard", "center", "swirl", 4, 0.4, 0.2, { at, lasts: 2800, pull: -0.15 }),
-      burst("center", "swirl", 22, 1.2, { at, pull: -0.8, lasts: 1400, size: 0.05 }),
-      { ...lightUp("center", 2, 3, 260), at },
+    ...QUIVER_ARROWS.flatMap(({ turn, size }, index) => [
+      prop("arrow", "wood", "center", "ground", size, 5200, { turn, radius: 0.14, motion: "open", opensMs: 250 }),
+      prop("shard", "light", "center", "ground", 0.14, 3900 - index * 320, { at: 800 + index * 320, turn, radius: 0.14, lift: size * 0.93 - 0.05, tint: "body", trim: "core", glow: 1, motion: "tremble", opensMs: 150 }),
+      { ...lightUp("center", 1.6, 2.5, 220), at: 800 + index * 320 },
     ]),
-  ], [hear("fire-hit", 0.35, 500), hear("fire-hit", 0.45, 1000), hear("fire-hit", 0.55, 1500)]),
+    burst("center", "rise", 50, 0.7, { at: 1400, lasts: 3200, pull: -0.6, size: 0.014, tint: "body" }),
+  ], [hear("fire-hit", 0.35, 800), hear("fire-hit", 0.45, 1450), hear("fire-hit", 0.55, 2100)]),
   "flaming-sphere": present("zone", FLAME, [
     gather(0.16, 14),
     fly("straight", "flame", 0.42, 600, 7, { minMs: 500, maxMs: 900 }),
@@ -141,40 +217,47 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     { ...lightUp("center", 1.8, 5, 1600), at: 2700 },
   ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 900), hear("heavy-thump", 0.5, 1700), hear("heavy-thump", 0.65, 2500)]),
 
-  "goodberry": stage("touch", paint("#ffd9dd", "#e0203c", "#4f8f35", "#2a0a10"), [
-    puff("glow", "center", 0.55, 3800, 600, { strength: 0.6 }),
-    toss("leaf", "center", "swirl", 12, 0.25, 0.22, { lasts: 6000, pull: 0, tint: "edge" }),
-    toss("grain", "center", "swirl", 18, 0.3, 0.2, { at: 700, lasts: 6000, pull: -0.04 }),
-    figure("sprout", "center", 0.45, 3400, { at: 400, stands: "chest" }),
-  ], [hear("step-grass", 0.6), hear("heal-breath", 0.45, 700)]),
-  "identify": stage("touch", paint("#ffffff", "#8fe0ec", "#3a8aa8", "#142830"), [
-    figure("lens", "center", 0.7, 3600, { stands: "floor" }),
-    ...[500, 1200, 1900].map((at) => ({ ...circle("wrap", "center", 0.65, 0, 1, 1300), at })),
-    { ...circle("crown", "center", 0.45, 12, 2, 2000), at: 2000 },
-  ], [hear("missile-note", 0.4, 500), hear("missile-note", 0.45, 1200), hear("missile-note", 0.5, 1900)]),
+  "goodberry": { ...stage("touch", paint("#ffd9dd", "#e0203c", "#4f8f35", "#2a0a10"), [
+    grow("shoot", "hand", 1, 0.17, 0, 6000, { opensMs: 1500, glow: 0.05 }),
+    ...BERRIES.flatMap(({ turn, radius, lift, size }, index) => [
+      prop("orb", "glass", "hand", "palm", 0.06, 1500, { at: 600 + index * 130, turn, radius, lift, tint: "edge", motion: "open", opensMs: 500 }),
+      prop("orb", "glass", "hand", "palm", size, 3800 - index * 130, { at: 2000 + index * 130, turn, radius, lift, tint: "body", trim: "core", glow: 0.35, motion: "open", opensMs: 600 }),
+    ]),
+    { ...lightUp("hand", 1.4, 2, 2400), at: 2200 },
+  ], [hear("step-grass", 0.6), hear("heal-breath", 0.45, 700)]), castFrom: "palm" },
+  "identify": { ...stage("touch", paint("#ffffff", "#8fe0ec", "#3a8aa8", "#142830"), [
+    prop("jug", "metal", "hand", "palm", 0.3, 4800, { tint: "edge", trim: "dark" }),
+    prop("lens", "glass", "hand", "palm", 0.3, 4400, { at: 400, turn: 0, lift: 0.46, points: "out", motion: "hang", opensMs: 300, tint: "core", trim: "body", glow: 0.3 }),
+    ...[{ at: 900, lift: 0.04 }, { at: 1900, lift: 0.18 }, { at: 2900, lift: 0.32 }].flatMap(({ at, lift }) => [
+      prop("rune", "light", "hand", "palm", 0.07, 1100, { at, count: 7, radius: 0.19, tall: 0.05, turns: 0.35, lift, motion: "open", opensMs: 350, tint: "body", trim: "core", glow: 1 }),
+      { ...lightUp("hand", 1.6, 2, 300), at },
+    ]),
+  ], [hear("missile-note", 0.4, 900), hear("missile-note", 0.45, 1900), hear("missile-note", 0.5, 2900)]), castFrom: "palm" },
 
-  "illusory-script": stage("touch", paint("#f6ecff", "#b58cff", "#3fc8b8", "#1e1430"), [
-    figure("scroll", "center", 0.8, 4200, { stands: "floor", motion: "swing" }),
-    { kind: "syllables", from: "impact", at: 500, lasts: 2800, count: 7 },
-    burst("center", "swirl", 30, 1.4, { at: 900, pull: 0, lasts: 1500, size: 0.02, tint: "edge" }),
-    rune("palm", "center", 0.6, 3, 2),
-  ], [hear("veil-fall", 0.55), hear("weave-hum", 0.35, 1100)]),
+  "illusory-script": stage("touch", paint("#fbf0d8", "#7a2ac8", "#3fc8b8", "#241a34"), [
+    prop("page", "bone", "center", "body", 0.95, 5000, { turn: 0, lift: 0.15, tint: "core", trim: "core", motion: "open", opensMs: 350 }),
+    ...[...Array(16).keys()].flatMap(writeGlyph),
+    { ...lightUp("center", 1.8, 3, 500), at: 2500 },
+  ], [hear("veil-fall", 0.55), hear("weave-hum", 0.35, 1900)]),
 
   "immovable-object": stage("touch", paint("#ffffff", "#a9bccf", "#566a80", "#1a222c"), [
-    figure("anchor", "center", 0.55, 4400, { motion: "drop", stands: "floor" }),
-    sweep("sun", 0.95, 350, 4000),
-    figure("box", "center", 0.5, 4200, { at: 200 }),
-    leave("ring", "center", 1.4, 700),
-  ], [hear("door-close", 0.5, 340), hear("shield-block", 0.6, 380)]),
+    prop("hammer", "metal", "center", "body", 1.3, 4800, { turn: 0, lift: 0.2, points: "along", motion: "open", opensMs: 200 }),
+    ...ROCKFALLS.flatMap(({ at, size }): EffectStep[] => [
+      prop("shard", "stone", "center", "body", size, 1400, { at, lift: 0.2 + size * 0.6, motion: "fall", opensMs: 800, ends: "break", tint: "edge", trim: "dark" }),
+      { ...burst("center", "ball", 34, 2.6, { chip: "grain", pull: 7, size: 0.035, lasts: 1100, tint: "edge" }), at: at + 1350 },
+      { ...lightUp("center", 2.2, 4, 240), at: at + 850 },
+    ]),
+    { ...leave("dust", "center", 1.3, 2400, 400), at: 2050 },
+  ], [hear("door-close", 0.5), ...ROCKFALLS.map(({ at }) => hear("heavy-thump", 0.7, at + 850))]),
 
   "jims-glowing-coin": present("projectile", paint("#fffbe0", "#ffd23a", "#e09a10", "#5a4410"), [
     gather(0.1, 8),
     fly("wander", "dart", 0.05, 300, 9, { minMs: 450, maxMs: 800, carries: { chip: "coin", size: 0.26 } }),
-    figure("coin", "center", 0.4, 2800, { motion: "turn", stands: "overhead" }),
-    sweep("sun", 0.85, 100, 700),
-    sweep("sun", 0.6, 900, 900),
-    lightUp("center", 3, 5, 500),
-    burst("center", "ball", 10, 2.4, { pull: 3, size: 0.09, lasts: 1300, tint: "core" }),
+    prop("coin", "metal", "center", "body", 0.3, 3000, { lift: 0.55, motion: "spin", opensMs: 100, glow: 0.7 }),
+    ...[200, 650, 1100, 1550, 2100].flatMap((at) => [
+      burst("center", "ball", 10, 3.4, { at, lasts: 320, pull: 0, size: 0.028, tint: "core" }),
+      { ...lightUp("center", 3, 5, 220), at },
+    ]),
   ], [
     { name: "arrow-loose", from: "flight", at: 0, gain: 0.35, place: "source" },
     hear("shield-glass", 0.55),
@@ -183,12 +266,13 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
 
   "knock": present("projectile", paint("#fdf6ff", "#b49bff", "#6a52d8", "#1c1636"), [
     gather(0.2, 16),
-    fly("straight", "void", 0.2, 260, 34),
-    burst("center", "inward", 40, 1, { pull: 0, lasts: 750, size: 0.03 }),
-    figure("lock", "center", 0.7, 2800, { motion: "shatter", stands: "floor" }),
-    sweep("blow", 0.9, 1000, 350),
-    burst("center", "ball", 30, 5, { at: 1000, size: 0.03, tint: "core" }),
-    { ...leave("ring", "center", 1.8, 650), at: 1000 },
+    fly("straight", "dart", 0.06, 260, 34),
+    burst("center", "inward", 70, 1.4, { pull: 0, lasts: 800, size: 0.025 }),
+    thread("rise", "center", 1, 0.016, 1200, { tall: 2.25, radius: 0.1, sag: 0, glow: 1.2, opensMs: 300, snaps: true }),
+    prop("shard", "metal", "center", "body", 0.14, 1700, { at: 1000, count: 6, radius: 0.35, tall: 0.3, lift: 0.1, points: "out", motion: "spread", opensMs: 200, ends: "break", tint: "edge" }),
+    { ...sweep("blow", 0.9, 1000, 350) },
+    toss("grain", "center", "ball", 40, 4, 0.03, { at: 1000, lasts: 1100, pull: 6, tint: "dark" }),
+    { ...leave("dust", "center", 1.2, 1900, 300), at: 1000 },
     { ...lightUp("center", 3, 5, 280), at: 1000 },
   ], [
     { name: "arcane-gather", from: "start", at: 0, gain: 0.4, place: "source" },

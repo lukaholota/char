@@ -2,7 +2,7 @@ import { CustomBlending, type Data3DTexture, DoubleSide, OneFactor, OneMinusSrcA
 import type { Chip } from "@/rules/world3d/spells/effect-steps";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
-import { MATTER_PARS } from "./effect-noise";
+import { LEAF_PARS, MATTER_PARS } from "./effect-noise";
 import { InstancedLayer } from "./instanced-layer";
 import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
@@ -42,12 +42,12 @@ void main(){
   vAt=position.xy*2.; vTint=iTint.rgb; vFade=pow(1.-life,1.4)*min(1.,age*26.)*min(1.,size/width)*(.8+.2*sin(age*13.+iLook.w*90.)); if(move>2.5) vFade=smoothstep(.12,.6,findFront(age/iLook.y))*(1.-smoothstep(.7,1.,life))*min(1.,size/width)*(.75+.25*sin(age*11.+iLook.w*90.)); else if(move>1.5) vFade=smoothstep(0.,.35,life)*(1.-smoothstep(.9,1.,life));
   if(vChip>.5){
     if(vChip>1.5&&vChip<4.5) at+=vec3(sin(age*2.1+iLook.w*40.),0.,cos(age*1.7+iLook.w*60.))*.14*min(age,1.);
-    float spin=iLook.w*40.+(1.-exp(-1.6*age))*(9.+iLook.w*7.); float roll=iLook.w*97.+age*2.2; vec3 across=vec3(cos(roll),0.,sin(roll)); vec3 along=cross(across,vec3(0.,1.,0.))*cos(spin)+vec3(0.,sin(spin),0.); float big=max(iLook.x,far*.0034);
+    float spin=iLook.w*40.+(1.-exp(-1.6*age))*(9.+iLook.w*7.); float roll=iLook.w*97.+age*2.2; vec3 across=vec3(cos(roll),0.,sin(roll)); vec3 along=cross(across,vec3(0.,1.,0.))*cos(spin)+vec3(0.,sin(spin),0.); float big=max(iLook.x,far*.0034); if(vChip>1.5&&vChip<2.5){ vAir=readAir(at); big*=.5+.45*fract(vRoll*5.3); }
     if((vChip>4.5&&vChip<5.5||vChip>7.5||move>3.5)&&length3>.004){ along=way; across=side; if(vChip<5.5&&move>.5&&move<1.5){ float tilt=(vRoll-.5)*2.7; along=way*cos(tilt)+vec3(0.,sin(tilt),0.); across=normalize(cross(along,eye)+vec3(.001,0.,0.)); } }
     vFade=min(1.,age*18.)*(1.-smoothstep(.72,1.,life)); vec4 seen=viewMatrix*vec4(at+(across*position.x+along*position.y*1.4)*big*2.,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; return; }
   vec3 world=at+side*position.x*width*2.+way*position.y*stretch*2.; vec4 seen=viewMatrix*vec4(world,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
 
-const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${MATTER_PARS}${DEPTH_PARS} uniform float uDaylight; uniform sampler3D uNoise; ${GLOW_PARS}varying vec2 vAt; varying vec3 vTint; varying float vFade; varying float vFar; varying float vSnow,vRoll,vWisp,vLife; varying vec3 vAir; varying float vChip;
+const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${MATTER_PARS}${LEAF_PARS}${DEPTH_PARS} uniform float uDaylight; uniform sampler3D uNoise; ${GLOW_PARS}varying vec2 vAt; varying vec3 vTint; varying float vFade; varying float vFar; varying float vSnow,vRoll,vWisp,vLife; varying vec3 vAir; varying float vChip;
 /// Лице — світле поле з ромбом масті, сорочка — суцільна барва з тонкою рамкою.
 vec4 paintCard(){
   vec2 at=vec2(vAt.x,vAt.y*1.4); vec2 left=vec2(1.,1.4)-abs(at); float crisp=max(fwidth(at.x)+fwidth(at.y),.02); float edge=min(left.x,left.y); vec2 corner=max(.22-left,0.); float shape=smoothstep(0.,crisp,min(edge,.22-length(corner)));
@@ -59,7 +59,7 @@ vec4 paintCard(){
 vec4 drawChip(float chip){
   if(chip<1.5) return paintCard();
   vec2 at=vAt; float side=abs(at.x), up=at.y, crisp=max(fwidth(at.x)+fwidth(at.y),.03); vec3 tint=vTint*(gl_FrontFacing?1.:.72)*(.82+.36*vRoll); float left=0.;
-  if(chip<2.5){ left=.6*pow(max(1.-up*up,0.),.8)*(1.-.3*up)-side; tint*=1.-.35*smoothstep(.06,.02,side)-.16*smoothstep(.7,.95,abs(sin((up+side*.8)*11.))); }
+  if(chip<2.5){ left=.6*pow(max(1.-up*up,0.),.8)*(1.-.3*up)-side; tint=shadeLeaf(tint,fract(vRoll*3.7))*(vAir*.9+.12); tint*=1.-.35*smoothstep(.06,.02,side)-.16*smoothstep(.7,.95,abs(sin((up+side*.8)*11.))); }
   else if(chip<3.5){ left=.78*sqrt(max(1.-up*up,0.))*smoothstep(-1.15,.7,up)-side-.16*smoothstep(.62,1.,up)*(1.-side*2.); tint=mix(tint,tint*.7+.3,smoothstep(-.2,1.,up)); }
   else if(chip<4.5){ float barb=.42*pow(max(1.-up*up*up*up,0.),.7)*smoothstep(-.95,-.45,up)-side-.12*step(.97,sin(up*13.+at.x*6.+vRoll*9.)); left=max(barb,.035-side); tint*=1.+.3*smoothstep(.06,.02,side)-.18*abs(sin((up-side)*26.)); }
   else if(chip<5.5){ float edge=min(.19*min((1.-up)/.7,1.),up+.42)-side; float guard=min(.44-side,.07-abs(up+.44)); float grip=min(.085-side,min(-.44-up,up+.9)); float knob=.13-length(vec2(at.x,(up+.88)*1.4)); left=max(max(edge,guard),max(grip,knob)); bool isSteel=up>-.36; tint*=isSteel?mix(.7,1.,step(0.,at.x))+.3*smoothstep(.04,.012,abs(at.x-.03))*smoothstep(.75,.2,up):.8; if(!isSteel&&guard<0.) tint*=vec3(.78,.6,.46); }

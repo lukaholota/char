@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import type { BreathStep, CirclesStep, CloudStep, FigureStep, FlashStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SkinStep, SparksStep, SurfaceStep, SwarmStep, TonguesStep, VortexStep, WashStep, BodyStep, DoubleStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
+import type { BreathStep, CirclesStep, CloudStep, FigureStep, FlashStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SkinStep, SparksStep, SurfaceStep, SwarmStep, TonguesStep, VortexStep, WashStep, BodyStep, DoubleStep, LiquidStep, OmenStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
 import type { EffectShow } from "./effect-stage";
 
 type Spot = { at: Vector3; when: number };
@@ -17,7 +17,7 @@ export const listNeighbours = (show: EffectShow, struck: Vector3) => show.findNe
   .sort((left, right) => left.distanceTo(struck) - right.distanceTo(struck));
 
 /// Де й коли відбувається крок: у руці, в осередку чи окремо на кожній цілі.
-export function listSpots(show: EffectShow, { from, at, ...step }: BreathStep | CirclesStep | CloudStep | FigureStep | SparksStep | WashStep | FlashStep | VortexStep | SurfaceStep | TonguesStep | GrowthStep | SkinStep | PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | ThreadStep | DoubleStep | LiquidStep | SignStep | RiftStep | StructureStep): Spot[] {
+export function listSpots(show: EffectShow, { from, at, ...step }: BreathStep | CirclesStep | CloudStep | FigureStep | SparksStep | WashStep | FlashStep | VortexStep | SurfaceStep | TonguesStep | GrowthStep | SkinStep | PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | ThreadStep | DoubleStep | LiquidStep | SignStep | RiftStep | StructureStep | OmenStep): Spot[] {
   const moment = (impactAt: number) => (from === "start" ? show.startAt : from === "flight" ? show.startAt + show.schedule.flightAt / 1000 : impactAt) + at / 1000;
   if (step.place === "targets" && step.isNearby) return show.findNearby().map((spot) => ({ at: spot, when: moment(show.startAt + show.schedule.impact / 1000) }));
   if (step.place === "targets") return show.marks.filter((mark) => isWanted(mark, step.when)).map((mark) => ({ at: mark.point, when: moment(mark.impactAt) }));

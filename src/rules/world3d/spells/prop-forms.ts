@@ -2,7 +2,7 @@
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
   "shard", "star", "thorn", "orb", "snowball",
-  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band",
+  "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band", "log",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
 /// Частини накладок на тіло; окремо їх не ставлять, лише набором із plate-sets.ts.
@@ -13,7 +13,7 @@ export type PlateShape = (typeof PLATE_SHAPES)[number];
 export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow", "snow"] as const;
 export type PropMatter = (typeof PROP_MATTERS)[number];
 
-export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout";
+export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout" | "volley";
 export type PropAim = "up" | "down" | "out" | "in" | "along";
 
 export type PropCourse = {

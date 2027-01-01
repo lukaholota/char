@@ -103,6 +103,7 @@ export function useDrawingEditing({ view, store, aspect, toShare, isActive, isEd
     return toStroke(stretchDrawing(beforeTransform.current, axis, factor, aspect ?? 1, reach) ?? drawing);
   };
   const changeChosen = (next: Partial<DrawingStroke>) => chosen && store.change(chosen.id, { ...toStroke(chosen), ...next });
+  const previewChosen = (next: Partial<DrawingStroke>) => chosen && store.preview(chosen.id, { ...toStroke(chosen), ...next });
   const findOthers = () => store.saved.filter((drawing) => drawing.id !== chosen?.id);
 
   return {
@@ -139,6 +140,7 @@ export function useDrawingEditing({ view, store, aspect, toShare, isActive, isEd
       beforeTransform.current = null;
     },
     changeChosen,
+    previewChosen,
     raise: () => changeChosen({ sortOrder: findFrontSortOrder(findOthers()) }),
     lower: () => changeChosen({ sortOrder: findBackSortOrder(findOthers()) }),
     copy: () => {

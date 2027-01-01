@@ -1,10 +1,11 @@
 import { showRoomTab } from "@/components/games/room-tabs";
 import type { AimSpending, DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
-import { countCastPicks } from "@/rules/world3d/combat/cast-target";
+import { countCastPicks, isCastPlaced } from "@/rules/world3d/combat/cast-target";
+import { findMapRoomId, startShownAreaCast } from "./area-cast";
 import { startLeapCast } from "./leap-cast";
 import { startCastTargeting } from "./map-targeting";
-import { isWorldOpen, openRoomRoll, publishSpellCast } from "./open-room-roll";
+import { isSceneShown, isWorldOpen, openRoomRoll, publishSpellCast } from "./open-room-roll";
 import { startSummonCast } from "./summon-cast";
 import { startZoneCast } from "./zone-cast";
 
@@ -20,24 +21,37 @@ export function openSpellCast({ slotLevel, spending, ...cast }: SpellCast & { sl
   };
   const told = { giveBack: () => spending?.giveBack(), keep };
   if (startSummonCast(cast.engName, told) || startLeapCast(cast.engName, cast.name, told)) return;
-  if (!startAimedCast(cast, spending)) keep();
+  startPlacedCast(cast, spending, keep);
 }
 
 export function openCantripCast(cast: Omit<SpellCast, "slotLabel">, roll: DiceRollContext | null) {
   if (roll) return openRoomRoll(roll);
   const cantrip = { ...cast, slotLabel: null };
-  if (!startAimedCast(cantrip)) showSheetCast(cantrip);
+  startPlacedCast(cantrip, undefined, () => showSheetCast(cantrip));
+}
+
+/// На пласкій мапі зона спершу просить місце; її форма й розмір їдуть із сервера.
+function startPlacedCast(cast: SpellCast, spending: AimSpending | undefined, keep: () => void) {
+  const startAim = () => startAimedCast(cast, spending) || keep();
+  if (cast.targets || isWorldOpen() || findMapRoomId({ needsGrid: true }) === null || !isCastPlaced(cast.ruleset, cast.engName)) return void startAim();
+  const persId = findCasterPersId(cast);
+  void startShownAreaCast(cast.engName, {
+    spending,
+    show: (area, { creatureIds, persIds }) => showSheetCast({ ...cast, persId, area, targets: [...creatureIds.map((creatureId) => ({ creatureId })), ...persIds.map((id) => ({ persId: id }))] }),
+  }).then((isStarted) => isStarted || startAim());
 }
 
 /// Автор фіксується зараз: поки обирають ціль, лист можуть закрити.
 function startAimedCast(cast: SpellCast, spending?: AimSpending): boolean {
-  if (cast.targets || !isWorldOpen()) return false;
-  const persId = cast.persId ?? useSheetPersStore.getState().pers?.persId;
+  if (cast.targets || !isSceneShown()) return false;
+  const persId = findCasterPersId(cast);
   return startCastTargeting({ ...cast, maxPicks: countCastPicks(cast.ruleset, cast.engName), spending, send: (targets) => showSheetCast({ ...cast, persId, targets }) });
 }
 
-/// На телефоні лист закриває 3D, тож без перемикання гравець не бачить власного заклинання.
+const findCasterPersId = (cast: SpellCast) => cast.persId ?? useSheetPersStore.getState().pers?.persId;
+
+/// На телефоні лист закриває мапу, тож без перемикання гравець не бачить власного заклинання.
 function showSheetCast(cast: SpellCast) {
   publishSpellCast(cast);
-  if (isWorldOpen()) showRoomTab("map");
+  if (isSceneShown()) showRoomTab("map");
 }

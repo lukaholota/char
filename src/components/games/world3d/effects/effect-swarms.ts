@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, type Color, type Data3DTexture, type Vector3 } from "three";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import type { EffectClock } from "./effect-clock";
+import { LEAF_PARS } from "./effect-noise";
 import { READ_FUNNEL } from "./funnel-path";
 import { InstancedLayer } from "./instanced-layer";
 import type { SceneDepth } from "./scene-depth";
@@ -58,7 +59,7 @@ function shapeBodies(): BufferGeometry {
   return shape;
 }
 
-const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 aPart,iFrom,iLook,iPath,iTint,iTrim; varying vec3 vWorld,vTint,vTrim; varying vec4 vPart;
+const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 aPart,iFrom,iLook,iPath,iTint,iTrim; varying vec3 vWorld,vTint,vTrim; varying vec4 vPart; varying float vLeafRoll;
 ${READ_FUNNEL}
 float roll(float at){ return fract(sin(at*127.1+iLook.w*311.7)*43758.5453); }
 /// Спершу рій стоїть суцільною завісою над усією зоною, а тоді стягується у вихори; кожне пʼяте тіло лишається між ними.
@@ -81,14 +82,15 @@ void main(){
   vec3 here=findSpot(age), ahead=findSpot(age+.03)-here; vec3 way=normalize(ahead+vec3(1e-4,0.,0.)), side=normalize(cross(vec3(0.,1.,0.),way)+vec3(1e-4)), up=cross(way,side); vec3 p=position;
   if(aPart.x<.5&&aPart.y>.5){ float beat=sin(uNow*(46.+16.*roll(11.))+roll(12.)*6.28)*.95+.25; float reach=abs(p.x); p=vec3(sign(p.x)*reach*cos(beat),p.y+reach*sin(beat),p.z); }
   if(aPart.x>.5){ float t=age*(5.+6.*roll(11.))+roll(12.)*6.28, c=cos(t), s=sin(t); p.xy=mat2(c,s,-s,c)*p.xy; float t2=age*(3.+4.*roll(13.)); c=cos(t2); s=sin(t2); p.yz=mat2(c,s,-s,c)*p.yz; }
-  vWorld=iFrom.xyz+here+(side*p.x+up*p.y+way*p.z)*iLook.x*(.7+.6*roll(14.))*shown; vTint=iTint.rgb*(.7+.6*roll(15.)); vTrim=iTrim.rgb; vPart=aPart; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
+  vWorld=iFrom.xyz+here+(side*p.x+up*p.y+way*p.z)*iLook.x*(.7+.6*roll(14.))*(abs(aPart.x-1.)<.5?.62:1.)*shown; vLeafRoll=roll(16.); vTint=iTint.rgb*(.7+.6*roll(15.)); vTrim=iTrim.rgb; vPart=aPart; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`;
 
-const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform sampler3D uNoise; varying vec3 vWorld,vTint,vTrim; varying vec4 vPart;
+const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform sampler3D uNoise; varying vec3 vWorld,vTint,vTrim; varying vec4 vPart; varying float vLeafRoll;
+${LEAF_PARS}
 void main(){
   vec3 eye=normalize(cameraPosition-vWorld), n=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(n,eye)<0.) n=-n; vec4 lit=readLight(vWorld+n*.1); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a+lit.rgb*1.3; float sun=dot(n,uSunWay);
   vec3 pigment=vTint; vec3 seen=vec3(0.);
-  if(vPart.y>.5){ bool isLeaf=vPart.x>.5; float rib=smoothstep(.12,.02,abs(vPart.z)); pigment=isLeaf?mix(vTint,vTrim,gl_FrontFacing?1.:0.)*(1.-.3*rib):vTrim*(.55+.45*vPart.w); seen=pigment*(uFogSun*max(-sun,0.)*lit.a*.7+air*.2);
+  if(vPart.y>.5){ bool isLeaf=vPart.x>.5; float rib=smoothstep(.12,.02,abs(vPart.z)); pigment=isLeaf?shadeLeaf(mix(vTint,vTrim,gl_FrontFacing?1.:0.),vLeafRoll)*(.85-.25*rib):vTrim*(.55+.45*vPart.w); seen=pigment*(uFogSun*max(-sun,0.)*lit.a*.7+air*.2);
     /// Крильце майже прозоре: пропускає половину точок, зате ловить відблиск.
     if(!isLeaf&&ditherNoise(gl_FragCoord.xy)>.62) discard; seen+=isLeaf?vec3(0.):air*.55*pow(max(dot(reflect(-eye,n),normalize(vec3(.3,.9,.2))),0.),10.); }
   vec3 shade=air*(.5+.4*max(n.y,0.)+.25*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(sun,0.)*lit.a; float shell=vPart.y<.5?pow(max(dot(reflect(-eye,n),normalize(vec3(.3,.9,.2))),0.),18.)*.5:0.; gl_FragColor=vec4(pigment*(shade+.015)+seen+air*shell,1.);

@@ -30,7 +30,7 @@ import { SpellPointsCounter, useSpellPoints } from "./SpellPointsCounter";
 import { useSlotChanges } from "./useSlotChanges";
 import { buildSpentReturn } from "../shared/build-spent-return";
 import { describeTargetSave } from "@/lib/components/dice/roll-contexts";
-import { useIsWorldOpen } from "@/lib/components/game/open-room-roll";
+import { useIsSceneShown, useIsWorldOpen } from "@/lib/components/game/open-room-roll";
 import { startBlessTargeting } from "@/lib/components/game/map-targeting";
 import { openCantripCast, openSpellCast } from "@/lib/components/game/open-spell-cast";
 import type { RollTargetRef } from "@/rules/map-target-picks";
@@ -177,6 +177,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
 
   const [localPers, setLocalPers] = useState<PersWithRelations>(pers);
   const isWorldOpen = useIsWorldOpen();
+  const isSceneShown = useIsSceneShown();
   const [lastCastSlotBySpellId, setLastCastSlotBySpellId] = useState<Record<number, CastSlot | null>>({});
   const [modifyConfig, setModifyConfig] = useState<ModifyConfig | null>(null);
 
@@ -567,7 +568,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
     return (
       <div className="flex items-center gap-1">
         {isReadOnly ? null : (
-          <SpellCastControls spellName={String(ps?.spell?.name ?? "")} spellLevel={levelValue} options={castOptions} choices={listCastChoices(localPers, ps, isWorldOpen)} disabled={isPending} spellRoll={spellRoll} lastCastSlot={lastCastSlot} isWorldOpen={isWorldOpen} onCast={(option, choice) => castSpell(ps, option, choice)} onCastCantrip={(choice) => castCantrip(ps, choice)} />
+          <SpellCastControls spellName={String(ps?.spell?.name ?? "")} spellLevel={levelValue} options={castOptions} choices={listCastChoices(localPers, ps, isWorldOpen)} disabled={isPending} spellRoll={spellRoll} lastCastSlot={lastCastSlot} isSceneShown={isSceneShown} onCast={(option, choice) => castSpell(ps, option, choice)} onCastCantrip={(choice) => castCantrip(ps, choice)} />
         )}
         <Button
           type="button"

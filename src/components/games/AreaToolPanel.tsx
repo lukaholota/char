@@ -35,7 +35,8 @@ type AreaPanelProps = {
   onClose: () => void;
   /// Каст із листа чи подих істоти: зона вже обрана, лишилось навести її й накласти.
   /// Зачіпає всіх у зоні, і своїх теж; skippedKeys — кого виключили (Різьблення заклинань, укриття).
-  cast?: { save: string; skippedKeys: string[]; onToggle: (key: string) => void; onCast: () => void };
+  /// save: null — закляття без кидка: зону лише показують столу.
+  cast?: { save: string | null; skippedKeys: string[]; onToggle: (key: string) => void; onCast: () => void };
 };
 
 export function AreaPanel({ sessionId, hasGrid, isGm, draft, targets, savedCount, onStart, onChange, onShare, onRemove, onDone, onClose, cast }: AreaPanelProps) {
@@ -128,7 +129,7 @@ const castCount = (cast: NonNullable<AreaPanelProps["cast"]>, targets: PlacedTok
 function CastTargets({ cast, targets }: { cast: NonNullable<AreaPanelProps["cast"]>; targets: PlacedToken[] }) {
   return (
     <div className="space-y-2">
-      <p className="text-sm text-slate-300">«Накласти» кине шкоду, а кожен у зоні — і вороги, і свої — свій {cast.save}. Торкніться імені, щоб виключити ціль.</p>
+      <p className="text-sm text-slate-300">{cast.save ? <>«Накласти» кине шкоду, а кожен у зоні — і вороги, і свої — свій {cast.save}.</> : "«Накласти» покаже закляття всім за столом."} Торкніться імені, щоб виключити ціль.</p>
       {targets.length ? (
         <ul aria-label="Цілі в зоні" aria-live="polite" className="flex flex-wrap gap-1.5">
           {targets.map((target) => {
