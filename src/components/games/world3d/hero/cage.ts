@@ -142,7 +142,8 @@ export class Cage {
     const grown = scales[1];
     const move = [x, y, z].map((node, axis) => {
       const gap = node * step - rest[axis];
-      const fitted = Math.max(-FITTED_GAP, Math.min(FITTED_GAP, gap));
+      /// Позаду відступ не ширшає з повнотою: інакше поділ жакета стоїть полицею над сідницями.
+      const fitted = axis === 2 && gap < 0 ? 0 : Math.max(-FITTED_GAP, Math.min(FITTED_GAP, gap));
       return now[axis] - rest[axis] + gap * (Math.min(scales[axis], grown) - 1) + fitted * Math.max(0, scales[axis] - grown);
     }) as [number, number, number];
     this.moves.set(key, move);
