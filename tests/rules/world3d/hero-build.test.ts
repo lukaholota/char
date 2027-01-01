@@ -37,6 +37,12 @@ describe("форми тіла з будови", () => {
     expect(readShares({ proportions: 0, bust: 1 })).toMatchObject({ uncommonproportions: 1, maxcup: 1 });
   });
 
+  it("сідниці ростуть плавно: низ шкали природний, кінець повний", () => {
+    expect(readShares({ butt: 0.4 }).butt).toBeCloseTo(0.16);
+    expect(readShares({ butt: BUILD_RANGES.butt[1] }).butt).toBe(1);
+    expect(readShares()).not.toHaveProperty("butt");
+  });
+
   it("у звичайних межах карикатурних форм немає, тож збережені герої не міняються", () => {
     const names = Object.keys(readShares({ muscle: 1, weight: 0, proportions: 1, bust: 1 }));
     expect(names.filter((name) => /bulk|stick|obese|gaunt|frail|glam|ancient|hugecup/.test(name))).toEqual([]);

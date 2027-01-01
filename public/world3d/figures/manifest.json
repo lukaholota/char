@@ -301,13 +301,13 @@
   },
   {
    "file": "body-female.bin",
-   "bytes": 267968,
-   "sha256": "fabbb39a41b6b2875dc33fc802f9cf98e13e445462048a08496f89243896ce23"
+   "bytes": 272954,
+   "sha256": "af45ed87cc4ea535dfce61711aa22efbcce456428786c036f595676838415c03"
   },
   {
    "file": "body-male.bin",
-   "bytes": 268121,
-   "sha256": "485d5bb733529e91e973a0bef5ccf0150052a34fc1f16ddc10c2da59dcda41bf"
+   "bytes": 272157,
+   "sha256": "95d2334696897bb3c151094e867084ef2cddd4f1330f876bd281001a05078548"
   },
   {
    "file": "cloth-layers-512.webp",

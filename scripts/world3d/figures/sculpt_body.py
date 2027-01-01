@@ -245,6 +245,21 @@ def sculpt_ancient(f):
                 spread={"clavicle": -12, "upperarm": 7, "thigh": 4, "calf": -6, "foot": 2}, long={"clavicle": .86, "spine_02": .94})
 
 
+def sculpt_butt(f):
+    """Сідниці як у Паджа: дві величезні кулі позаду, стегна й верх ніг під ними ширші."""
+    s = Shape(f)
+    s.swell_limb("thigh", [0, .25, .55, 1], [1.5, 1.35, 1.08, 1.0])
+    rise = f.y - (f.hip - .08)
+    dome = np.where(rise > 0, 1 - ease(0, .22, rise), np.clip(1 - (rise / .21) ** 2, 0, 1) ** .6)
+    behind = ease(-.1, .07, f.axis - f.z)
+    share = np.clip(f.share_of("pelvis", "spine_01", "thigh_l", "thigh_r"), 0, 1)
+    cheeks = bell(np.abs(f.x), .11, .15)
+    s.moves[:, 2] -= .37 * dome * behind * cheeks * share
+    s.moves[:, 0] += np.sign(f.x) * .13 * dome * ease(0, .1, np.abs(f.x)) * bell(f.x, 0, .25) * share
+    s.moves[:, 1] -= .05 * dome * behind * cheeks * share
+    return pose(f, f.spots + s.moves, spread={"thigh": 2.5}, shift={"thigh": .045})
+
+
 def sculpt_maxcup(f):
     """Велика чашка: кругла крапля, що плавно росте від ключиць і мʼяко переходить у бік. Ціль MakeHuman тут сходиться в конус убік."""
     s = Shape(f)
@@ -274,7 +289,7 @@ def sculpt_hugecup(f, maxcup):
     return f.spots + maxcup * .8 + s.moves
 
 
-EXTREMES = dict(bulk=sculpt_bulk, stick=sculpt_stick, obese=sculpt_obese, gaunt=sculpt_gaunt, frail=sculpt_frail, glam=sculpt_glam, ancient=sculpt_ancient)
+EXTREMES = dict(bulk=sculpt_bulk, stick=sculpt_stick, obese=sculpt_obese, gaunt=sculpt_gaunt, frail=sculpt_frail, glam=sculpt_glam, ancient=sculpt_ancient, butt=sculpt_butt)
 
 
 def sculpt_extremes(spots, bones, weights, female=False):

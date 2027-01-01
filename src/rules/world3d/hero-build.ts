@@ -7,12 +7,13 @@ export type HeroBuild = {
   tallness: number;
   proportions: number;
   bust: number;
+  butt: number;
   kin: { african: number; asian: number; caucasian: number };
   traits: Readonly<Record<string, number>>;
 };
 export type MorphShare = { name: string; share: number };
 
-export const PLAIN_BUILD: HeroBuild = { feminine: 0, age: 0.5, muscle: 0.5, weight: 0.5, tallness: 0.5, proportions: 0.5, bust: 0.5, kin: { african: 0, asian: 0, caucasian: 1 }, traits: {} };
+export const PLAIN_BUILD: HeroBuild = { feminine: 0, age: 0.5, muscle: 0.5, weight: 0.5, tallness: 0.5, proportions: 0.5, bust: 0.5, butt: 0, kin: { african: 0, asian: 0, caucasian: 1 }, traits: {} };
 
 const MUSCLES = ["minmuscle", "averagemuscle", "maxmuscle"] as const;
 const WEIGHTS = ["minweight", "averageweight", "maxweight"] as const;
@@ -60,6 +61,7 @@ export function listBodyMorphs(build: HeroBuild): MorphShare[] {
     { name: "mincup", share: small },
     { name: "maxcup", share: large },
     { name: "hugecup", share: ramp(build.bust, 1, 1.5) },
+    { name: "butt", share: clampShare(build.butt) ** 2 },
     ...Object.entries(findExtremes(build)).map(([name, share]) => ({ name, share })),
   ];
   return morphs.filter(({ share }) => Math.abs(share) > 1e-4);

@@ -106,7 +106,7 @@ export class TailoredHero {
     const [wide, plain] = [measureTorso(this.body, core), measureTorso(author, core)];
     const scales = wide.map((value, axis) => value / plain[axis]);
     this.cage = new Cage(links, this.body.spots, scales);
-    this.isGirthy = Math.max(scales[0], scales[2]) > scales[1] * GIRTHY;
+    this.isGirthy = Math.max(scales[0], scales[2]) > scales[1] * GIRTHY || look.build.butt > 0;
     this.chest = look.build.feminine ? new Cage(chestLinks, this.body.spots, scales) : null;
     const sways = listSways(first.wear.filter(({ slot }) => slot !== "wings"), this.cage);
     this.rig = new HeroRig(core, this.body, sways.flatMap(({ bones }) => bones));

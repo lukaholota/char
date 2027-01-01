@@ -76,6 +76,7 @@ function FigurePanel({ look, change, settle }: LookPanelProps) {
       <SpanSlider label="Вага" {...slide("weight")} />
       <SpanSlider label="Стрункість постави" {...slide("proportions")} />
       {body.femininity > 0 ? <SpanSlider label="Груди" {...slide("bust")} /> : null}
+      <LookSlider label="Сідниці" value={body.build.butt ?? PLAIN_BUILD.butt} onChange={(butt) => shape({ build: { ...body.build, butt } }, "butt")} onSettle={settle} />
     </>
   );
 }
