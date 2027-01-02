@@ -72,7 +72,7 @@ export class GalleryStage {
     kit.loadActs().catch((error: unknown) => console.error("Рухи дій не завантажились", error));
     if (this.isDisposed) return;
     this.effects = openEffects({ stage, crew, quality: props.quality, isCalm: props.isCalm, wake: () => {} });
-    this.sound = openSound({ stage, crew, hud: { getState: () => ({ phase: "ready" }) }, sync: { snapshot: { runtime: EMPTY_RUNTIME }, document: this.document }, readView: () => ({ ambience: [] }) });
+    this.sound = openSound({ stage, crew, hud: { getState: () => ({ phase: "ready" }) }, sync: { snapshot: { runtime: EMPTY_RUNTIME, zones: [] }, document: this.document }, readView: () => ({ ambience: [] }) });
     stage.rig.look({ yaw: -0.5, pitch: 0.65, distance: 11 }, true);
     this.last = performance.now();
     this.tick(this.last);

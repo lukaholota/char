@@ -6,13 +6,22 @@ import { listImpactLayers, type GroundImpactFacts } from "./presentation-parts";
 import { buildCasting, findSchoolLook, markCaster, type SchoolLook } from "./school-casting";
 import { findSpellPresentation } from "./spell-presentations";
 import { findSpellSchool } from "./spell-schools";
+import { voiceSpell } from "./spell-sounds";
 import { buildStrikePresentation, type StrikeFacts } from "./strike-presentations";
 
 /// isOwnCast — чаклування без цілі й наслідку: кидка не було, `from` і `to` збігаються.
 export type ShownFacts = Omit<StrikeFacts, "school"> & { ruleset: Ruleset; spell: string | null; choice?: string | null; isOwnCast?: boolean };
 
-export function findPresentation({ ruleset, spell, choice, isOwnCast, ...facts }: ShownFacts): EffectPresentation {
-  const chosen = findChoiceLook(ruleset, spell, choice);
+export function findPresentation(facts: ShownFacts): EffectPresentation {
+  const chosen = findChoiceLook(facts.ruleset, facts.spell, facts.choice);
+  const shown = buildPresentation(facts, chosen);
+  const { spell, isHidden, isOwnCast } = facts;
+  return spell ? voiceSpell(shown, { spell, damageType: chosen?.damageType, isHidden, isOwnCast, isOnBody }) : shown;
+}
+
+const isOnBody = (recipe: EffectRecipe) => BODY_RECIPES.includes(recipe);
+
+function buildPresentation({ ruleset, spell, choice, isOwnCast, ...facts }: ShownFacts, chosen: ReturnType<typeof findChoiceLook>): EffectPresentation {
   const usual = spell ? findSpellPresentation(ruleset, spell) : null;
   const staging = usual ? chosen?.staging : undefined;
   const known = usual && { ...usual, ...staging };

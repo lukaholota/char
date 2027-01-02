@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Звуки заклять</title>
+<style>
+body{margin:0 auto;max-width:1180px;padding:20px;background:#17130f;color:#f1e4c8;font:16px/1.45 Georgia,serif}
+h1{margin:0 0 8px}h2{margin:32px 0 10px}h3{margin:0;font-size:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:18px}
+article{border:1px solid #4a3d28;border-radius:10px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+button,input,summary{font:inherit;color:inherit}
+button,input[type=search]{min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid #6b5a3c;background:#241d15}
+button{cursor:pointer}
+button.scene{background:#3a2d18;border-color:#c89b3c}
+button[aria-pressed=true]{background:#c89b3c;color:#17130f;border-color:#c89b3c}
+label{display:inline-flex;gap:8px;align-items:center;min-height:44px}
+input[type=search]{width:100%;box-sizing:border-box;cursor:text}
+input[type=checkbox]{width:20px;height:20px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.spell{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #2f271b}
+.note{color:#b8a888}
+.bar{position:sticky;top:0;background:#17130f;padding:8px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:center;z-index:1;border-bottom:1px solid #4a3d28}
+</style>
+<h1>Звуки заклять</h1>
+<p id="summary" class="note"></p>
+<p>«▶ Сцена» - підготовка, прицілювання, кидок, влучання (і горіння, якщо закляття лишається на полі). Що не подобається - позначте «Переробити» й надішліть мені список кнопкою.</p>
+<div class="bar">
+  <label>Гучність <input id="volume" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+  <button type="button" id="copy">Скопіювати «переробити» (<span id="marked">0</span>)</button>
+  <span id="status" role="status" class="note"></span>
+</div>
+<h2>Власні звуки відомих заклять</h2>
+<div class="cards" id="own"></div>
+<h2>Сімейства (ними звучать усі інші)</h2>
+<div class="cards" id="families"></div>
+<h2>Усі закляття</h2>
+<input type="search" id="search" placeholder="Пошук: назва українською чи англійською" aria-label="Пошук закляття">
+<div id="spells"></div>
+<p class="note">Записи - CC0 з Freesound. Powered by Stability AI.</p>
+<script>
+const DATA = /*DATA*/null;
+const STAGES = { prepare: "Підготовка", aim: "Прицілювання", cast: "Кидок", impact: "Влучання", sustain: "Горить", "cast-small": "Кидок малий", "cast-big": "Кидок великий", "impact-small": "Влучання мале", "impact-big": "Влучання велике" };
+const volume = document.querySelector("#volume");
+const spellsByKey = new Map(DATA.spells.map((spell) => [spell.key, spell]));
+let stopCurrent = () => {};
+
+function findSounds(spell, size = spell.size) {
+  const find = (stage, familyStage = stage) => DATA.sounds[`spell.${spell.key}.${stage}`] ?? DATA.sounds[`family.${spell.family}.${familyStage}`];
+  return { prepare: find("prepare"), aim: find("aim"), cast: find("cast", `cast-${size}`), impact: find("impact", `impact-${size}`), sustain: spell.lingers ? find("sustain") : undefined };
+}
+
+function play(button, run) {
+  const wasPlaying = button.getAttribute("aria-pressed") === "true";
+  stopCurrent();
+  if (wasPlaying) return;
+  const timers = [], sounds = [];
+  const end = () => { timers.forEach(clearTimeout); sounds.forEach((audio) => audio.pause()); button.setAttribute("aria-pressed", "false"); stopCurrent = () => {}; };
+  const later = (seconds, act) => timers.push(setTimeout(act, seconds * 1000));
+  const start = (src, loop) => {
+    if (!src) return null;
+    const audio = new Audio(src);
+    audio.loop = loop;
+    audio.volume = Number(volume.value);
+    audio.play().catch(() => {});
+    sounds.push(audio);
+    return audio;
+  };
+  button.setAttribute("aria-pressed", "true");
+  stopCurrent = end;
+  run({ start, later, end });
+}
+
+function playScene(files) {
+  return ({ start, later, end }) => {
+    start(files.prepare, false);
+    let aim;
+    later(1.1, () => { aim = start(files.aim, true); });
+    later(3.6, () => { aim?.pause(); start(files.cast, false); });
+    later(4.05, () => {
+      const impact = start(files.impact, false);
+      if (!files.sustain) return impact?.addEventListener("ended", end);
+      later(0.8, () => start(files.sustain, true));
+      later(6, end);
+    });
+  };
+}
+
+function playOne(src, loop) {
+  return ({ start, later, end }) => {
+    const audio = start(src, loop);
+    if (loop) later(8, end);
+    else audio?.addEventListener("ended", end);
+  };
+}
+
+function make(tag, attributes = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), attributes);
+  node.append(...children);
+  return node;
+}
+
+function makeButton(label, run, className = "") {
+  const button = make("button", { type: "button", className, textContent: label });
+  button.setAttribute("aria-pressed", "false");
+  button.addEventListener("click", () => play(button, run));
+  return button;
+}
+
+const isLoop = (stage) => stage === "aim" || stage === "sustain";
+const marked = new Set(JSON.parse(localStorage.getItem("redo") ?? "[]"));
+const countMarked = () => { document.querySelector("#marked").textContent = marked.size; };
+
+function makeMark(id) {
+  const box = make("input", { type: "checkbox", checked: marked.has(id) });
+  box.addEventListener("change", () => {
+    box.checked ? marked.add(id) : marked.delete(id);
+    localStorage.setItem("redo", JSON.stringify([...marked]));
+    countMarked();
+  });
+  return make("label", {}, box, "Переробити");
+}
+
+function makeAlternates(prefix, stages) {
+  const rows = stages.filter((stage) => DATA.takes[`${prefix}.${stage}`]).map((stage) => {
+    const id = `${prefix}.${stage}`, { picked, seeds } = DATA.takes[id];
+    return make("div", { className: "row" }, make("span", { textContent: STAGES[stage] }),
+      ...seeds.map((seed) => makeButton(`${seed}${seed === picked ? " ★" : ""}`, playOne(`batch/takes/${id}.${seed}.wav`, isLoop(stage)))));
+  });
+  return make("details", {}, make("summary", { textContent: "Інші дублі (★ - обраний)" }), ...rows);
+}
+
+function makeCard(title, note, prefix, stages, scenes) {
+  const single = stages.filter((stage) => DATA.sounds[`${prefix}.${stage}`]).map((stage) => makeButton(STAGES[stage], playOne(DATA.sounds[`${prefix}.${stage}`], isLoop(stage))));
+  return make("article", {}, make("h3", { textContent: title }), make("div", { className: "note", textContent: note }),
+    make("div", { className: "row" }, ...scenes), make("div", { className: "row" }, ...single), makeMark(prefix), makeAlternates(prefix, stages));
+}
+
+function showOwn() {
+  const cards = DATA.own.map((key) => {
+    const spell = spellsByKey.get(key);
+    return makeCard(spell.title, DATA.families[spell.family], `spell.${key}`, ["prepare", "aim", "cast", "impact", "sustain"], [makeButton("▶ Сцена", playScene(findSounds(spell)), "scene")]);
+  });
+  document.querySelector("#own").append(...cards);
+}
+
+function showFamilies() {
+  const cards = Object.entries(DATA.families).map(([family, title]) => {
+    const members = DATA.spells.filter((spell) => spell.family === family && !DATA.own.includes(spell.key));
+    const sample = { key: "", family, lingers: Boolean(DATA.sounds[`family.${family}.sustain`]) };
+    const scenes = [makeButton("▶ Сцена мала", playScene(findSounds(sample, "small")), "scene"), makeButton("▶ Сцена велика", playScene(findSounds(sample, "big")), "scene")];
+    return makeCard(title, `${members.length} заклять`, `family.${family}`, ["prepare", "aim", "sustain", "cast-small", "cast-big", "impact-small", "impact-big"], scenes);
+  });
+  document.querySelector("#families").append(...cards);
+}
+
+function showSpells() {
+  const list = document.querySelector("#spells");
+  const rows = [...DATA.spells].sort((a, b) => a.title.localeCompare(b.title, "uk")).map((spell) => {
+    const note = `${DATA.families[spell.family]}${DATA.own.includes(spell.key) ? " · власний звук" : ""}`;
+    const row = make("div", { className: "spell" }, makeButton("▶", playScene(findSounds(spell)), "scene"), make("span", { textContent: spell.title }), make("span", { className: "note", textContent: note }));
+    row.firstChild.setAttribute("aria-label", `Сцена: ${spell.title}`);
+    return [row, `${spell.title} ${spell.key.replaceAll("-", " ")} ${note}`.toLowerCase()];
+  });
+  list.append(...rows.map(([row]) => row));
+  document.querySelector("#search").addEventListener("input", (event) => {
+    const query = event.target.value.trim().toLowerCase();
+    rows.forEach(([row, text]) => { row.hidden = !text.includes(query); row.style.display = row.hidden ? "none" : ""; });
+  });
+}
+
+document.querySelector("#copy").addEventListener("click", async () => {
+  const text = [...marked].join("\n");
+  const status = document.querySelector("#status");
+  if (!text) { status.textContent = "Нічого не позначено"; return; }
+  try { await navigator.clipboard.writeText(text); status.textContent = "Скопійовано"; }
+  catch { prompt("Скопіюйте список:", text); }
+});
+
+const takeCount = Object.values(DATA.takes).reduce((total, take) => total + take.seeds.length, 0);
+document.querySelector("#summary").textContent = `${DATA.spells.length} заклять · ${Object.keys(DATA.families).length} сімейств · ${Object.keys(DATA.sounds).length} звуків з ${takeCount} дублів`;
+showOwn();
+showFamilies();
+showSpells();
+countMarked();
+</script>
+</html>

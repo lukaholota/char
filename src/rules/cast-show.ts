@@ -6,7 +6,7 @@ import type { Ruleset } from "@/rules/types";
 import type { Beat, BeatOutcome, BeatTarget } from "@/rules/world3d/combat/beats";
 import type { VolumeShape } from "@/rules/world3d/volumes";
 import type { EffectPresentation, EffectRecipe } from "@/rules/world3d/spells/effect-steps";
-import { findFrontMs, repeatShots, scheduleEffect, type EffectSchedule } from "@/rules/world3d/spells/effect-timing";
+import { findFrontMs, findStart, repeatShots, scheduleEffect, type EffectSchedule } from "@/rules/world3d/spells/effect-timing";
 import { findPresentation } from "@/rules/world3d/spells/find-presentation";
 import { findSpellPresentation } from "@/rules/world3d/spells/spell-presentations";
 import { findCastShape, findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
@@ -75,6 +75,20 @@ export function buildCastShow(beat: Beat, { ruleset, source, threat, findToken, 
   const schedule = scheduleEffect(presentation, source ? (field ? [measure(source, field.shape === "circle" ? field.centre : field.origin)] : landings.map((spot) => measure(source, spot))) : []);
   const marks = landings.map((spot, index) => ({ ...spot, impactAt: field ? schedule.impact + findFrontMs(presentation.steps, findFieldShare(field, spot)) : schedule.impacts[index] }));
   return { presentation, schedule, source, aim: { x: aim.x, y: aim.y }, towards, field, isCarried: isFromCaster && field?.shape === "circle", isWall, marks, seed: beat.seq, figures };
+}
+
+export type CastSound = { name: string; gain: number; delayMs: number; spot: Spot };
+
+/// Те саме правило, що й на 3D-столі: зона звучить один раз із середини, промах — без звуку влучання.
+export function listCastSounds({ presentation, schedule, source, aim, field, marks }: CastShow): CastSound[] {
+  const strikes = field || !marks.length ? [{ spot: aim, outcome: null, impactAt: schedule.impact }] : marks.map((mark) => ({ spot: mark, outcome: mark.outcome, impactAt: mark.impactAt }));
+  const isMissed = marks.length > 0 && marks.every(({ outcome }) => outcome === "miss");
+  return presentation.sounds.flatMap(({ name, from, at, gain, place, when }): CastSound[] => {
+    const play = (spot: Spot, impact: number) => ({ name, gain, spot, delayMs: findStart(from, presentation.windupMs, impact) + at });
+    if (place === "targets") return strikes.flatMap(({ spot, outcome, impactAt }) => (when && (when === "miss") !== (outcome === "miss") ? [] : [play(spot, impactAt)]));
+    if (when && (when === "miss") !== isMissed) return [];
+    return [play(place === "source" ? (source ?? aim) : aim, schedule.impact)];
+  });
 }
 
 export const measure = (from: Spot, to: Spot) => Math.hypot(to.x - from.x, to.y - from.y);

@@ -10,6 +10,7 @@ const audio = { state: "running", currentTime: 0, sampleRate: 100, destination: 
 vi.mock("@/lib/components/game/play-roll-chime", () => ({ findAudioContext: () => audio }));
 vi.mock("@/components/games/world3d/sound/world-ambience", () => ({
   listAmbientSources: () => [],
+  listCastZoneSounds: () => [],
   playAmbience: (mixer: { setLoop(name: string, wanted: object): void }) => mixer.setLoop("water", { gain: 1, at: null }),
 }));
 

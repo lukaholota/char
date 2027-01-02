@@ -970,6 +970,15 @@ describe("обʼєкти на мапі", () => {
     expect(screen.queryByRole("button", { name: "Обʼєкти" })).toBeNull();
   });
 
+  it("гравець на пласкій мапі керує гучністю заклинань і не має кнопок для всієї сцени", async () => {
+    render(<GameRoomMap view={buildView()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Звуки" }));
+    expect(await screen.findByRole("switch", { name: "Чути заклинання" })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: /Заклинання/ })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Фон сцени" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Музика й ефекти сцени" })).toBeNull();
+  });
+
   it("майстер ставить свій трек на сцену й керує ним: пауза, режим кінця, гучність", async () => {
     mocks.setSceneAmbienceAction.mockResolvedValue({ ok: true, value: null });
     const key = "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab";

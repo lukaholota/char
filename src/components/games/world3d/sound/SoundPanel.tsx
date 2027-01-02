@@ -18,7 +18,7 @@ const LEVELS: { name: keyof SoundLevels; label: string }[] = [
 ];
 
 /// Рівні лише для цього пристрою: решта кімнати чує світ по-своєму.
-export function SoundPanel({ view, onClose }: { view?: GameSessionView; onClose: () => void }) {
+export function SoundPanel({ view, isFlat, onClose }: { view?: GameSessionView; isFlat?: boolean; onClose: () => void }) {
   const { isOn, levels, switchSound, setLevel } = useSoundLevels();
   const { sceneVolume, setSceneVolume, isSoundOn, toggleSound } = useGameSessionStore();
   const [isDirecting, setDirecting] = useState(false);
@@ -26,10 +26,14 @@ export function SoundPanel({ view, onClose }: { view?: GameSessionView; onClose:
   return (
     <ToolPanel title="Звук" onClose={onClose}>
       <SoundUnlockButton className="h-11 w-full justify-center" />
-      <SwitchRow label="Чути світ" isChecked={isOn} onChange={switchSound} />
-      <div>
-        {LEVELS.map(({ name, label }) => <LevelRow key={name} label={label} percent={levels[name]} isDisabled={!isOn} onChange={(percent) => setLevel(name, percent)} />)}
-      </div>
+      {isFlat ? <SpellSoundRows /> : (
+        <>
+          <SwitchRow label="Чути світ" isChecked={isOn} onChange={switchSound} />
+          <div>
+            {LEVELS.map(({ name, label }) => <LevelRow key={name} label={label} percent={levels[name]} isDisabled={!isOn} onChange={(percent) => setLevel(name, percent)} />)}
+          </div>
+        </>
+      )}
       <LevelRow label="Музика й фон" percent={sceneVolume} onChange={setSceneVolume} />
       <SwitchRow label="Звук нового кидка" isChecked={isSoundOn} onChange={toggleSound} />
       <p className="text-sm text-slate-400">Гучність діє лише на цьому пристрої.</p>
@@ -40,6 +44,17 @@ export function SoundPanel({ view, onClose }: { view?: GameSessionView; onClose:
         </section>
       ) : null}
     </ToolPanel>
+  );
+}
+
+/// На пласкій мапі зі звуків світу чути лише заклинання.
+export function SpellSoundRows() {
+  const { isOn, levels, switchSound, setLevel } = useSoundLevels();
+  return (
+    <div>
+      <SwitchRow label="Чути заклинання" isChecked={isOn} onChange={switchSound} />
+      <LevelRow label="Заклинання" percent={levels.magic} isDisabled={!isOn} onChange={(percent) => setLevel("magic", percent)} />
+    </div>
   );
 }
 

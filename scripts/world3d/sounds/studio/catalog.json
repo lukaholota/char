@@ -1,0 +1,269 @@
+{
+  "families": {
+    "fire": {
+      "title": "Вогонь", "style": "dangerous fire magic made of real burning fuel", "space": [1.4, 0.14],
+      "prepare": ["Flames igniting and gathering, a gas burner catching, crackling that grows louder and denser.", [["fire-ignite/524306", 1.4, -4, {"fadeOut": 0.7}], ["torch/249809", 1.3, -6, {"at": 0.15, "startAt": "peak", "pitch": -4, "fadeOut": 0.7}], ["fire-crackle/564621", 1.8, -8, {"hp": 400, "fadeIn": 0.5, "fadeOut": 0.8}]]],
+      "aim": ["A contained fire burning steadily in place, roaring flame with constant crackling, no explosion.", [["fire-crackle/564621", 4.0, -4, {"hp": 250}], ["fire-roar/494827", 4.0, -9, {"lp": 500}]]],
+      "sustain": ["A wide fire burning on the ground, crackling and roaring steadily.", [["fire-crackle/813328", 5.0, -4], ["furnace/31566", 5.0, -8, {"skip": 9, "lp": 700}]]],
+      "cast": ["Fire thrown forward, a sharp burst of compressed gas and a fast deep whoosh of flames.", [["fire-whoosh/178886", 0.6, -3, {"fadeOut": 0.25}], ["air-blast/401609", 0.5, -8, {"fadeOut": 0.2}], ["torch/386385", 0.5, -6]]],
+      "impact": ["A fire explosion, sharp crack, booming body, roaring flames rolling outward, burning debris tail.", [["fire-blast/186932", 2.2, -3, {"fadeOut": 0.9}], ["low-boom/812593", 1.4, -6], ["fire-crackle/564621", 2.4, -12, {"hp": 500, "fadeOut": 1.2}]]]
+    },
+    "frost": {
+      "title": "Мороз", "style": "freezing ice magic made of real cracking ice and bitter wind", "space": [1.2, 0.14],
+      "prepare": ["Frost forming, ice creaking and crackling as the air freezes, growing tension.", [["ice-crack/723875", 1.8, -5, {"fadeIn": 0.4, "fadeOut": 0.6}], ["cold-wind/376534", 1.6, -9, {"skip": 2, "fadeIn": 0.6, "fadeOut": 0.5}]]],
+      "aim": ["A cold wind circling with fine ice crackles, steady.", [["cold-wind/256862", 4.0, -6, {"skip": 3}], ["ice-crack/342546", 4.0, -10, {"skip": 1}]]],
+      "sustain": ["A freezing gale with ice grains and creaking frost, steady.", [["cold-wind/376534", 5.0, -5, {"skip": 4}], ["ice-crack/342546", 5.0, -12]]],
+      "cast": ["A shard of ice launched, a brittle snap and a cold hissing rush of air.", [["ice-break/422669", 0.4, -6], ["air-blast/401609", 0.6, -9, {"hp": 900}], ["ice-crack/262635", 0.6, -4]]],
+      "impact": ["Ice shattering on impact, a hard crunch and brittle splinters scattering.", [["ice-break/422633", 1.1, -3], ["ice-break/422621", 1.8, -7, {"fadeOut": 0.8}], ["low-boom/882994", 1.0, -10]]]
+    },
+    "lightning": {
+      "title": "Блискавка", "style": "violent electricity and lightning made of real high voltage arcs", "space": [1.6, 0.14],
+      "prepare": ["Static charge building, crackling high voltage arcs becoming denser.", [["arc-hum/367455", 1.8, -6, {"skip": 2, "fadeIn": 0.6, "fadeOut": 0.4}], ["zap/524588", 1.6, -9, {"fadeIn": 0.5}]]],
+      "aim": ["A live electric arc crackling and buzzing steadily.", [["arc-hum/367455", 4.0, -5, {"skip": 4}], ["arc-hum/393822", 4.0, -9, {"skip": 2}]]],
+      "sustain": ["A storm of electric arcs snapping continuously.", [["arc-hum/393822", 5.0, -5, {"skip": 5}], ["zap/531421", 4.5, -10]]],
+      "cast": ["A lightning bolt discharging, an instant tearing electric crack.", [["zap/398274", 0.9, -4, {"fadeOut": 0.3}], ["thunder/721072", 0.9, -5, {"fadeOut": 0.4}]]],
+      "impact": ["Lightning striking, a huge sharp crack, electric sizzle and rolling thunder tail.", [["thunder/574412", 2.4, -3, {"fadeOut": 1.0}], ["zap/403252", 1.0, -8], ["low-boom/812593", 1.2, -8]]]
+    },
+    "thunder": {
+      "title": "Грім", "style": "a concussive wave of thunderous force, deep air pressure", "space": [1.8, 0.16],
+      "prepare": ["Air pressure building, a deep rumble swelling.", [["rumble/856174", 1.8, -5, {"fadeIn": 1.0, "fadeOut": 0.3}], ["suck/398638", 1.6, -8]]],
+      "aim": ["A deep vibrating pressure rumble, steady.", [["rumble/853575", 4.0, -5, {"skip": 2}]]],
+      "sustain": ["Rolling distant thunder and deep rumble, continuous.", [["rumble/639414", 5.0, -5, {"skip": 3}], ["thunder/567945", 5.0, -10, {"skip": 4}]]],
+      "cast": ["A sudden booming burst of air, a pressure wave released.", [["air-blast/401609", 0.9, -4], ["low-boom/812593", 1.0, -4]]],
+      "impact": ["A thunderclap shockwave, deafening boom that rattles everything, long low rumble.", [["thunder/840628", 2.6, -3, {"fadeOut": 1.2}], ["low-boom/512389", 2.2, -6], ["debris/232137", 0.7, -14, {"at": 0.15}]]]
+    },
+    "acid": {
+      "title": "Кислота", "style": "corrosive acid that bubbles and dissolves what it touches", "space": [0.8, 0.08],
+      "prepare": ["Thick liquid beginning to bubble and hiss.", [["lava/521392", 1.8, -6, {"fadeIn": 0.5, "fadeOut": 0.4}], ["steam/234782", 1.4, -10, {"fadeIn": 0.5}]]],
+      "aim": ["Viscous acid bubbling and fizzing steadily.", [["lava/577880", 4.0, -6], ["steam/398077", 4.0, -12]]],
+      "sustain": ["A pool of acid seething, bubbling and sizzling.", [["lava/577880", 5.0, -5, {"skip": 3}], ["steam/211096", 5.0, -10]]],
+      "cast": ["A glob of acid flung, a wet splashing whoosh.", [["water-splash/532888", 0.6, -6, {"pitch": -3}], ["whoosh/719637", 0.45, -6], ["steam/234782", 0.7, -12]]],
+      "impact": ["Acid splashing on a target and sizzling violently as it eats through.", [["water-splash/524512", 1.2, -5, {"pitch": -4}], ["steam/398077", 2.2, -7, {"fadeOut": 1.2}], ["lava/521392", 1.8, -10, {"fadeOut": 0.8}]]]
+    },
+    "poison": {
+      "title": "Отрута й хмари", "style": "a foul poisonous gas, sickly and suffocating", "space": [1.0, 0.1],
+      "prepare": ["Gas starting to seep and hiss under pressure.", [["steam/211096", 1.8, -7, {"fadeIn": 0.8, "fadeOut": 0.3}], ["lava/521392", 1.6, -14]]],
+      "aim": ["A low steady hiss of poisonous vapour with wet gurgles.", [["steam/569451", 4.0, -8, {"lp": 5000}], ["lava/577880", 4.0, -14, {"pitch": -6}]]],
+      "sustain": ["A thick toxic cloud hissing and churning slowly.", [["steam/398077", 4.0, -8, {"lp": 3500}], ["cold-wind/693460", 5.0, -12, {"lp": 900}], ["lava/577880", 5.0, -14, {"pitch": -8}]]],
+      "cast": ["A spray of poison gas bursting out.", [["air-blast/393901", 0.8, -5, {"skip": 0.3, "fadeOut": 0.3}], ["steam/234782", 0.8, -8]]],
+      "impact": ["A poison cloud bursting over a target, wet hiss and choking vapour.", [["air-blast/401609", 1.0, -8, {"pitch": -5}], ["steam/862443", 2.0, -8, {"fadeOut": 1.0}], ["water-splash/210427", 0.8, -14, {"pitch": -8}]]]
+    },
+    "necrotic": {
+      "title": "Некротика", "style": "deathly necrotic magic, rot, bone and a grave chill", "space": [1.8, 0.18],
+      "prepare": ["A grave chill gathering, low groans and dry creaking bones.", [["dark-drone/555805", 1.8, -6, {"skip": 3, "fadeIn": 0.8, "fadeOut": 0.4}], ["bones/473526", 1.6, -12, {"pitch": -4}], ["suck/75329", 1.6, -8, {"pitch": -6}]]],
+      "aim": ["A low deathly drone with faint dry rattles, steady.", [["dark-drone/384432", 4.0, -6, {"skip": 4}], ["bones/202102", 4.0, -14, {"pitch": -6}]]],
+      "sustain": ["A field of decay, ominous drone and distant groans.", [["dark-drone/555805", 5.0, -6, {"skip": 6}], ["moan/643766", 5.0, -14, {"pitch": -8}]]],
+      "cast": ["A bolt of withering shadow sent out, a hollow dark rush.", [["suck/398638", 0.9, -5], ["dark-pulse/879272", 0.5, -6], ["cloth-rip/565970", 0.5, -14]]],
+      "impact": ["Flesh withering as necrotic force hits, dull thud, dry crackle of decay and a low groan.", [["dark-pulse/879272", 0.5, -3], ["bones/202102", 1.4, -9, {"pitch": -3, "fadeOut": 0.6}], ["moan/426628", 1.6, -14, {"pitch": -9, "fadeOut": 0.8}], ["low-boom/882994", 1.4, -8]]]
+    },
+    "radiant": {
+      "title": "Сяйво", "style": "sacred holy power in a serious fantasy film, solemn and majestic, deep cathedral choir and a heavy church bell, weighty, no sparkles, no jingle", "space": [2.8, 0.24], "tonal": true,
+      "prepare": ["A deep cathedral choir rising solemnly as holy power gathers.", [["angel-choir/424964", 1.8, -6, {"skip": 1.2, "pitch": -3, "fadeIn": 1.0, "fadeOut": 0.3}], ["rumble/853575", 1.6, -18, {"skip": 1, "fadeIn": 0.8, "fadeOut": 0.4}]]],
+      "aim": ["A solemn sacred choir holding a deep chord, steady.", [["angel-choir/424964", 4.0, -7, {"skip": 2.0, "pitch": -4}], ["choir/392172", 3.5, -15, {"pitch": -5, "fadeIn": 0.5, "fadeOut": 0.5}]]],
+      "sustain": ["A cathedral choir and a distant heavy bell, solemn holy light.", [["angel-choir/424964", 5.0, -7, {"skip": 2.5, "pitch": -4}], ["church-bell/378799", 3.0, -18, {"pitch": -7}]]],
+      "cast": ["A beam of holy power released, a strong rush with a choir burst and a deep bell.", [["whoosh/683101", 0.9, -7], ["choir/392172", 1.4, -9, {"pitch": -3, "fadeOut": 0.5}], ["church-bell/378799", 1.4, -11, {"pitch": -5, "fadeOut": 0.6}]]],
+      "impact": ["Divine judgement strikes, a heavy blow, a great low church bell and a full solemn choir chord.", [["impact-hit/855910", 1.4, -7], ["church-bell/378799", 2.8, -8, {"pitch": -5, "fadeOut": 1.4}], ["angel-choir/274121", 2.8, -6, {"pitch": -3, "fadeOut": 1.2}], ["choir/392172", 2.4, -12, {"pitch": -5, "fadeOut": 1.0}]]]
+    },
+    "psychic": {
+      "title": "Психіка", "style": "psychic magic that invades the mind, warped whispers and pressure inside the skull", "space": [1.6, 0.18],
+      "prepare": ["Warped whispers closing in, a rising uneasy pressure.", [["whispers/234044", 1.8, -7, {"reverse": true, "fadeIn": 0.6}], ["dark-drone/407247", 1.8, -14, {"skip": 2, "fadeIn": 1.0, "fadeOut": 0.3}]]],
+      "aim": ["Unsettling whispers swirling with a thin tense ringing.", [["whispers/316797", 4.0, -8, {"skip": 2}], ["dark-drone/407247", 4.0, -14, {"skip": 5}]]],
+      "sustain": ["A maddening chorus of warped whispers, continuous.", [["whispers/730965", 5.0, -7, {"skip": 3}], ["dark-drone/203119", 5.0, -12, {"skip": 4}]]],
+      "cast": ["A sharp mental lash, a reversed whisper snapping forward.", [["suck/402818", 0.9, -8], ["whispers/234044", 0.9, -8, {"pitch": -3, "fadeOut": 0.3}]]],
+      "impact": ["A psychic blow inside the head, dull boom, ringing ears and scattered whispers.", [["dark-pulse/879272", 0.5, -5, {"pitch": -5}], ["dark-drone/407247", 2.0, -12, {"skip": 8, "fadeOut": 1.4}], ["whispers/232145", 1.6, -12, {"fadeOut": 0.8}]]]
+    },
+    "force": {
+      "title": "Силова магія", "style": "deadly dark force magic, heavy low end, tearing electrical energy", "space": [1.0, 0.1],
+      "prepare": ["Energy sucked inward and condensing, a rising electrical strain with low rumble, no tones.", [["suck/75329", 1.6, -3, {"pitch": -8, "fadeOut": 0.3}], ["glass/723875", 1.4, -10, {"skip": 1.0, "pitch": -6, "fadeIn": 0.4, "fadeOut": 0.4}], ["metal-stress/697748", 1.5, -8, {"pitch": -5, "reverse": true, "fadeIn": 0.6}]]],
+      "aim": ["Contained energy straining in place, low vibrating rumble with tearing electrical crackle, steady.", [["metal-stress/238289", 4.0, -6, {"pitch": -14, "lp": 900}], ["glass/723875", 4.0, -14, {"skip": 2, "pitch": -10}], ["furnace/31566", 4.0, -6, {"skip": 9, "lp": 200}]]],
+      "sustain": ["A barrier of force humming under strain, deep pulsing with creaks.", [["rumble/853575", 5.0, -7, {"skip": 1}], ["metal-stress/238289", 5.0, -12, {"pitch": -16, "lp": 1200}], ["arc-hum/367455", 5.0, -14, {"skip": 6, "lp": 2500}]]],
+      "cast": ["A dart of force launched, a short violent snap and tearing hiss.", [["cloth-rip/719004", 0.25, -4, {"startAt": "peak", "pitch": 3}], ["glass/608677", 0.3, -9, {"startAt": "peak", "hp": 1000}], ["whoosh/389590", 0.3, -6]]],
+      "impact": ["A blow of pure force, a hard blunt detonation with a short electrical crack.", [["punch/879268", 0.8, -3], ["low-boom/812593", 1.0, -6], ["zap/524588", 0.5, -12]]]
+    },
+    "healing": {
+      "title": "Лікування", "style": "restorative magic in a serious fantasy film, warm, calm and mature, soft open choir, clear resonant bell and gentle air, no sparkles, no jingle", "space": [2.0, 0.18], "tonal": true,
+      "prepare": ["A low warm choir slowly swelling with soft moving air.", [["angel-choir/424964", 1.8, -8, {"skip": 1.2, "pitch": -1, "fadeIn": 0.9, "fadeOut": 0.4}], ["cold-wind/376534", 1.6, -16, {"skip": 2, "lp": 6000, "fadeIn": 0.8, "fadeOut": 0.4}]]],
+      "aim": ["A calm warm choir chord held steady, warm and breathing.", [["angel-choir/424964", 4.0, -9, {"skip": 2.0, "pitch": -2}], ["cold-wind/376534", 4.0, -18, {"skip": 4, "lp": 5000}]]],
+      "sustain": ["A soothing warm presence, quiet low voices and soft air.", [["angel-choir/424964", 5.0, -9, {"skip": 2.5, "pitch": -2}], ["cold-wind/376534", 5.0, -18, {"skip": 4, "lp": 5000}]]],
+      "cast": ["A smooth warm rush of restoring energy with a warm voice swell.", [["whoosh/683101", 0.9, -12, {"pitch": -1}], ["angel-choir/274121", 1.3, -8, {"pitch": 0, "fadeOut": 0.6}]]],
+      "impact": ["Healing settling into a body, a warm swell, a soft clear bell and a mature choir chord fading.", [["angel-choir/274121", 2.8, -7, {"pitch": 0, "fadeOut": 1.4}], ["bowl/415138", 2.6, -13, {"fadeOut": 1.6}], ["low-boom/882994", 1.0, -18, {"lp": 400}]]]
+    },
+    "ward": {
+      "title": "Захист", "style": "a protective magical barrier, solid metal and glass resonance", "space": [1.4, 0.14],
+      "prepare": ["A barrier forming, a resonant metallic creak drawing tight.", [["suck/75329", 1.5, -6, {"pitch": -3}], ["metal-stress/119468", 1.6, -12, {"fadeIn": 0.8, "fadeOut": 0.3}]]],
+      "aim": ["A held shield humming with a glassy resonance.", [["bowl/509926", 4.0, -10, {"skip": 2, "pitch": -10}], ["arc-hum/367455", 4.0, -18, {"skip": 2, "lp": 1500}]]],
+      "sustain": ["A steady protective dome, low hum with faint glassy shimmer.", [["bowl/509926", 5.0, -8, {"skip": 1, "pitch": -12}], ["rumble/853575", 5.0, -14]]],
+      "cast": ["A barrier snapping into place, a solid metallic clang with a glassy ring.", [["shield-hit/653750", 1.0, -4], ["glass/418194", 0.6, -12], ["whoosh/389590", 0.35, -10]]],
+      "impact": ["A blow stopped by a magic barrier, heavy resonant clang and ripple.", [["shield-hit/370203", 0.8, -3], ["shield-hit/653750", 1.4, -8, {"pitch": -5}], ["low-boom/882994", 1.0, -10]]]
+    },
+    "blessing": {
+      "title": "Підсилення", "style": "an empowering enchantment that strengthens an ally, confident and bright but not musical", "space": [1.6, 0.16],
+      "prepare": ["Energy swirling up around a person.", [["suck/181889", 1.6, -6, {"fadeIn": 0.5}], ["cloth-rip/708519", 1.4, -20, {"lp": 3000}]]],
+      "aim": ["A soft swirling aura, steady.", [["cold-wind/693460", 4.0, -12, {"lp": 2500}], ["bowl/509926", 4.0, -14, {"skip": 3}]]],
+      "sustain": ["A quiet empowering aura moving like warm wind.", [["cold-wind/693461", 5.0, -10, {"lp": 2000}], ["bowl/509926", 5.0, -16, {"skip": 1, "pitch": -7}]]],
+      "cast": ["A swift upward rush of empowering energy.", [["whoosh/683101", 1.0, -5], ["bowl/271370", 1.0, -12]]],
+      "impact": ["Power settling onto a body, a firm warm thump and a short bright resonance.", [["dark-pulse/879272", 0.4, -10], ["bowl/271370", 1.8, -8, {"fadeOut": 1.0}], ["suck/181889", 0.9, -10]]]
+    },
+    "curse": {
+      "title": "Прокляття й контроль", "style": "a sinister curse that binds its victim, heavy chains of shadow", "space": [1.6, 0.16],
+      "prepare": ["Shadow tightening, a low ominous creak and hiss.", [["suck/75329", 1.6, -5, {"pitch": -8}], ["metal-stress/238289", 1.6, -12, {"pitch": -10, "fadeIn": 0.6, "fadeOut": 0.3}], ["whispers/232145", 1.6, -16]]],
+      "aim": ["A low menacing drone with creaking tension.", [["dark-drone/384432", 4.0, -8, {"skip": 2}], ["wood-creak/726921", 4.0, -16, {"pitch": -8}]]],
+      "sustain": ["An oppressive dark presence droning and creaking.", [["dark-drone/384432", 5.0, -8, {"skip": 8}], ["metal-stress/238289", 5.0, -16, {"pitch": -18, "lp": 700}]]],
+      "cast": ["A curse flung out, a dark whipping rush.", [["whip/399183", 0.6, -8, {"pitch": -5}], ["suck/398638", 0.9, -6]]],
+      "impact": ["A curse clamping shut around a victim, heavy dull lock and a dying groan of metal.", [["dark-pulse/879272", 0.5, -4, {"pitch": -3}], ["metal-stress/697748", 1.8, -9, {"pitch": -7, "fadeOut": 0.9}], ["whispers/232145", 1.4, -16]]]
+    },
+    "mind": {
+      "title": "Чари розуму", "style": "a hypnotic enchantment that clouds the mind, soft and uncanny", "space": [2.0, 0.2],
+      "prepare": ["Soft whispers and a swirling hum drawing attention inward.", [["whispers/679010", 1.8, -10, {"fadeIn": 0.8, "fadeOut": 0.4}], ["bowl/509926", 1.8, -12, {"skip": 2, "reverse": true}]]],
+      "aim": ["A hypnotic wavering hum with faint whispers.", [["bowl/509926", 4.0, -10, {"skip": 2, "pitch": -2}], ["whispers/316797", 4.0, -16, {"skip": 6}]]],
+      "sustain": ["A dreamy hypnotic drone, continuous.", [["bowl/509926", 5.0, -9, {"skip": 1, "pitch": -7}], ["whispers/679010", 5.0, -18]]],
+      "cast": ["A whispered suggestion sweeping toward someone.", [["suck/402818", 1.0, -10], ["whispers/234044", 1.0, -10]]],
+      "impact": ["A mind caught by a charm, a soft deep drop and an echoing sigh.", [["suck/398638", 1.4, -8, {"pitch": -4}], ["bowl/411487", 2.4, -10, {"pitch": -5, "fadeOut": 1.4}], ["whispers/234044", 1.2, -16, {"reverse": true}]]]
+    },
+    "illusion": {
+      "title": "Ілюзії й приховування", "style": "an illusion bending light and sound, airy, hushed and disorienting", "space": [2.0, 0.2],
+      "prepare": ["Air warping and hushing, a reversed breath.", [["suck/181889", 1.6, -8, {"reverse": true, "fadeIn": 0.4}], ["cold-wind/693459", 1.6, -14, {"fadeIn": 0.8, "fadeOut": 0.4}]]],
+      "aim": ["A hushed airy warble, steady.", [["cold-wind/693459", 4.0, -10, {"hp": 300}], ["wobble/831470", 4.0, -20, {"skip": 2, "lp": 2000}]]],
+      "sustain": ["A quiet shifting veil of air and distant echoes.", [["cold-wind/693461", 5.0, -10, {"hp": 200}], ["whispers/316797", 5.0, -22, {"skip": 8}]]],
+      "cast": ["A veil sweeping over, a soft fabric rush fading into silence.", [["cloth-rip/708519", 0.8, -14, {"lp": 4000}], ["suck/181889", 1.0, -6, {"reverse": true}]]],
+      "impact": ["Something vanishing from sight, an airy inward collapse into hush.", [["suck/75329", 1.5, -5], ["cold-wind/693460", 1.6, -14, {"fadeOut": 1.0}]]]
+    },
+    "teleport": {
+      "title": "Переміщення", "style": "teleportation through space, a sudden vacuum and displaced air", "space": [1.4, 0.16],
+      "prepare": ["Space folding, air being sucked into one point.", [["suck/75329", 1.6, -4], ["suck/398638", 1.6, -8, {"reverse": true}]]],
+      "aim": ["A swirling portal humming with rushing air.", [["cold-wind/693460", 4.0, -10], ["wobble/831470", 4.0, -18, {"skip": 4, "lp": 900}]]],
+      "sustain": ["An open portal, deep rushing vortex.", [["cold-wind/376534", 5.0, -8, {"skip": 8, "lp": 2000}], ["rumble/853575", 5.0, -12, {"skip": 4}]]],
+      "cast": ["A body vanishing with a sharp inward snap of air.", [["suck/446010", 0.7, -4], ["air-blast/401609", 0.4, -12]]],
+      "impact": ["Reappearing with a pop of displaced air and a low thud.", [["air-blast/401609", 0.9, -6], ["dark-pulse/879272", 0.5, -7], ["suck/181889", 1.0, -12, {"reverse": true}]]]
+    },
+    "spirits": {
+      "title": "Духи", "style": "restless spirits rising, ghostly voices and spectral wind", "space": [2.6, 0.24],
+      "prepare": ["Ghostly voices gathering out of the wind.", [["whispers/239965", 1.8, -8, {"fadeIn": 0.8, "fadeOut": 0.4}], ["suck/181889", 1.6, -10]]],
+      "aim": ["Spirits circling, airy moans and spectral wind.", [["whispers/239965", 4.0, -8, {"skip": 2}], ["cold-wind/256862", 4.0, -14, {"skip": 8}]]],
+      "sustain": ["A host of spirits wheeling around, continuous ghostly voices.", [["whispers/680839", 5.0, -8, {"skip": 3}], ["whispers/316797", 5.0, -14, {"skip": 4}], ["cold-wind/256862", 5.0, -16]]],
+      "cast": ["Spirits rushing out, a spectral swooping whoosh.", [["suck/398638", 1.0, -6], ["whispers/239965", 1.0, -10, {"skip": 4, "pitch": 3}]]],
+      "impact": ["A spirit passing through a body, cold rush and a hollow wail.", [["whoosh/683101", 0.9, -8, {"pitch": -5}], ["moan/643766", 1.8, -14, {"fadeOut": 1.0}], ["whispers/239965", 1.8, -10, {"skip": 6, "fadeOut": 1.0}]]]
+    },
+    "summon": {
+      "title": "Призов", "style": "a summoning portal tearing open and something arriving", "space": [1.8, 0.16],
+      "prepare": ["The ground humming as a summoning circle wakes.", [["rumble/856174", 1.8, -7, {"fadeIn": 1.0, "fadeOut": 0.3}], ["suck/75329", 1.6, -8, {"pitch": -5}]]],
+      "aim": ["A summoning circle pulsing with deep resonance.", [["rumble/853575", 4.0, -7, {"skip": 3}], ["arc-hum/367455", 4.0, -18, {"skip": 8, "lp": 1200}]]],
+      "sustain": ["A portal held open with low rumble and wind.", [["rumble/639414", 5.0, -8, {"skip": 6}], ["cold-wind/376534", 5.0, -14]]],
+      "cast": ["A portal ripping open with a rush of air.", [["cloth-rip/719004", 0.8, -10, {"pitch": -6}], ["air-blast/401609", 0.8, -8], ["suck/398638", 1.0, -6]]],
+      "impact": ["A creature arriving with a heavy landing thud and a burst of dust.", [["low-boom/812593", 1.2, -4], ["earth/787858", 1.4, -8, {"skip": 2, "fadeOut": 0.8}], ["growl/63668", 1.2, -14, {"pitch": -4, "fadeOut": 0.5}]]]
+    },
+    "nature": {
+      "title": "Природа", "style": "wild nature magic, living wood, vines and leaves", "space": [1.2, 0.12],
+      "prepare": ["Leaves stirring and wood creaking as plants wake.", [["leaves/59315", 1.8, -6, {"fadeIn": 0.5, "fadeOut": 0.4}], ["wood-creak/409170", 1.8, -8]]],
+      "aim": ["Rustling leaves and slowly creaking branches.", [["leaves/635053", 4.0, -7], ["wood-creak/726921", 4.0, -10]]],
+      "sustain": ["Thick undergrowth shifting, vines creaking, continuous.", [["leaves/178870", 5.0, -6], ["wood-creak/409170", 5.0, -9, {"pitch": -4}]]],
+      "cast": ["A vine lashing out, a woody whip through leaves.", [["whip/529925", 0.5, -8, {"pitch": -3}], ["leaves/178615", 1.0, -6]]],
+      "impact": ["Roots and vines bursting from the ground and wrapping tight, wood snapping.", [["wood-creak/409170", 1.8, -5], ["leaves/648958", 2.0, -7, {"fadeOut": 0.8}], ["earth/560957", 1.0, -10], ["low-boom/882994", 0.8, -14]]]
+    },
+    "earth": {
+      "title": "Камінь і земля", "style": "earth and stone magic, heavy rock and grinding soil", "space": [1.4, 0.14],
+      "prepare": ["The ground beginning to tremble, small stones shifting.", [["rumble/856174", 1.8, -6, {"fadeIn": 1.0, "fadeOut": 0.3}], ["debris/398698", 1.0, -10, {"at": 0.4}]]],
+      "aim": ["A low earthen rumble with grinding rocks.", [["rumble/639414", 4.0, -6, {"skip": 2}], ["debris/336023", 4.0, -14, {"pitch": -6}]]],
+      "sustain": ["Stone grinding and settling, steady deep rumble.", [["rumble/639414", 5.0, -6, {"skip": 8}], ["debris/336023", 5.0, -12, {"pitch": -8}]]],
+      "cast": ["A boulder torn from the ground and hurled.", [["earth/787858", 0.9, -5, {"skip": 1}], ["whoosh/807976", 1.0, -7]]],
+      "impact": ["Rock slamming down and breaking apart, heavy crunch and falling rubble.", [["low-boom/512389", 1.8, -5], ["debris/567249", 2.4, -6, {"fadeOut": 1.0}], ["punch/879268", 0.8, -8, {"pitch": -6}]]]
+    },
+    "wind": {
+      "title": "Вітер", "style": "powerful wind magic, roaring gusts of real air", "space": [1.2, 0.1],
+      "prepare": ["Wind starting to gather and swirl.", [["cold-wind/693461", 1.8, -6, {"fadeIn": 1.0, "fadeOut": 0.3}]]],
+      "aim": ["A circling wind, steady.", [["cold-wind/376534", 4.0, -6, {"skip": 5}]]],
+      "sustain": ["A howling whirlwind, continuous.", [["cold-wind/591664", 5.0, -5, {"skip": 3}], ["cold-wind/560554", 5.0, -10]]],
+      "cast": ["A violent gust bursting forward.", [["whoosh/807976", 1.2, -4], ["air-blast/393901", 1.0, -8, {"skip": 0.3, "fadeOut": 0.5}]]],
+      "impact": ["A gale slamming into a target and scattering loose things.", [["air-blast/401609", 1.4, -5], ["cold-wind/591664", 2.0, -8, {"skip": 8, "fadeOut": 1.4}], ["debris/232137", 0.7, -16]]]
+    },
+    "water": {
+      "title": "Вода", "style": "water magic, heavy moving water", "space": [1.2, 0.12],
+      "prepare": ["Water gathering and swirling up.", [["water-wave/587098", 1.8, -7, {"skip": 2, "fadeIn": 1.0, "fadeOut": 0.4}], ["lava/521392", 1.6, -14]]],
+      "aim": ["Water churning steadily in the air.", [["water-wave/542183", 4.0, -7, {"skip": 1}], ["lava/521392", 4.0, -14, {"skip": 2}]]],
+      "sustain": ["A wall of rushing water, continuous.", [["water-wave/469170", 5.0, -5], ["water-wave/587227", 5.0, -10, {"skip": 1}]]],
+      "cast": ["A jet of water surging forward.", [["water-splash/637948", 1.2, -5, {"fadeOut": 0.5}], ["whoosh/807976", 0.9, -10]]],
+      "impact": ["A heavy mass of water crashing down and splashing.", [["water-wave/587227", 2.4, -4, {"skip": 2, "fadeOut": 1.4}], ["water-splash/524512", 1.6, -6, {"pitch": -3}], ["low-boom/882994", 1.0, -12]]]
+    },
+    "blade": {
+      "title": "Клинки", "style": "enchanted weapons, sharp steel cutting the air", "space": [0.9, 0.08],
+      "prepare": ["Steel ringing as a weapon is charged with magic.", [["metal-stress/697748", 1.6, -10, {"reverse": true, "fadeIn": 0.6}], ["shield-hit/873756", 1.2, -12]]],
+      "aim": ["A blade humming with contained energy.", [["bowl/509926", 4.0, -16, {"skip": 2}], ["arc-hum/367455", 4.0, -18, {"skip": 3, "hp": 600}]]],
+      "sustain": ["Many blades spinning and scraping through the air.", [["whoosh/719637", 0.5, -8], ["whoosh/389590", 0.4, -10, {"at": 0.35}], ["shield-hit/337874", 1.2, -12, {"at": 0.6}], ["whoosh/719637", 0.5, -8, {"at": 1.1, "pitch": 2}], ["shield-hit/337874", 1.2, -14, {"at": 1.7, "pitch": -3}], ["whoosh/389590", 0.4, -8, {"at": 2.2}], ["whoosh/855844", 0.6, -8, {"at": 2.8}], ["shield-hit/337874", 1.2, -12, {"at": 3.3, "pitch": 2}], ["whoosh/719637", 0.5, -8, {"at": 4.0}], ["cold-wind/693460", 5.0, -18]]],
+      "cast": ["A fast heavy sword swing slicing the air.", [["whoosh/855844", 0.6, -4], ["whip/523230", 0.9, -8]]],
+      "impact": ["A blade striking deep, metal bite and a heavy body hit.", [["shield-hit/371353", 1.0, -8], ["punch/276600", 0.8, -4], ["whip/522168", 1.2, -12, {"fadeOut": 0.4}]]]
+    },
+    "arrow": {
+      "title": "Постріли", "style": "a magically charged arrow from a heavy bow", "space": [0.8, 0.08],
+      "prepare": ["A bowstring drawn with creaking wood and a faint charge.", [["wood-creak/726921", 1.6, -6, {"fadeOut": 0.3}], ["suck/75329", 1.4, -14]]],
+      "aim": ["A drawn bow creaking under tension.", [["wood-creak/726921", 4.0, -10, {"pitch": -3}], ["arc-hum/367455", 4.0, -22, {"skip": 2}]]],
+      "sustain": ["Arrows hissing down one after another.", [["whoosh/389590", 0.4, -8], ["bow-snap/246015", 0.5, -14, {"at": 0.3}], ["whoosh/389590", 0.4, -10, {"at": 0.9, "pitch": 3}], ["punch/276600", 0.5, -16, {"at": 1.4}], ["whoosh/719637", 0.5, -8, {"at": 2.0}], ["whoosh/389590", 0.4, -9, {"at": 2.9, "pitch": -2}], ["punch/276600", 0.5, -16, {"at": 3.4}], ["whoosh/719637", 0.5, -9, {"at": 4.1}], ["cold-wind/693460", 5.0, -20]]],
+      "cast": ["A crossbow snapping and an arrow hissing away.", [["bow-snap/384919", 0.5, -3], ["whoosh/389590", 0.35, -7, {"at": 0.05}]]],
+      "impact": ["An arrow thudding hard into a target.", [["punch/276600", 0.7, -3], ["bow-snap/561475", 0.6, -10, {"tailOf": "peak"}], ["wood-creak/409170", 0.6, -16]]]
+    },
+    "arcane": {
+      "title": "Загальна магія", "style": "raw arcane magic, textured and physical rather than musical", "space": [1.4, 0.14],
+      "prepare": ["Arcane energy gathering with a soft rush and crackle.", [["suck/75329", 1.6, -5, {"pitch": -3}], ["arc-hum/367455", 1.6, -16, {"skip": 2, "fadeIn": 0.8, "fadeOut": 0.3}], ["bowl/415138", 1.8, -16, {"reverse": true}]]],
+      "aim": ["A steady arcane hum with fine crackling.", [["arc-hum/367455", 4.0, -14, {"skip": 4, "lp": 3000}], ["bowl/509926", 4.0, -12, {"skip": 2, "pitch": -7}]]],
+      "sustain": ["A lingering field of arcane energy, quiet and alive.", [["bowl/509926", 5.0, -12, {"skip": 1, "pitch": -12}], ["arc-hum/367455", 5.0, -16, {"skip": 6, "lp": 2000}], ["cold-wind/693460", 5.0, -18]]],
+      "cast": ["A pulse of arcane energy released.", [["whoosh/683101", 0.9, -5], ["zap/556717", 0.6, -14], ["suck/446010", 0.6, -10]]],
+      "impact": ["Arcane energy taking hold, a soft deep thump and scattering crackle.", [["dark-pulse/879272", 0.5, -6], ["glass/608677", 0.6, -14], ["bowl/271370", 1.8, -14, {"pitch": -5, "fadeOut": 1.0}], ["whoosh/449996", 1.0, -10]]]
+    }
+  },
+  "signatures": {
+    "fireball": {"family": "fire", "reuse": true},
+    "fire-bolt": {"family": "fire", "reuse": true},
+    "magic-missile": {"family": "force", "reuse": true},
+    "eldritch-blast": {"family": "force", "reuse": true},
+    "wall-of-fire": {"family": "fire", "cast": "A wall of fire erupting from the ground in a long line, a huge rising roar of flames.", "impact": "A creature engulfed by the wall of fire, a searing burst of flame.", "sustain": "A tall wall of fire burning fiercely, deep roar and dense crackling."},
+    "burning-hands": {"family": "fire", "cast": "A fan of flames spraying from two hands, a roaring flamethrower burst.", "impact": "Flames washing over bodies, a wide hissing scorch."},
+    "scorching-ray": {"family": "fire", "cast": "A thin intense ray of fire shooting out, a fast hissing blowtorch streak.", "impact": "A concentrated ray of fire searing a target, sharp sizzle and pop."},
+    "meteor-swarm": {"family": "fire", "cast": "Burning meteors falling from the sky, a growing terrifying roar through the air.", "impact": "A colossal meteor impact, earth-shattering explosion, rocks and fire, very long rumbling tail."},
+    "lightning-bolt": {"family": "lightning", "cast": "A single enormous lightning bolt tearing through the air in a straight line.", "impact": "A lightning bolt blasting through targets, violent crack, sizzling arcs, thunder tail."},
+    "chain-lightning": {"family": "lightning", "cast": "Lightning leaping from target to target, a rapid series of tearing arcs.", "impact": "Several electric strikes in quick succession with buzzing aftershock."},
+    "call-lightning": {"family": "lightning", "cast": "A storm cloud rumbling overhead as lightning is called down.", "impact": "A bolt striking from the sky, enormous crack and rolling thunder.", "sustain": "A dark storm cloud churning overhead with distant rumbles and static."},
+    "shocking-grasp": {"family": "lightning", "cast": "A hand crackling with electricity reaching out.", "impact": "A taser-like discharge into a body, short brutal buzz and snap."},
+    "cone-of-cold": {"family": "frost", "cast": "A massive cone of freezing air blasting forward, roaring blizzard burst.", "impact": "Bodies flash-frozen, loud creaking ice and cracking frost."},
+    "ray-of-frost": {"family": "frost", "cast": "A thin ray of frost shooting out, a high cold hiss.", "impact": "A target struck by frost, quick crackle of freezing ice."},
+    "ice-storm": {"family": "frost", "cast": "Heavy hail beginning to pour from the sky.", "impact": "Large chunks of ice hammering the ground, dense pounding and shattering.", "sustain": "A hailstorm on frozen ground, wind and rattling ice."},
+    "wall-of-ice": {"family": "frost", "cast": "A thick wall of ice surging up from the ground, groaning and cracking.", "impact": "A wall of ice breaking apart, huge crunch and falling chunks.", "sustain": "A glacier wall creaking quietly in cold wind."},
+    "thunderwave": {"family": "thunder", "cast": "A thunderous wave bursting from the caster.", "impact": "A concussive boom throwing bodies back, huge low thump and rumble."},
+    "shatter": {"family": "thunder", "cast": "A piercing vibration rising to breaking point.", "impact": "A painfully loud ringing burst that shatters glass and stone."},
+    "shield": {"family": "ward", "cast": "An invisible shield snapping up instantly with a hard glassy clang.", "impact": "A weapon deflected off a magic shield, sharp resonant clang."},
+    "counterspell": {"family": "ward", "cast": "A spell being cut off, a sharp reversed rush.", "impact": "Magic breaking apart and collapsing into silence, cracking glass and a hollow thud."},
+    "misty-step": {"family": "teleport", "cast": "A body dissolving into silvery mist with a quick airy snap.", "impact": "Stepping out of mist, a soft burst of vapour and a footfall."},
+    "dimension-door": {"family": "teleport", "cast": "A doorway through space tearing open.", "impact": "A portal spitting out a traveller and snapping shut with a deep boom."},
+    "teleport": {"family": "teleport", "cast": "A large group vanishing, a long powerful vacuum rush and snap.", "impact": "A heavy boom of displaced air as a group arrives."},
+    "cure-wounds": {"family": "healing", "cast": "A warm glow of healing flowing from a hand, a soft voice swell.", "impact": "Wounds closing, a warm comforting chord and a soft clear bell."},
+    "healing-word": {"family": "healing", "cast": "A single calm sung word carried on warm air.", "impact": "A quick surge of vitality, a short warm swell."},
+    "revivify": {"family": "healing", "cast": "Life returning to the fallen, a slowly swelling solemn choir.", "impact": "A deep heartbeat, then a warm full chord of restored life."},
+    "guiding-bolt": {"family": "radiant", "cast": "A streaking bolt of holy light, a strong rush with a solemn voice.", "impact": "A bolt of light bursting on a target, a heavy bell strike and choir."},
+    "sacred-flame": {"family": "radiant", "cast": "Holy fire descending from above with a deep sacred choir.", "impact": "White holy fire flaring on a target, a searing burst with a low church bell."},
+    "moonbeam": {"family": "radiant", "cast": "A pale beam of moonlight pouring down, solemn high voices.", "impact": "Silver holy light burning a creature, a searing hiss with a solemn choir chord.", "sustain": "A column of pale light, a quiet solemn choir humming."},
+    "sunbeam": {"family": "radiant", "cast": "A blazing beam of sunlight igniting with a mighty choir.", "impact": "Searing sunlight striking, a huge low bell and full choir blast.", "sustain": "A roaring beam of sunlight with a sustained solemn choir."},
+    "spirit-guardians": {"family": "spirits", "cast": "Guardian spirits bursting into existence around the caster.", "impact": "A guardian spirit striking a foe, spectral slash and wail.", "sustain": "Angelic spirits circling fast, sweeping spectral wings and distant voices."},
+    "spiritual-weapon": {"family": "force", "cast": "A floating spectral weapon materialising and swinging.", "impact": "A heavy spectral weapon smashing down."},
+    "disintegrate": {"family": "force", "cast": "A thin deadly green ray, a tearing high-voltage shriek.", "impact": "Matter disintegrating into dust, crumbling crackle and an airy collapse."},
+    "toll-the-dead": {"family": "necrotic", "cast": "A single huge funeral bell tolling.", "impact": "A deep mournful bell blow that rots the air, long decaying tail."},
+    "inflict-wounds": {"family": "necrotic", "cast": "A withering hand reaching out with a dry hiss.", "impact": "Flesh tearing and rotting at a touch, brutal wet crunch."},
+    "finger-of-death": {"family": "necrotic", "cast": "A finger of pure death, a deep rising shriek of darkness.", "impact": "A life torn out, enormous dark detonation and a dying wail."},
+    "animate-dead": {"family": "necrotic", "cast": "Dark words stirring a pile of bones.", "impact": "Bones clattering together and a corpse groaning as it rises."},
+    "power-word-kill": {"family": "necrotic", "cast": "A single terrible word of power that shakes the air.", "impact": "Instant death, one enormous dull blow and absolute silence after."},
+    "vicious-mockery": {"family": "psychic", "cast": "A mocking jeering whisper flung at someone.", "impact": "A cruel insult ringing inside a skull, sharp stinging psychic jolt."},
+    "bless": {"family": "blessing", "cast": "A solemn blessing washing over allies.", "impact": "A warm holy touch settling on a warrior."},
+    "hex": {"family": "curse", "cast": "A hissed hex, dark and short.", "impact": "A mark of doom burning onto a victim with a sizzle."},
+    "hunters-mark": {"family": "arrow", "cast": "A hunter fixing on prey, a low focused pulse.", "impact": "A mark snapping onto a target with a dry wooden knock."},
+    "hold-person": {"family": "curse", "cast": "Invisible bonds flung at a person.", "impact": "A body locking rigid, tightening ropes and a heavy clamp."},
+    "entangle": {"family": "nature", "cast": "Vines erupting across the ground.", "impact": "Vines wrapping around legs and tightening, creaking wood.", "sustain": "A mass of vines writhing and creaking."},
+    "web": {"family": "nature", "cast": "Sticky webbing shooting and spreading.", "impact": "A victim caught in thick sticky web, stretching and tearing fibres.", "sustain": "Taut web creaking softly."},
+    "darkness": {"family": "illusion", "cast": "Magical darkness swallowing the area, sound going dull.", "impact": "Light and noise smothered in a heavy hush.", "sustain": "A dead muffled darkness with a very low drone."},
+    "fog-cloud": {"family": "poison", "cast": "A thick fog rolling out quickly.", "impact": "Cool damp mist enveloping the area.", "sustain": "Quiet drifting fog with faint damp air."},
+    "cloud-of-daggers": {"family": "blade", "cast": "Dozens of spinning daggers appearing at once.", "impact": "Rapid slicing cuts into a body.", "sustain": "A whirling cloud of daggers, fast continuous metallic slashes."},
+    "invisibility": {"family": "illusion", "cast": "A body fading from sight with a soft airy shimmer.", "impact": "A hush closing where someone stood."},
+    "polymorph": {"family": "arcane", "cast": "A body beginning to twist and change.", "impact": "Flesh and bone reshaping with wet creaks, then a beast's breath."},
+    "time-stop": {"family": "arcane", "cast": "Time grinding to a halt, a clock slowing and stretching into deep silence.", "impact": "The world frozen, a huge low drop and stillness."},
+    "wish": {"family": "arcane", "cast": "Reality itself bending, an immense swelling roar of power.", "impact": "Reality rewritten, a colossal resonant detonation with a long majestic tail."},
+    "haste": {"family": "blessing", "cast": "Time speeding up around a body, quick rising whirr of air.", "impact": "A rush of speed, a fast heartbeat and a snap of wind."},
+    "slow": {"family": "curse", "cast": "Time turning thick, a long downward stretched groan.", "impact": "Movement dragging to a crawl, deep sluggish thud."},
+    "banishment": {"family": "teleport", "cast": "A creature seized by a force pulling it out of the world.", "impact": "Banished with a violent vacuum implosion."}
+  }
+}

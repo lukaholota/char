@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Play, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { setSceneAmbienceAction } from "@/lib/actions/game-scene-atmosphere";
@@ -48,7 +48,7 @@ function playForRoom(view: GameSessionView, key: SoundEffectKey, name: string) {
     .catch(() => undefined);
 }
 
-export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose: () => void }) {
+export function SoundsPanel({ view, onClose, children }: { view: GameSessionView; onClose: () => void; children?: ReactNode }) {
   const layers = useAmbienceLayers(view);
   const library = useOwnSounds();
   const findLayerName = (key: AmbienceLayer["key"]) => (isOwnSoundKey(key) ? findOwnSoundName(library.sounds, key) : AMBIENT_NAMES[key]);
@@ -119,6 +119,7 @@ export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose:
         }}
       />
       <SceneVolumeSlider />
+      {children}
     </ToolPanel>
   );
 }

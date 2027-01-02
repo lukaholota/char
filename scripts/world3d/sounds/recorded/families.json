@@ -1,0 +1,681 @@
+{
+  "spells": {
+    "fire-bolt": {
+      "title": "Вогняний заряд",
+      "family": "fire",
+      "size": 0.6,
+      "lift": 3,
+      "previous": "hybrid",
+      "loudness": {
+        "prepare": -24,
+        "aim": -32,
+        "cast": -19,
+        "impact": -19
+      },
+      "cut": {
+        "impact": 1.2
+      },
+      "space": {
+        "seconds": 1.0,
+        "wet": 0.1
+      }
+    },
+    "fireball": {
+      "title": "Вогнекуля",
+      "family": "fire",
+      "size": 1,
+      "lift": 0,
+      "previous": "epic",
+      "loudness": {
+        "prepare": -21,
+        "aim": -30,
+        "cast": -17,
+        "impact": -14
+      },
+      "cut": {
+        "impact": 2.8
+      },
+      "space": {
+        "seconds": 1.8,
+        "wet": 0.16
+      }
+    },
+    "wall-of-fire": {
+      "title": "Стіна вогню",
+      "family": "fire",
+      "size": 1,
+      "lift": -2,
+      "loudness": {
+        "prepare": -21,
+        "aim": -30,
+        "cast": -19,
+        "impact": -16,
+        "sustain": -26
+      },
+      "cut": {
+        "impact": 2.4
+      },
+      "space": {
+        "seconds": 1.4,
+        "wet": 0.14
+      }
+    },
+    "magic-missile": {
+      "title": "Чарівні стріли (3 дротики)",
+      "family": "force",
+      "size": 0.65,
+      "lift": 4,
+      "previous": "hybrid",
+      "loudness": {
+        "prepare": -23,
+        "aim": -31,
+        "cast": -19,
+        "impact": -17
+      },
+      "cut": {
+        "impact": 1.0
+      },
+      "space": {
+        "seconds": 0.8,
+        "wet": 0.08
+      }
+    },
+    "eldritch-blast": {
+      "title": "Містичний заряд",
+      "family": "force",
+      "size": 1,
+      "lift": 0,
+      "previous": "hybrid",
+      "loudness": {
+        "prepare": -22,
+        "aim": -30,
+        "cast": -16,
+        "impact": -17
+      },
+      "cut": {
+        "impact": 1.5
+      },
+      "space": {
+        "seconds": 1.2,
+        "wet": 0.12
+      }
+    }
+  },
+  "families": {
+    "fire": {
+      "title": "Вогонь",
+      "palettes": {
+        "charge": {
+          "title": "Г. Той самий початок, вогняний",
+          "about": "спільний заряд із силовою магією, забарвлений вогнем: спалах на вдиху, тріск дров на ударі; кидок і влучання з варіанта А",
+          "like": "bonfire",
+          "keepsTiming": true,
+          "prepare": [
+            {"from": "start", "synth": "sub", "hz": [110, 42], "len": 0.3, "gain": -14},
+            {"from": "start", "source": "punch/517744", "skip": 0.45, "len": 0.18, "lp": 300, "gain": -11},
+            {"from": "start", "synth": "rumble", "hz": [4000, 14000], "grain": 40, "len": 1.7, "seed": 53, "fadeIn": 0.35, "fadeOut": 0.6, "gain": -31},
+            {"from": "start", "synth": "rumble", "hz": [35, 160], "grain": 27, "len": 1.7, "fadeOut": 0.5, "gain": -14},
+            {"from": "start", "synth": "rumble", "hz": [35, 160], "grain": 7, "len": 1.7, "seed": 17, "fadeOut": 0.5, "gain": -15},
+            {"from": "start", "at": 0.17, "synth": "rumble", "hz": [40, 160], "grain": 30, "len": 0.45, "seed": 5, "fadeIn": 0.2, "fadeOut": 0.2, "gain": -3},
+            {"from": "start", "at": 0.37, "synth": "sub", "hz": [95, 60], "len": 0.35, "gain": -5},
+            {"from": "start", "at": 0.17, "synth": "rumble", "hz": [300, 1800], "grain": 45, "len": 0.5, "seed": 41, "fadeIn": 0.2, "fadeOut": 0.2, "gain": -13},
+            {"from": "start", "source": "crack/475094", "at": 0.75, "skip": 0.15, "len": 0.45, "hp": 150, "fadeOut": 0.3, "gain": -4},
+            {"from": "start", "source": "whip/615761", "at": 0.75, "skip": 0.04, "len": 0.2, "gain": -10},
+            {"from": "start", "at": 0.75, "synth": "sub", "hz": [120, 40], "len": 0.4, "gain": -3},
+            {"from": "start", "at": 0.75, "synth": "rumble", "hz": [35, 220], "grain": 26, "len": 0.9, "fadeOut": 0.5, "gain": -7},
+            {"from": "start", "source": "fire-ignite/524306", "at": 0.2, "len": 0.6, "fadeIn": 0.15, "fadeOut": 0.3, "gain": -10},
+            {"from": "start", "source": "torch/249809", "at": 0.29, "startAt": "peak", "len": 0.6, "pitch": -4, "fadeOut": 0.3, "gain": -9},
+            {"from": "start", "source": "fire-crackle/564621", "len": 1.7, "hp": 500, "fadeIn": 0.5, "fadeOut": 0.6, "gain": -15},
+            {"from": "start", "source": "fire-crackle/453472", "at": 0.67, "startAt": "peak", "len": 0.35, "hp": 600, "gain": -7},
+            {"from": "start", "source": "cloth-rip/719004", "at": 0.7, "startAt": "peak", "len": 0.3, "hp": 300, "fadeOut": 0.15, "gain": -15}
+          ],
+          "aim": [
+            {"from": "start", "synth": "rumble", "hz": [35, 190], "grain": 27, "len": 4.0, "gain": -5},
+            {"from": "start", "synth": "rumble", "hz": [35, 190], "grain": 7, "len": 4.0, "seed": 17, "gain": -8},
+            {"from": "start", "synth": "rumble", "hz": [300, 1500], "grain": 45, "len": 4.0, "seed": 41, "gain": -22},
+            {"from": "start", "synth": "rumble", "hz": [4000, 14000], "grain": 40, "len": 4.0, "seed": 53, "gain": -32},
+            {"from": "start", "source": "furnace/31566", "skip": 3.0, "len": 4.0, "lp": 300, "gain": -11},
+            {"from": "start", "source": "fire-crackle/564621", "len": 4.0, "hp": 250, "gain": -10},
+            {"from": "start", "source": "fire-roar/494827", "len": 4.0, "lp": 500, "gain": -14}
+          ],
+          "spells": {
+            "fire-bolt": {},
+            "fireball": {},
+            "wall-of-fire": {}
+          }
+        },
+        "bonfire": {
+          "title": "А. Вогнище",
+          "about": "живий вогонь: багаття, факел, тканина, повітря - продовження тієї епічної, що зайшла",
+          "prepare": [
+            {"from": "start", "source": "fire-ignite/524306", "len": 1.4, "gain": -4, "fadeOut": 0.7},
+            {"from": "start", "at": 0.15, "source": "torch/249809", "startAt": "peak", "len": 1.3, "gain": -6, "pitch": -4, "fadeOut": 0.7},
+            {"from": "start", "source": "fire-crackle/564621", "len": 1.8, "gain": -8, "hp": 400, "fadeIn": 0.5, "fadeOut": 0.8},
+            {"from": "start", "at": 0.05, "source": "cloth-rip/719004", "startAt": "peak", "len": 0.4, "gain": -14, "hp": 300, "fadeOut": 0.15}
+          ],
+          "aim": [
+            {"from": "start", "source": "fire-crackle/564621", "len": 4.0, "gain": -4, "hp": 250},
+            {"from": "start", "source": "fire-roar/494827", "len": 4.0, "gain": -9, "lp": 500}
+          ],
+          "spells": {
+            "fire-bolt": {
+              "cast": [
+                {"from": "start", "source": "fire-ignite/524306", "len": 0.3, "gain": -10, "reverse": true, "fadeIn": 0.1, "endsAt": 0.17},
+                {"from": "flight", "source": "fire-whoosh/178886", "len": 0.45, "gain": -3, "pitch": 2, "fadeOut": 0.2},
+                {"from": "flight", "source": "torch/386385", "len": 0.4, "gain": -6, "pitch": 2, "fadeOut": 0.2},
+                {"from": "flight", "source": "fire-crackle/453472", "startAt": "peak", "len": 0.25, "gain": -9, "hp": 800}
+              ],
+              "impact": [
+                {"from": "impact", "source": "fire-blast/855898", "len": 0.8, "gain": 0, "pitch": 3, "fadeOut": 0.5},
+                {"from": "impact", "source": "low-boom/882994", "len": 0.7, "gain": -9, "lp": 350, "fadeOut": 0.4},
+                {"from": "impact", "at": 0.05, "source": "fire-crackle/453472", "startAt": "peak", "len": 0.9, "gain": -8, "hp": 600, "fadeOut": 0.5},
+                {"from": "impact", "source": "fire-whoosh/178886", "len": 0.5, "gain": -9, "pitch": -5, "lp": 2500, "fadeOut": 0.3}
+              ]
+            },
+            "fireball": {
+              "cast": [
+                {"from": "start", "source": "cloth-rip/719004", "startAt": "peak", "len": 0.4, "gain": -10, "hp": 300, "fadeOut": 0.15},
+                {"from": "start", "source": "torch/386385", "len": 0.5, "gain": -8, "fadeOut": 0.2},
+                {"from": "flight", "source": "torch/249809", "startAt": "peak", "len": 0.8, "gain": -3, "pitch": -3, "fadeOut": 0.35},
+                {"from": "flight", "source": "fire-whoosh/178886", "len": 0.7, "gain": -4, "pitch": -4, "fadeOut": 0.3},
+                {"from": "flight", "source": "air-blast/401609", "len": 0.5, "gain": -10, "pitch": -5, "fadeOut": 0.25},
+                {"from": "flight", "source": "fire-crackle/453472", "startAt": "peak", "len": 0.4, "gain": -8, "hp": 600}
+              ],
+              "impact": [
+                {"from": "impact", "source": "fire-blast/855898", "len": 1.2, "gain": 0, "fadeOut": 0.6},
+                {"from": "impact", "at": 0.05, "source": "fire-blast/186932", "startAt": "peak", "len": 2.0, "gain": -4, "pitch": -5, "fadeOut": 1.2},
+                {"from": "impact", "source": "low-boom/882994", "len": 2.4, "gain": -2, "pitch": -5, "lp": 300, "fadeOut": 1.4},
+                {"from": "impact", "source": "air-blast/401609", "len": 0.9, "gain": -6, "pitch": -9, "fadeOut": 0.5},
+                {"from": "impact", "source": "cloth-rip/266190", "startAt": "peak", "len": 0.7, "gain": -4, "pitch": -4, "fadeOut": 0.3},
+                {"from": "impact", "at": 0.1, "source": "fire-roar/494827", "len": 2.4, "gain": -7, "lp": 2200, "fadeIn": 0.15, "fadeOut": 1.8},
+                {"from": "impact", "at": 0.3, "source": "fire-crackle/564621", "len": 2.4, "gain": -8, "hp": 500, "fadeIn": 0.2, "fadeOut": 1.6},
+                {"from": "impact", "synth": "sub", "hz": [90, 30], "len": 1.4, "gain": -6}
+              ]
+            },
+            "wall-of-fire": {
+              "cast": [
+                {"from": "start", "source": "fire-ignite/524306", "len": 1.0, "gain": 0, "pitch": -3, "fadeOut": 0.4},
+                {"from": "start", "source": "torch/249809", "startAt": "peak", "len": 0.9, "gain": -6, "fadeOut": 0.4}
+              ],
+              "impact": [
+                {"from": "impact", "source": "fire-whoosh/178886", "len": 1.2, "gain": -2, "pitch": -7, "fadeOut": 0.5},
+                {"from": "impact", "source": "fire-blast/186932", "startAt": "peak", "len": 1.8, "gain": -4, "pitch": -3, "fadeOut": 1.0},
+                {"from": "impact", "source": "fire-roar/494827", "len": 2.4, "gain": -3, "fadeIn": 0.1, "fadeOut": 1.2},
+                {"from": "impact", "source": "low-boom/882994", "len": 1.6, "gain": -8, "lp": 250, "fadeOut": 1.0}
+              ],
+              "sustain": [
+                {"from": "start", "source": "fire-roar/494827", "len": 5.0, "gain": -3, "lp": 1800},
+                {"from": "start", "source": "fire-crackle/564621", "len": 5.0, "gain": -6, "hp": 300}
+              ]
+            }
+          }
+        },
+        "forge": {
+          "title": "Б. Горн",
+          "about": "вогонь під тиском: газовий підпал, паяльна лампа, пара, піч, глухий важкий удар",
+          "prepare": [
+            {"from": "start", "source": "gas-ignite/262582", "skip": 0.6, "len": 1.5, "gain": -3, "fadeIn": 0.1, "fadeOut": 0.8},
+            {"from": "start", "source": "steam/398077", "skip": 1.1, "len": 1.5, "gain": -14, "hp": 800, "fadeIn": 0.4, "fadeOut": 0.6},
+            {"from": "start", "source": "furnace/395883", "len": 1.8, "gain": -6, "lp": 700, "fadeIn": 0.7, "fadeOut": 0.6}
+          ],
+          "aim": [
+            {"from": "start", "source": "blowtorch/490166", "skip": 3.0, "len": 4.0, "gain": -7, "lp": 3000},
+            {"from": "start", "source": "furnace/31566", "skip": 2.0, "len": 4.0, "gain": -3, "lp": 600}
+          ],
+          "spells": {
+            "fire-bolt": {
+              "cast": [
+                {"from": "start", "source": "suck/446010", "len": 0.3, "gain": -12, "pitch": 4, "endsAt": 0.17},
+                {"from": "flight", "source": "air-blast/401609", "len": 0.35, "gain": -4, "pitch": 1, "fadeOut": 0.2},
+                {"from": "flight", "source": "blowtorch/547880", "len": 0.4, "gain": -3, "fadeOut": 0.2}
+              ],
+              "impact": [
+                {"from": "impact", "source": "gas-ignite/256510", "startAt": "peak", "len": 0.7, "gain": 0, "fadeOut": 0.4},
+                {"from": "impact", "source": "punch/276600", "startAt": "peak", "len": 0.4, "gain": -6},
+                {"from": "impact", "at": 0.04, "source": "steam/623817", "len": 0.6, "gain": -12, "hp": 1500, "fadeOut": 0.3},
+                {"from": "impact", "source": "low-boom/882994", "len": 0.6, "gain": -10, "lp": 300, "fadeOut": 0.4}
+              ]
+            },
+            "fireball": {
+              "cast": [
+                {"from": "start", "source": "suck/446010", "len": 0.5, "gain": -8, "endsAt": 0.18},
+                {"from": "flight", "source": "air-blast/401609", "len": 0.8, "gain": -2, "pitch": -4, "fadeOut": 0.4},
+                {"from": "flight", "source": "blowtorch/490166", "skip": 1.0, "len": 0.7, "gain": -4, "pitch": -2, "fadeIn": 0.02, "fadeOut": 0.35},
+                {"from": "flight", "source": "gas-ignite/256510", "startAt": "peak", "len": 0.5, "gain": -4, "fadeOut": 0.25}
+              ],
+              "impact": [
+                {"from": "impact", "source": "air-blast/401609", "len": 1.4, "gain": 0, "pitch": -12, "fadeOut": 0.8},
+                {"from": "impact", "source": "gas-ignite/262582", "skip": 0.9, "len": 1.8, "gain": -2, "pitch": -7, "fadeOut": 1.0},
+                {"from": "impact", "source": "punch/675930", "startAt": "peak", "len": 1.0, "gain": -4, "pitch": -8, "fadeOut": 0.5},
+                {"from": "impact", "source": "low-boom/882994", "len": 2.4, "gain": -1, "pitch": -6, "lp": 250, "fadeOut": 1.4},
+                {"from": "impact", "at": 0.15, "source": "furnace/390562", "skip": 5.0, "len": 2.6, "gain": -6, "fadeIn": 0.15, "fadeOut": 2.0},
+                {"from": "impact", "at": 0.5, "source": "steam/569451", "skip": 1.8, "len": 2.2, "gain": -16, "pitch": -3, "hp": 1200, "fadeIn": 0.2, "fadeOut": 1.4},
+                {"from": "impact", "synth": "sub", "hz": [100, 28], "len": 1.6, "gain": -4}
+              ]
+            },
+            "wall-of-fire": {
+              "cast": [
+                {"from": "start", "source": "gas-ignite/169449", "skip": 3.0, "len": 1.2, "gain": 0, "fadeIn": 0.05, "fadeOut": 0.5},
+                {"from": "start", "source": "steam/234782", "len": 0.9, "gain": -8, "fadeOut": 0.4}
+              ],
+              "impact": [
+                {"from": "impact", "source": "blowtorch/490166", "skip": 0.8, "len": 2.2, "gain": -2, "pitch": -6, "fadeIn": 0.08, "fadeOut": 1.0},
+                {"from": "impact", "source": "air-blast/401609", "len": 1.0, "gain": -5, "pitch": -10, "fadeOut": 0.5},
+                {"from": "impact", "source": "low-boom/882994", "len": 1.6, "gain": -6, "lp": 220, "fadeOut": 1.0},
+                {"from": "impact", "source": "gas-ignite/262582", "skip": 0.8, "len": 1.6, "gain": -5, "pitch": -4, "fadeOut": 0.8}
+              ],
+              "sustain": [
+                {"from": "start", "source": "blowtorch/453407", "skip": 5.0, "len": 5.0, "gain": -4, "pitch": -3},
+                {"from": "start", "source": "furnace/31566", "skip": 6.0, "len": 5.0, "gain": -4, "lp": 500}
+              ]
+            }
+          }
+        },
+        "dragon": {
+          "title": "В. Подих дракона",
+          "about": "вогонь як жива істота: гарчання, лава, крапання плавленого пластику",
+          "prepare": [
+            {"from": "start", "source": "growl/366671", "skip": 2.4, "len": 1.8, "gain": -2, "pitch": -5, "fadeIn": 0.6, "fadeOut": 0.6},
+            {"from": "start", "source": "lava/474849", "len": 1.8, "gain": -8, "fadeIn": 0.3, "fadeOut": 0.6},
+            {"from": "start", "at": 0.2, "source": "fire-crackle/213345", "startAt": "peak", "len": 1.3, "gain": -12, "hp": 800, "fadeIn": 0.3, "fadeOut": 0.6}
+          ],
+          "aim": [
+            {"from": "start", "source": "lava/474850", "len": 4.0, "gain": -3},
+            {"from": "start", "source": "growl/366671", "skip": 3.0, "len": 4.0, "gain": -8, "pitch": -12, "lp": 400},
+            {"from": "start", "source": "fire-crackle/564621", "len": 4.0, "gain": -12, "hp": 500}
+          ],
+          "spells": {
+            "fire-bolt": {
+              "cast": [
+                {"from": "flight", "source": "growl/63668", "startAt": "peak", "len": 0.35, "gain": -6, "pitch": 2, "fadeOut": 0.15},
+                {"from": "flight", "source": "fire-whoosh/178886", "len": 0.4, "gain": -3, "fadeOut": 0.2},
+                {"from": "flight", "source": "plastic-burn/178733", "startAt": "peak", "len": 0.45, "gain": -9, "hp": 600, "fadeOut": 0.2}
+              ],
+              "impact": [
+                {"from": "impact", "source": "fire-blast/855898", "len": 0.8, "gain": -2, "pitch": 1, "fadeOut": 0.5},
+                {"from": "impact", "source": "plastic-burn/178733", "startAt": "peak", "len": 0.9, "gain": -6, "hp": 500, "fadeOut": 0.5},
+                {"from": "impact", "source": "lava/474850", "skip": 9.0, "len": 0.7, "gain": -10, "fadeOut": 0.4},
+                {"from": "impact", "source": "growl/63668", "startAt": "peak", "len": 0.4, "gain": -10, "pitch": -4, "fadeOut": 0.2}
+              ]
+            },
+            "fireball": {
+              "cast": [
+                {"from": "start", "source": "growl/63668", "startAt": "peak", "len": 0.5, "gain": -4, "pitch": -3, "fadeOut": 0.2},
+                {"from": "flight", "source": "growl/469123", "startAt": "peak", "len": 0.9, "gain": -2, "pitch": -5, "fadeOut": 0.4},
+                {"from": "flight", "source": "fire-whoosh/178886", "len": 0.7, "gain": -3, "pitch": -6, "fadeOut": 0.3},
+                {"from": "flight", "source": "fire-roar/494827", "len": 0.6, "gain": -6, "fadeIn": 0.05, "fadeOut": 0.3}
+              ],
+              "impact": [
+                {"from": "impact", "source": "fire-blast/855898", "len": 1.4, "gain": 0, "pitch": -4, "fadeOut": 0.7},
+                {"from": "impact", "source": "growl/516829", "startAt": "peak", "len": 1.8, "gain": -3, "pitch": -8, "fadeOut": 1.0},
+                {"from": "impact", "source": "low-boom/882994", "len": 2.4, "gain": -3, "lp": 300, "pitch": -4, "fadeOut": 1.4},
+                {"from": "impact", "at": 0.2, "source": "lava/474850", "skip": 9.0, "len": 2.4, "gain": -9, "fadeIn": 0.1, "fadeOut": 1.8},
+                {"from": "impact", "at": 0.25, "source": "plastic-burn/178733", "startAt": "peak", "len": 2.2, "gain": -9, "hp": 300, "fadeOut": 1.4},
+                {"from": "impact", "at": 0.1, "source": "fire-roar/494827", "len": 2.4, "gain": -9, "fadeIn": 0.15, "fadeOut": 1.8},
+                {"from": "impact", "synth": "sub", "hz": [80, 30], "len": 1.5, "gain": -7}
+              ]
+            },
+            "wall-of-fire": {
+              "cast": [
+                {"from": "start", "source": "growl/469123", "startAt": "peak", "len": 1.2, "gain": 0, "pitch": -6, "fadeIn": 0.05, "fadeOut": 0.5},
+                {"from": "start", "source": "fire-ignite/524306", "len": 0.9, "gain": -6, "fadeOut": 0.4}
+              ],
+              "impact": [
+                {"from": "impact", "source": "growl/366671", "skip": 3.6, "len": 2.0, "gain": -2, "pitch": -6, "fadeIn": 0.08, "fadeOut": 1.0},
+                {"from": "impact", "source": "fire-whoosh/178886", "len": 1.2, "gain": -4, "pitch": -7, "fadeOut": 0.5},
+                {"from": "impact", "source": "lava/474849", "skip": 5.0, "len": 2.2, "gain": -8, "fadeOut": 1.2},
+                {"from": "impact", "source": "low-boom/882994", "len": 1.6, "gain": -8, "lp": 250, "fadeOut": 1.0}
+              ],
+              "sustain": [
+                {"from": "start", "source": "lava/474849", "len": 5.0, "gain": -4},
+                {"from": "start", "source": "fire-roar/494827", "len": 5.0, "gain": -5, "lp": 900},
+                {"from": "start", "source": "plastic-burn/178733", "len": 5.0, "gain": -12, "hp": 800}
+              ]
+            }
+          }
+        }
+      }
+    },
+    "force": {
+      "title": "Силова магія",
+      "palettes": {
+        "charge": {
+          "title": "Г1. Спільний початок + розрив, плазмовий вибух",
+          "about": "заряд за трьома записами BG3: поштовх, на 0,37 с низький вдих, на 0,75 с тріск, далі зернистий гуркіт; перед пострілом коротка тиша; влучання - силовий вибух із розрядом і тоном, що сповзає вниз",
+          "keepsTiming": true,
+          "prepare": [
+            {"from": "start", "synth": "sub", "hz": [110, 42], "len": 0.3, "gain": -14},
+            {"from": "start", "source": "punch/517744", "skip": 0.45, "len": 0.18, "lp": 300, "gain": -11},
+            {"from": "start", "synth": "rumble", "hz": [4000, 14000], "grain": 40, "len": 1.7, "seed": 53, "fadeIn": 0.35, "fadeOut": 0.6, "gain": -31},
+            {"from": "start", "synth": "rumble", "hz": [35, 160], "grain": 27, "len": 1.7, "fadeOut": 0.5, "gain": -14},
+            {"from": "start", "synth": "rumble", "hz": [35, 160], "grain": 7, "len": 1.7, "seed": 17, "fadeOut": 0.5, "gain": -15},
+            {"from": "start", "at": 0.17, "synth": "rumble", "hz": [40, 160], "grain": 30, "len": 0.45, "seed": 5, "fadeIn": 0.2, "fadeOut": 0.2, "gain": -3},
+            {"from": "start", "at": 0.37, "synth": "sub", "hz": [95, 60], "len": 0.35, "gain": -5},
+            {"from": "start", "at": 0.17, "synth": "rumble", "hz": [300, 1800], "grain": 45, "len": 0.5, "seed": 41, "fadeIn": 0.2, "fadeOut": 0.2, "gain": -13},
+            {"from": "start", "source": "crack/475094", "at": 0.75, "skip": 0.15, "len": 0.45, "hp": 150, "fadeOut": 0.3, "gain": -4},
+            {"from": "start", "source": "whip/615761", "at": 0.75, "skip": 0.04, "len": 0.2, "gain": -10},
+            {"from": "start", "at": 0.75, "synth": "sub", "hz": [120, 40], "len": 0.4, "gain": -3},
+            {"from": "start", "at": 0.75, "synth": "rumble", "hz": [35, 220], "grain": 26, "len": 0.9, "fadeOut": 0.5, "gain": -7},
+            {"from": "start", "synth": "hum", "hz": 50, "lp": 1100, "len": 1.7, "fadeIn": 0.1, "fadeOut": 0.6, "gain": -11},
+            {"from": "start", "source": "suck/75329", "tailOf": "peak", "len": 0.5, "endsAt": 0.75, "gain": -12},
+            {"from": "start", "source": "glass/723875", "at": 0.2, "skip": 1.0, "len": 1.3, "pitch": -6, "fadeIn": 0.4, "fadeOut": 0.5, "gain": -16},
+            {"from": "start", "source": "glass/608677", "at": 0.67, "startAt": "peak", "len": 0.35, "fadeOut": 0.2, "gain": -11}
+          ],
+          "aim": [
+            {"from": "start", "synth": "rumble", "hz": [35, 190], "grain": 27, "len": 4.0, "gain": -5},
+            {"from": "start", "synth": "rumble", "hz": [35, 190], "grain": 7, "len": 4.0, "seed": 17, "gain": -8},
+            {"from": "start", "synth": "rumble", "hz": [300, 1500], "grain": 45, "len": 4.0, "seed": 41, "gain": -22},
+            {"from": "start", "synth": "rumble", "hz": [4000, 14000], "grain": 40, "len": 4.0, "seed": 53, "gain": -32},
+            {"from": "start", "source": "furnace/31566", "skip": 3.0, "len": 4.0, "lp": 300, "gain": -11},
+            {"from": "start", "synth": "hum", "hz": 50, "lp": 1100, "len": 4.0, "gain": -13},
+            {"from": "start", "source": "metal-stress/238289", "len": 4.0, "pitch": -14, "lp": 900, "gain": -13},
+            {"from": "start", "source": "glass/723875", "skip": 2.0, "len": 4.0, "pitch": -10, "gain": -19}
+          ],
+          "spells": {
+            "magic-missile": {
+              "cast": [
+                {"from": "start", "source": "suck/75329", "tailOf": "peak", "len": 0.17, "endsAt": 0.17, "gain": -6},
+                {"from": "flight", "source": "crack/475094", "skip": 0.15, "len": 0.12, "hp": 400, "fadeOut": 0.08, "gain": -9},
+                {"from": "flight", "source": "cloth-rip/719004", "at": -0.05, "startAt": "peak", "len": 0.14, "pitch": 3, "gain": -7},
+                {"from": "flight", "synth": "sub", "hz": [170, 50], "len": 0.2, "gain": -5},
+                {"from": "flight", "source": "crack/475094", "at": 0.07, "skip": 0.15, "len": 0.12, "hp": 400, "fadeOut": 0.08, "gain": -9},
+                {"from": "flight", "source": "cloth-rip/719004", "at": 0.020000000000000004, "startAt": "peak", "len": 0.14, "pitch": 5, "gain": -7},
+                {"from": "flight", "at": 0.07, "synth": "sub", "hz": [170, 50], "len": 0.2, "gain": -5},
+                {"from": "flight", "source": "crack/475094", "at": 0.14, "skip": 0.15, "len": 0.12, "hp": 400, "fadeOut": 0.08, "gain": -9},
+                {"from": "flight", "source": "cloth-rip/719004", "at": 0.09000000000000001, "startAt": "peak", "len": 0.14, "pitch": 2, "gain": -7},
+                {"from": "flight", "at": 0.14, "synth": "sub", "hz": [170, 50], "len": 0.2, "gain": -5},
+                {"from": "flight", "synth": "warble", "hz": [800, 220], "wobble": 18, "depth": 3, "len": 0.55, "fadeOut": 0.3, "gain": -13}
+              ],
+              "impact": [
+                {"from": "impact", "source": "impact-hit/881741", "shot": 0, "len": 0.4, "pitch": 3, "fadeOut": 0.2, "gain": -5},
+                {"from": "impact", "synth": "sub", "hz": [170, 50], "len": 0.3, "shot": 0, "gain": -5},
+                {"from": "impact", "source": "zap/512471", "shot": 0, "len": 0.2, "pitch": 0, "fadeOut": 0.08, "gain": -11},
+                {"from": "impact", "source": "impact-hit/881741", "shot": 1, "len": 0.4, "pitch": 5, "fadeOut": 0.2, "gain": -5},
+                {"from": "impact", "synth": "sub", "hz": [170, 50], "len": 0.3, "shot": 1, "gain": -5},
+                {"from": "impact", "source": "zap/512471", "shot": 1, "len": 0.2, "pitch": 2, "fadeOut": 0.08, "gain": -11},
+                {"from": "impact", "source": "impact-hit/881741", "shot": 2, "len": 0.4, "pitch": 0, "fadeOut": 0.2, "gain": -5},
+                {"from": "impact", "synth": "sub", "hz": [170, 50], "len": 0.3, "shot": 2, "gain": -5},
+                {"from": "impact", "source": "zap/512471", "shot": 2, "len": 0.2, "pitch": -3, "fadeOut": 0.08, "gain": -11},
+                {"from": "impact", "source": "impact-hit/855910", "shot": 2, "len": 1.2, "fadeOut": 0.8, "gain": -3},
+                {"from": "impact", "source": "zap/403252", "shot": 2, "startAt": "peak", "len": 0.6, "hp": 900, "fadeOut": 0.4, "gain": -13},
+                {"from": "impact", "synth": "warble", "hz": [900, 150], "wobble": 22, "depth": 6, "len": 0.8, "shot": 2, "fadeOut": 0.5, "gain": -10},
+                {"from": "impact", "synth": "rumble", "hz": [35, 220], "grain": 24, "len": 1.0, "shot": 2, "fadeOut": 0.7, "gain": -8}
+              ]
+            },
+            "eldritch-blast": {
+              "cast": [
+                {"from": "start", "source": "suck/75329", "tailOf": "peak", "len": 0.11, "endsAt": 0.11, "gain": -4},
+                {"from": "flight", "source": "crack/475094", "skip": 0.15, "len": 0.5, "fadeOut": 0.3, "gain": -5},
+                {"from": "flight", "source": "cloth-rip/266190", "at": -0.05, "startAt": "peak", "len": 0.45, "pitch": -3, "fadeOut": 0.2, "gain": -5},
+                {"from": "flight", "source": "impact-hit/881741", "len": 0.4, "pitch": -3, "fadeOut": 0.2, "gain": -7},
+                {"from": "flight", "synth": "sub", "hz": [200, 40], "len": 0.45, "gain": -4},
+                {"from": "flight", "synth": "warble", "hz": [700, 200], "wobble": 14, "depth": 3, "len": 0.8, "fadeOut": 0.4, "gain": -10},
+                {"from": "flight", "synth": "rumble", "hz": [35, 220], "grain": 18, "len": 0.8, "fadeOut": 0.5, "gain": -8}
+              ],
+              "impact": [
+                {"from": "impact", "source": "impact-hit/855910", "len": 1.4, "pitch": -3, "fadeOut": 0.9, "gain": -2},
+                {"from": "impact", "synth": "sub", "hz": [110, 32], "len": 1.0, "gain": -4},
+                {"from": "impact", "source": "low-boom/882994", "len": 1.2, "lp": 300, "fadeOut": 0.7, "gain": -7},
+                {"from": "impact", "source": "zap/403252", "startAt": "peak", "len": 0.7, "hp": 900, "fadeOut": 0.5, "gain": -11},
+                {"from": "impact", "synth": "warble", "hz": [800, 120], "wobble": 16, "depth": 6, "len": 1.1, "fadeOut": 0.7, "gain": -9},
+                {"from": "impact", "synth": "rumble", "hz": [35, 220], "grain": 18, "len": 1.3, "fadeOut": 0.9, "gain": -8}
+              ]
+            }
+          }
+        },
+        "charge-plasma": {
+          "title": "Г2. Те саме, плазми більше",
+          "about": "відрізняється лише влучання: більше струму, шипіння й гудіння розряду",
+          "like": "charge",
+          "spells": {
+            "magic-missile": {
+              "impact": [
+                {"from": "impact", "source": "impact-hit/881741", "shot": 0, "len": 0.4, "pitch": 3, "fadeOut": 0.2, "gain": -7},
+                {"from": "impact", "synth": "sub", "hz": [170, 50], "len": 0.3, "shot": 0, "gain": -5},
+                {"from": "impact", "source": "zap/512471", "shot": 0, "len": 0.2, "pitch": 0, "fadeOut": 0.08, "gain": -6},
+                {"from": "impact", "source": "impact-hit/881741", "shot": 1, "len": 0.4, "pitch": 5, "fadeOut": 0.2, "gain": -7},
+                {"from": "impact", "synth": "sub", "hz": [170, 50], "len": 0.3, "shot": 1, "gain": -5},
+                {"from": "impact", "source": "zap/512471", "shot": 1, "len": 0.2, "pitch": 2, "fadeOut": 0.08, "gain": -6},
+                {"from": "impact", "source": "impact-hit/881741", "shot": 2, "len": 0.4, "pitch": 0, "fadeOut": 0.2, "gain": -7},
+                {"from": "impact", "synth": "sub", "hz": [170, 50], "len": 0.3, "shot": 2, "gain": -5},
+                {"from": "impact", "source": "zap/512471", "shot": 2, "len": 0.2, "pitch": -3, "fadeOut": 0.08, "gain": -6},
+                {"from": "impact", "source": "impact-hit/855910", "shot": 2, "len": 1.2, "fadeOut": 0.8, "gain": -3},
+                {"from": "impact", "source": "zap/403252", "shot": 2, "startAt": "peak", "len": 0.9, "hp": 900, "fadeOut": 0.4, "gain": -7},
+                {"from": "impact", "synth": "warble", "hz": [900, 150], "wobble": 22, "depth": 6, "len": 0.8, "shot": 2, "fadeOut": 0.5, "gain": -6},
+                {"from": "impact", "synth": "rumble", "hz": [35, 220], "grain": 24, "len": 1.0, "shot": 2, "fadeOut": 0.7, "gain": -8},
+                {"from": "impact", "source": "arc-hum/582631", "shot": 2, "len": 0.9, "fadeOut": 0.6, "gain": -10},
+                {"from": "impact", "synth": "warble", "hz": [600, 100], "wobble": 26, "depth": 5, "len": 0.9, "shot": 2, "fadeOut": 0.6, "gain": -11},
+                {"from": "impact", "synth": "rumble", "hz": [1500, 8000], "grain": 60, "len": 0.8, "shot": 2, "seed": 31, "fadeOut": 0.6, "gain": -16}
+              ]
+            },
+            "eldritch-blast": {
+              "impact": [
+                {"from": "impact", "source": "impact-hit/855910", "len": 1.4, "pitch": -3, "fadeOut": 0.9, "gain": -4},
+                {"from": "impact", "synth": "sub", "hz": [110, 32], "len": 1.0, "gain": -4},
+                {"from": "impact", "source": "low-boom/882994", "len": 1.2, "lp": 300, "fadeOut": 0.7, "gain": -7},
+                {"from": "impact", "source": "zap/403252", "startAt": "peak", "len": 1.1, "hp": 900, "fadeOut": 0.5, "gain": -6},
+                {"from": "impact", "synth": "warble", "hz": [800, 120], "wobble": 16, "depth": 6, "len": 1.1, "fadeOut": 0.7, "gain": -5},
+                {"from": "impact", "synth": "rumble", "hz": [35, 220], "grain": 18, "len": 1.3, "fadeOut": 0.9, "gain": -8},
+                {"from": "impact", "source": "arc-hum/582631", "len": 1.2, "pitch": -3, "fadeOut": 0.8, "gain": -9},
+                {"from": "impact", "synth": "warble", "hz": [520, 80], "wobble": 24, "depth": 5, "len": 1.2, "fadeOut": 0.8, "gain": -10},
+                {"from": "impact", "synth": "rumble", "hz": [1500, 8000], "grain": 60, "len": 1.0, "seed": 31, "fadeOut": 0.8, "gain": -15}
+              ]
+            }
+          }
+        },
+        "rumble": {
+          "title": "А1. Як у твоєму записі, влучання - глухий удар",
+          "about": "низький зернистий гул, удар і тріск на підготовці, окремий постріл на кожен дротик, хиткі тони в польоті; влучання - важкий удар із гуркотом",
+          "prepare": [
+            {"from": "start", "synth": "sub", "hz": [150, 60], "len": 0.45, "gain": -7},
+            {"from": "start", "source": "rumble/856174", "at": 0.15, "skip": 0.1, "len": 1.0, "gain": -3, "fadeIn": 0.1, "fadeOut": 0.3},
+            {"from": "start", "source": "whip/615761", "at": 0.8, "skip": 0.04, "len": 0.3, "gain": -7},
+            {"from": "start", "source": "crack/475094", "at": 0.8, "skip": 0.15, "len": 0.8, "gain": -5, "fadeOut": 0.5},
+            {"from": "start", "synth": "sub", "at": 0.8, "hz": [120, 40], "len": 0.6, "gain": -4},
+            {"from": "start", "synth": "rumble", "at": 0.8, "hz": [35, 220], "grain": 30, "len": 1.8, "gain": -5, "fadeOut": 0.6},
+            {"from": "start", "source": "dark-drone/788070", "at": 0.8, "len": 1.8, "gain": -12, "lp": 500, "fadeIn": 0.2, "fadeOut": 0.6},
+            {"from": "start", "synth": "rumble", "at": 0.8, "hz": [1200, 9000], "grain": 45, "seed": 31, "len": 1.8, "gain": -22, "fadeOut": 0.6}
+          ],
+          "aim": [
+            {"from": "start", "synth": "rumble", "hz": [35, 220], "grain": 26, "len": 4.0, "gain": -4},
+            {"from": "start", "synth": "rumble", "hz": [90, 420], "grain": 34, "seed": 23, "len": 4.0, "gain": -15},
+            {"from": "start", "source": "furnace/31566", "skip": 3.0, "len": 4.0, "gain": -10, "lp": 300},
+            {"from": "start", "synth": "warble", "hz": [330, 330], "wobble": 5, "depth": 2, "len": 4.0, "gain": -20},
+            {"from": "start", "synth": "rumble", "hz": [1200, 9000], "grain": 45, "seed": 31, "len": 4.0, "gain": -24}
+          ],
+          "spells": {
+            "magic-missile": {
+              "cast": [
+                {"from": "flight", "source": "crack/475094", "skip": 0.15, "len": 0.5, "gain": -8, "fadeOut": 0.3},
+                {"from": "flight", "source": "punch/517744", "at": 0, "skip": 0.45, "len": 0.18, "gain": -4, "pitch": 0},
+                {"from": "flight", "synth": "sub", "at": 0, "hz": [150, 55], "len": 0.22, "gain": -4},
+                {"from": "flight", "source": "punch/517744", "at": 0.09, "skip": 0.45, "len": 0.18, "gain": -4, "pitch": 2},
+                {"from": "flight", "synth": "sub", "at": 0.09, "hz": [150, 55], "len": 0.22, "gain": -4},
+                {"from": "flight", "source": "punch/517744", "at": 0.18, "skip": 0.45, "len": 0.18, "gain": -4, "pitch": -1},
+                {"from": "flight", "synth": "sub", "at": 0.18, "hz": [150, 55], "len": 0.22, "gain": -4},
+                {"from": "flight", "synth": "rumble", "hz": [35, 220], "grain": 30, "len": 0.8, "gain": -6, "fadeOut": 0.3},
+                {"from": "flight", "synth": "warble", "hz": [720, 560], "wobble": 9, "depth": 6, "len": 0.75, "gain": -10, "fadeOut": 0.25},
+                {"from": "flight", "synth": "rumble", "hz": [1200, 9000], "grain": 45, "seed": 31, "len": 0.7, "gain": -20, "fadeOut": 0.3},
+                {"from": "flight", "source": "fire-whoosh/178886", "len": 0.7, "gain": -9, "lp": 1500, "fadeOut": 0.25}
+              ],
+              "impact": [
+                {"from": "impact", "source": "punch/517744", "shot": 0, "skip": 0.45, "len": 0.25, "gain": -5, "pitch": 2, "lp": 2500},
+                {"from": "impact", "synth": "sub", "shot": 0, "hz": [130, 45], "len": 0.4, "gain": -3},
+                {"from": "impact", "source": "punch/517744", "shot": 1, "skip": 0.45, "len": 0.25, "gain": -5, "pitch": 4, "lp": 2500},
+                {"from": "impact", "synth": "sub", "shot": 1, "hz": [130, 45], "len": 0.4, "gain": -3},
+                {"from": "impact", "source": "punch/517744", "shot": 2, "skip": 0.45, "len": 0.25, "gain": -5, "pitch": 0, "lp": 2500},
+                {"from": "impact", "synth": "sub", "shot": 2, "hz": [130, 45], "len": 0.4, "gain": -3},
+                {"from": "impact", "synth": "rumble", "shot": 2, "hz": [35, 220], "grain": 30, "len": 0.8, "gain": -6, "fadeOut": 0.6},
+                {"from": "impact", "source": "rumble/856174", "shot": 2, "skip": 0.9, "len": 0.8, "gain": -6, "fadeOut": 0.6}
+              ]
+            },
+            "eldritch-blast": {
+              "cast": [
+                {"from": "start", "source": "suck/446010", "len": 0.4, "gain": -8, "endsAt": 0.16},
+                {"from": "flight", "source": "punch/517744", "skip": 0.45, "len": 0.4, "gain": -2, "pitch": -5},
+                {"from": "flight", "source": "crack/475094", "skip": 0.15, "len": 0.7, "gain": -6, "pitch": -3, "fadeOut": 0.4},
+                {"from": "flight", "synth": "sub", "hz": [170, 40], "len": 0.4, "gain": -3},
+                {"from": "flight", "synth": "rumble", "hz": [35, 220], "grain": 30, "len": 0.7, "gain": -5, "fadeOut": 0.3},
+                {"from": "flight", "synth": "warble", "hz": [520, 340], "wobble": 8, "depth": 5, "len": 0.65, "gain": -9, "fadeOut": 0.2},
+                {"from": "flight", "synth": "rumble", "hz": [1200, 9000], "grain": 45, "seed": 31, "len": 0.65, "gain": -19, "fadeOut": 0.25}
+              ],
+              "impact": [
+                {"from": "impact", "source": "punch/517744", "skip": 0.45, "len": 0.5, "gain": -1, "pitch": -6},
+                {"from": "impact", "source": "impact-hit/855910", "len": 1.4, "gain": -3, "pitch": -3, "fadeOut": 0.8},
+                {"from": "impact", "source": "crack/475094", "skip": 0.15, "len": 1.0, "gain": -8, "pitch": -4, "fadeOut": 0.6},
+                {"from": "impact", "source": "rumble/856174", "skip": 0.9, "len": 1.2, "gain": -7, "fadeOut": 0.8},
+                {"from": "impact", "synth": "sub", "hz": [110, 35], "len": 0.8, "gain": -4}
+              ]
+            }
+          },
+          "archived": true
+        },
+        "rumble-crack": {
+          "title": "А2. Те саме, влучання - тріск і гуркіт",
+          "about": "відрізняється лише влучання: сухий тріск на кожен дротик і грім після останнього",
+          "like": "rumble",
+          "spells": {
+            "magic-missile": {
+              "impact": [
+                {"from": "impact", "source": "whip/615761", "shot": 0, "skip": 0.04, "len": 0.2, "gain": -5, "pitch": 2},
+                {"from": "impact", "source": "punch/517744", "shot": 0, "skip": 0.45, "len": 0.2, "gain": -6, "pitch": 2},
+                {"from": "impact", "source": "whip/615761", "shot": 1, "skip": 0.04, "len": 0.2, "gain": -5, "pitch": 5},
+                {"from": "impact", "source": "punch/517744", "shot": 1, "skip": 0.45, "len": 0.2, "gain": -6, "pitch": 5},
+                {"from": "impact", "source": "whip/615761", "shot": 2, "skip": 0.04, "len": 0.2, "gain": -5, "pitch": -2},
+                {"from": "impact", "source": "punch/517744", "shot": 2, "skip": 0.45, "len": 0.2, "gain": -6, "pitch": -2},
+                {"from": "impact", "source": "crack/475094", "shot": 2, "skip": 0.15, "len": 1.2, "gain": -3, "fadeOut": 0.8},
+                {"from": "impact", "source": "debris/567251", "shot": 2, "len": 0.8, "gain": -10, "fadeOut": 0.5},
+                {"from": "impact", "synth": "sub", "shot": 2, "hz": [120, 40], "len": 0.6, "gain": -4}
+              ]
+            }
+          },
+          "archived": true
+        },
+        "rumble-burst": {
+          "title": "А3. Те саме, влучання - силовий вибух",
+          "about": "відрізняється лише влучання: щільний магічний удар і тон, що падає вниз",
+          "like": "rumble",
+          "spells": {
+            "magic-missile": {
+              "impact": [
+                {"from": "impact", "source": "impact-hit/881741", "shot": 0, "len": 0.4, "gain": -4, "pitch": 3, "fadeOut": 0.2},
+                {"from": "impact", "synth": "sub", "shot": 0, "hz": [170, 50], "len": 0.3, "gain": -5},
+                {"from": "impact", "source": "impact-hit/881741", "shot": 1, "len": 0.4, "gain": -4, "pitch": 5, "fadeOut": 0.2},
+                {"from": "impact", "synth": "sub", "shot": 1, "hz": [170, 50], "len": 0.3, "gain": -5},
+                {"from": "impact", "source": "impact-hit/881741", "shot": 2, "len": 0.4, "gain": -4, "pitch": 0, "fadeOut": 0.2},
+                {"from": "impact", "synth": "sub", "shot": 2, "hz": [170, 50], "len": 0.3, "gain": -5},
+                {"from": "impact", "source": "impact-hit/855910", "shot": 2, "len": 1.2, "gain": -2, "fadeOut": 0.8},
+                {"from": "impact", "synth": "warble", "shot": 2, "hz": [520, 130], "wobble": 14, "depth": 5, "len": 0.6, "gain": -12, "fadeOut": 0.4},
+                {"from": "impact", "synth": "rumble", "shot": 2, "hz": [35, 220], "grain": 24, "len": 1.0, "gain": -7, "fadeOut": 0.7}
+              ]
+            }
+          }
+        },
+        "plasma": {
+          "title": "Б. Плазма",
+          "about": "електрична гармата: заряд конденсатора, струм, постріл натягнутого троса («піу» бластера)",
+          "prepare": [
+            {"from": "start", "source": "charge/375925", "len": 1.9, "gain": -4, "pitch": -9, "lp": 2500, "fadeOut": 0.3},
+            {"from": "start", "source": "zap/531421", "len": 1.6, "gain": -16, "hp": 1500, "fadeIn": 1.0, "fadeOut": 0.3},
+            {"from": "start", "source": "twang/411928", "skip": 2.0, "len": 1.3, "gain": -14, "reverse": true, "fadeIn": 0.5, "fadeOut": 0.2}
+          ],
+          "aim": [
+            {"from": "start", "source": "zap/531421", "len": 4.0, "gain": -10, "lp": 3000},
+            {"from": "start", "source": "charge/710278", "skip": 4.5, "len": 4.0, "gain": -4, "pitch": -12}
+          ],
+          "spells": {
+            "magic-missile": {
+              "cast": [
+                {"from": "flight", "source": "twang/334224", "startAt": "peak", "len": 0.22, "gain": -4, "pitch": 4},
+                {"from": "flight", "source": "zap/403252", "startAt": "peak", "len": 0.12, "gain": -12, "hp": 2000},
+                {"from": "flight", "at": 0.07, "source": "twang/334224", "startAt": "peak", "len": 0.22, "gain": -4, "pitch": 5},
+                {"from": "flight", "at": 0.14, "source": "twang/334224", "startAt": "peak", "len": 0.25, "gain": -3, "pitch": 3},
+                {"from": "flight", "at": 0.14, "source": "zap/403252", "startAt": "peak", "len": 0.12, "gain": -12, "hp": 2000}
+              ],
+              "impact": [
+                {"from": "impact", "shot": 0, "source": "punch/276600", "startAt": "peak", "len": 0.3, "gain": -4, "pitch": 1},
+                {"from": "impact", "shot": 0, "source": "twang/376694", "startAt": "peak", "len": 0.18, "gain": -8, "pitch": 3},
+                {"from": "impact", "shot": 1, "source": "punch/276600", "startAt": "peak", "len": 0.3, "gain": -4, "pitch": 2},
+                {"from": "impact", "shot": 1, "source": "zap/403252", "startAt": "peak", "len": 0.15, "gain": -10},
+                {"from": "impact", "shot": 2, "source": "punch/517744", "startAt": "peak", "len": 0.5, "gain": -1},
+                {"from": "impact", "shot": 2, "source": "twang/376694", "startAt": "peak", "len": 0.35, "gain": -7},
+                {"from": "impact", "shot": 2, "source": "zap/556717", "skip": 0.9, "len": 0.4, "gain": -10},
+                {"from": "impact", "shot": 2, "synth": "sub", "hz": [130, 45], "len": 0.45, "gain": -7}
+              ]
+            },
+            "eldritch-blast": {
+              "cast": [
+                {"from": "start", "source": "charge/375925", "skip": 1.9, "len": 0.25, "gain": -8, "endsAt": 0.16},
+                {"from": "flight", "source": "twang/334224", "startAt": "peak", "len": 0.5, "gain": 0, "pitch": -5},
+                {"from": "flight", "source": "twang/376694", "startAt": "peak", "len": 0.8, "gain": -4, "pitch": -9, "fadeOut": 0.3},
+                {"from": "flight", "source": "zap/540012", "skip": 0.3, "len": 0.4, "gain": -8, "fadeOut": 0.2},
+                {"from": "flight", "source": "punch/276600", "startAt": "peak", "len": 0.4, "gain": -8, "pitch": -8},
+                {"from": "flight", "synth": "sub", "hz": [700, 50], "len": 0.22, "gain": -10}
+              ],
+              "impact": [
+                {"from": "impact", "source": "punch/517744", "startAt": "peak", "len": 0.8, "gain": -2, "pitch": -7, "fadeOut": 0.3},
+                {"from": "impact", "source": "zap/556717", "skip": 0.9, "len": 0.5, "gain": -4, "fadeOut": 0.25},
+                {"from": "impact", "source": "twang/214990", "startAt": "peak", "len": 0.9, "gain": -4, "pitch": -10, "fadeOut": 0.5},
+                {"from": "impact", "source": "low-boom/882994", "len": 1.0, "gain": -8, "lp": 220, "fadeOut": 0.6},
+                {"from": "impact", "synth": "sub", "hz": [120, 35], "len": 0.6, "gain": -6}
+              ]
+            }
+          },
+          "archived": true
+        },
+        "rift": {
+          "title": "В. Розрив простору",
+          "about": "реальність тріщить: натяг металу й скла, розрив тканини, крижаний тріск, провал у низ",
+          "prepare": [
+            {"from": "start", "source": "suck/75329", "len": 1.6, "gain": -3, "pitch": -8, "fadeOut": 0.3},
+            {"from": "start", "source": "glass/723875", "skip": 1.0, "len": 1.4, "gain": -10, "pitch": -6, "fadeIn": 0.4, "fadeOut": 0.4},
+            {"from": "start", "source": "metal-stress/697748", "len": 1.5, "gain": -8, "pitch": -5, "reverse": true, "fadeIn": 0.6, "fadeOut": 0.1}
+          ],
+          "aim": [
+            {"from": "start", "source": "metal-stress/238289", "len": 4.0, "gain": -6, "pitch": -14, "lp": 900},
+            {"from": "start", "source": "glass/723875", "skip": 2.0, "len": 4.0, "gain": -14, "pitch": -10},
+            {"from": "start", "source": "furnace/31566", "skip": 9.0, "len": 4.0, "gain": -6, "lp": 200}
+          ],
+          "spells": {
+            "magic-missile": {
+              "cast": [
+                {"from": "flight", "source": "cloth-rip/719004", "startAt": "peak", "len": 0.14, "gain": -4, "pitch": 3},
+                {"from": "flight", "source": "glass/608677", "startAt": "peak", "len": 0.15, "gain": -9, "hp": 1000},
+                {"from": "flight", "at": 0.07, "source": "cloth-rip/719004", "startAt": "peak", "len": 0.14, "gain": -4, "pitch": 5},
+                {"from": "flight", "at": 0.14, "source": "cloth-rip/719004", "startAt": "peak", "len": 0.18, "gain": -3, "pitch": 2},
+                {"from": "flight", "at": 0.14, "source": "glass/608677", "startAt": "peak", "len": 0.15, "gain": -9, "hp": 1000},
+                {"from": "flight", "source": "suck/523230", "len": 0.45, "gain": -12, "pitch": 3, "fadeOut": 0.2}
+              ],
+              "impact": [
+                {"from": "impact", "shot": 0, "source": "ice-crack/342546", "startAt": "peak", "len": 0.16, "gain": -4, "pitch": 2},
+                {"from": "impact", "shot": 0, "source": "punch/276600", "startAt": "peak", "len": 0.25, "gain": -5},
+                {"from": "impact", "shot": 1, "source": "ice-crack/342546", "startAt": "peak", "len": 0.16, "gain": -4, "pitch": 4},
+                {"from": "impact", "shot": 1, "source": "punch/276600", "startAt": "peak", "len": 0.25, "gain": -5, "pitch": 2},
+                {"from": "impact", "shot": 2, "source": "ice-crack/263925", "startAt": "peak", "len": 0.4, "gain": -2},
+                {"from": "impact", "shot": 2, "source": "punch/517744", "startAt": "peak", "len": 0.5, "gain": -2, "pitch": -2},
+                {"from": "impact", "shot": 2, "source": "metal-stress/697748", "len": 0.5, "gain": -10, "fadeOut": 0.35},
+                {"from": "impact", "shot": 2, "synth": "sub", "hz": [130, 40], "len": 0.5, "gain": -7}
+              ]
+            },
+            "eldritch-blast": {
+              "cast": [
+                {"from": "start", "source": "suck/75329", "tailOf": "peak", "len": 0.6, "gain": -4, "endsAt": 0.16},
+                {"from": "flight", "source": "cloth-rip/266190", "startAt": "peak", "len": 0.45, "gain": -2, "pitch": -3, "fadeOut": 0.2},
+                {"from": "flight", "source": "ice-crack/342546", "startAt": "peak", "len": 0.4, "gain": -3, "pitch": -4},
+                {"from": "flight", "source": "metal-stress/697748", "len": 0.6, "gain": -8, "pitch": -4, "fadeOut": 0.3},
+                {"from": "flight", "synth": "sub", "hz": [200, 40], "len": 0.4, "gain": -6}
+              ],
+              "impact": [
+                {"from": "impact", "source": "ice-crack/263925", "startAt": "peak", "len": 0.8, "gain": 0, "pitch": -5, "fadeOut": 0.4},
+                {"from": "impact", "source": "metal-stress/697748", "len": 1.2, "gain": -5, "pitch": -9, "fadeOut": 0.8},
+                {"from": "impact", "source": "glass/608677", "startAt": "peak", "len": 0.5, "gain": -8, "fadeOut": 0.2},
+                {"from": "impact", "source": "low-boom/882994", "len": 1.2, "gain": -5, "pitch": -4, "lp": 300, "fadeOut": 0.7},
+                {"from": "impact", "synth": "sub", "hz": [90, 30], "len": 0.9, "gain": -5}
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

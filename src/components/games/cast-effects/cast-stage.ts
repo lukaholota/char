@@ -6,6 +6,7 @@ import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import type { PlacedToken } from "../MapTokenSlot";
 import { findAttacker } from "./find-attacker";
+import type { CastSounds } from "../world3d/sound/flat-cast-sounds";
 import { paintCalmShow } from "./paint-calm";
 import { PAINT_LAYERS, type Painting } from "./painting";
 import { readTokenFace } from "./read-token-face";
@@ -31,7 +32,7 @@ const REHEARSED_MS = [0, 60, 130, 220, 340, 480, 650, 850, 1100, 1400];
 const isMediaOn = (query: string) => window.matchMedia(query).matches;
 
 /// Грає закляття поверх мапи. Поки грати нічого, не працює жоден кадр і не існує жодне полотно.
-export function openCastStage(hosts: StageHosts, readScene: () => StageScene | null) {
+export function openCastStage(hosts: StageHosts, readScene: () => StageScene | null, sounds: CastSounds | null) {
   const canvases = createStageCanvases(hosts);
   let rehearsal: CanvasRenderingContext2D | null = null;
   let playing: Playing[] = [], arrivals: Arrival[] = [], frame = 0;
@@ -53,6 +54,7 @@ export function openCastStage(hosts: StageHosts, readScene: () => StageScene | n
     const isCalm = isMediaOn("(prefers-reduced-motion: reduce)");
     const paintings = isCalm ? paintCalmShow(show) : paintShow(show);
     if (!paintings.length) return;
+    sounds?.play(show, metersWide);
     const startedAt = performance.now();
     playing.push({ seq: show.seed, startedAt, endsAt: startedAt + Math.max(...paintings.map((painting) => painting.startsAt + painting.lasts)), metersWide, paintings, ahead: planRehearsal(paintings), carrier: show.isCarried ? show.source : null, shift: { x: 0, y: 0 } });
     if (!frame) frame = requestAnimationFrame(draw);
@@ -98,6 +100,7 @@ export function openCastStage(hosts: StageHosts, readScene: () => StageScene | n
       arrivals.push({ seq: beat.seq, show: shown, from: show.source!, metersWide: map.metersWide, until: performance.now() + ARRIVAL_WAIT_MS });
     },
     cancel: (seq: number) => {
+      sounds?.cancel(seq);
       playing = playing.filter((show) => show.seq !== seq);
       arrivals = arrivals.filter((arrival) => arrival.seq !== seq);
     },
@@ -170,7 +173,10 @@ function findLastStrike(event: GameRollEventView, events: readonly GameRollEvent
 const isSameCast = (previous: Beat, beat: Beat) => isFollowUp(previous, beat) && previous.cue?.spell === beat.cue?.spell;
 
 /// Кроки прибуття стоять у точці `center`; усе інше належить місцю, звідки пішли.
-const keepSteps = (show: CastShow, isArrival: boolean): CastShow => ({ ...show, presentation: { ...show.presentation, steps: show.presentation.steps.filter((step) => ("place" in step && step.place === "center") === isArrival) } });
+const keepSteps = (show: CastShow, isArrival: boolean): CastShow => {
+  const isHere = (item: object) => ("place" in item && item.place === "center") === isArrival;
+  return { ...show, presentation: { ...show.presentation, steps: show.presentation.steps.filter(isHere), sounds: show.presentation.sounds.filter(isHere) } };
+};
 
 /// Замах уже відбувся: прибуття починається з самого влучання.
 function startNow(show: CastShow): CastShow {

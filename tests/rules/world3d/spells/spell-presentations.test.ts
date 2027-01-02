@@ -198,7 +198,8 @@ describe("типовий показ", () => {
   it("відоме заклинання має перевагу над типом шкоди", () => {
     const own = findSpellPresentation("RULES_2014", "fireball")!;
     const shown = findPresentation({ ...base, spell: "fireball", damageType: "COLD" });
-    expect(shown).toMatchObject({ palette: own.palette, sounds: own.sounds });
+    expect(shown).toMatchObject({ palette: own.palette });
+    expect(shown.sounds.map(({ name }) => name)).toEqual(["spell.fireball.cast", "spell.fireball.impact"]);
     expect(shown.steps.slice(0, own.steps.length)).toEqual(own.steps);
     expect(findPresentation({ ...base, ruleset: "RULES_2024", spell: "counterspell", damageType: null }).windupMs).toBe(460);
   });

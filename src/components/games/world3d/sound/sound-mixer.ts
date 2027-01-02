@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import { findAudioContext } from "@/lib/components/game/play-roll-chime";
 import { decodeSound, findAmbientUrl } from "@/lib/components/game/scene-sounds";
 import type { AmbientSoundKey, OwnSoundKey } from "@/rules/game-atmosphere";
+import { findLoopSeconds, findSoundUrl } from "@/rules/world3d/spells/spell-sounds";
 import { CLIPS, CLIPS_FILE, LOOP_LAP, LOOPS, type ClipName, type LoopName } from "./sound-catalog";
 import { findGain, SOUND_BUSES, useSoundLevels, type SoundBus } from "./sound-levels";
 
@@ -28,14 +29,21 @@ const THUD_SECONDS = 0.22;
 const THUD_GAP_SECONDS = 0.12;
 /// Файл, що не дійшов, просимо знову, а не мовчимо до кінця сеансу.
 const RETRY_SECONDS = 20;
+/// Записи заклять вантажаться по одному: стільки розкодованих тримаємо (≈40 МБ).
+const MOST_FILES = 32;
+/// Удар по кількох цілях водночас звучить один раз, а не гуркотом.
+const SAME_FILE_SECONDS = 0.12;
+/// Запис, що спізнився більше, уже не про цю подію.
+const LATE_SECONDS = 1;
 /// Кліпи зведено з запасом на кілька голосів разом; стискач тримає вершину.
 const MAKEUP = 2.4;
 
-export type VoiceProps = { bus: SoundBus; at: Vector3 | null; gain: number; delay: number };
+export type VoiceProps = { bus: SoundBus; at: Vector3 | null; gain: number; delay: number; fadeIn?: number };
+const decodedFiles = new Map<string, Promise<AudioBuffer | null>>();
 /// Кліпи лишаються між відвідинами: повторний вхід звучить одразу. Петлі довші, їх береже кеш браузера.
 let readyClips: AudioBuffer | null = null;
 /// Одна петля на звук: сусідні зони з тим самим записом не множать голосів.
-export type AmbienceName = LoopName | `zone-${AmbientSoundKey | OwnSoundKey}`;
+export type AmbienceName = LoopName | `zone-${AmbientSoundKey | OwnSoundKey}` | `spell:${string}`;
 type Loop = { source: AudioBufferSourceNode; gain: GainNode; panner: StereoPannerNode };
 
 /// Увесь граф звуку світу: клацання йдуть із одного файлу, петлі — по одній на назву. Нічого не вантажить до першого жесту й до begin().
@@ -49,6 +57,7 @@ export class SoundMixer {
   private readonly loops = new Map<AmbienceName, Loop | null>();
   private readonly retryAt = new Map<AmbienceName, number>();
   private readonly lastTakes = new Map<ClipName, number>();
+  private readonly fileStarts = new Map<string, number>();
   private readonly recent = new Map<ClipName, { startAt: number; at: Vector3 }>();
   private readonly off = new AbortController();
   private readonly offLevels: () => void;
@@ -92,6 +101,22 @@ export class SoundMixer {
     if (this.hasBegun) return;
     this.hasBegun = true;
     this.applyLevels();
+  }
+
+  /// Кліп зі спільного файлу або окремий запис закляття; повертає скасування.
+  play(name: string, props: VoiceProps): () => void {
+    if (isClipName(name)) return this.playClip(name, props);
+    const url = findSoundUrl(name);
+    return url ? this.playFile(url, findLoopSeconds(name), props) : keepSilent;
+  }
+
+  /// Записи, що от-от знадобляться, щоб каст не чекав на мережу.
+  preload(names: readonly (string | null)[]) {
+    if (!this.isAudible) return;
+    for (const name of names) {
+      const url = name && findSoundUrl(name);
+      if (url) void this.readFile(url);
+    }
   }
 
   /// Повертає скасування саме цього голосу.
@@ -177,8 +202,42 @@ export class SoundMixer {
     return this.startVoice(source, props, () => source.start(now));
   }
 
-  private startVoice(source: AudioBufferSourceNode, { bus, at, gain }: VoiceProps, start: () => void) {
-    const level = new GainNode(this.audio, { gain: gain * this.findFalloff(at, 0.8) });
+  private playFile(url: string, loopSeconds: number | null, props: VoiceProps) {
+    if (!this.hasBegun || !this.isAudible) return keepSilent;
+    const startAt = this.audio.currentTime + props.delay;
+    if (loopSeconds === null && Math.abs((this.fileStarts.get(url) ?? -Infinity) - startAt) < SAME_FILE_SECONDS) return keepSilent;
+    this.fileStarts.set(url, startAt);
+    let isCancelled = false;
+    let cancel: () => void = keepSilent;
+    void this.readFile(url).then((buffer) => {
+      const isLate = loopSeconds === null && this.audio.currentTime - startAt > LATE_SECONDS;
+      if (!buffer || isCancelled || isLate || !this.isAudible || this.voices.size >= MOST_VOICES[props.bus]) return;
+      const loop = loopSeconds === null ? {} : { loop: true, loopStart: LOOP_LAP, loopEnd: LOOP_LAP + loopSeconds };
+      const source = new AudioBufferSourceNode(this.audio, { buffer, ...loop });
+      const due = Math.max(startAt, this.audio.currentTime);
+      cancel = this.startVoice(source, { ...props, delay: due - this.audio.currentTime }, () => source.start(due, loopSeconds === null ? 0 : LOOP_LAP));
+    });
+    return () => {
+      isCancelled = true;
+      this.fileStarts.delete(url);
+      cancel();
+    };
+  }
+
+  private readFile(url: string): Promise<AudioBuffer | null> {
+    const known = decodedFiles.get(url);
+    if (known) return known;
+    const reading = this.load(url, (bytes) => decodeSound(this.audio, bytes));
+    decodedFiles.set(url, reading);
+    if (decodedFiles.size > MOST_FILES) decodedFiles.delete(decodedFiles.keys().next().value!);
+    void reading.then((buffer) => buffer ?? decodedFiles.delete(url));
+    return reading;
+  }
+
+  private startVoice(source: AudioBufferSourceNode, { bus, at, gain, delay, fadeIn }: VoiceProps, start: () => void) {
+    const loudness = gain * this.findFalloff(at, 0.8);
+    const level = new GainNode(this.audio, { gain: fadeIn ? 0 : loudness });
+    if (fadeIn) level.gain.setTargetAtTime(loudness, this.audio.currentTime + delay, fadeIn / 3);
     const tail = at ? new StereoPannerNode(this.audio, { pan: this.findPan(at) }) : level;
     source.connect(level);
     if (tail !== level) level.connect(tail);
@@ -228,6 +287,11 @@ export class SoundMixer {
   }
 
   private async loadLoop(name: AmbienceName): Promise<{ buffer: AudioBuffer | null; from: number; seconds: number }> {
+    if (name.startsWith("spell:")) {
+      const sound = name.slice("spell:".length);
+      const url = findSoundUrl(sound);
+      return { buffer: url ? await this.readFile(url) : null, from: LOOP_LAP, seconds: findLoopSeconds(sound) ?? 0 };
+    }
     if (name in LOOPS) {
       const { file, seconds } = LOOPS[name as LoopName];
       return { buffer: await this.load(FOLDER + file, (bytes) => decodeSound(this.audio, bytes)), from: LOOP_LAP, seconds };
@@ -295,6 +359,7 @@ export class SoundMixer {
 
 const ORIGIN = new Vector3();
 const keepSilent = () => undefined;
+const isClipName = (name: string): name is ClipName => name in CLIPS;
 
 function glide(audio: AudioContext, value: AudioParam, goal: number) {
   value.setTargetAtTime(goal, audio.currentTime, GLIDE_SECONDS / 3);

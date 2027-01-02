@@ -1,0 +1,37 @@
+{
+  "models": { "net-small": { "dit": "sm-sfx", "decoder": "same-s" }, "net-medium": { "dit": "medium", "decoder": "same-l" } },
+  "seeds": [11, 12, 13],
+  "hybrid": { "model": "net-medium", "noise": 0.6, "seed": 11 },
+  "seconds": { "prepare": 3, "aim": 6, "cast": 3, "impact": 5 },
+  "families": {
+    "fire": "TrackType: SFX, dangerous fire magic made of real burning fuel, close microphone, dry and heavy, cinematic film sound design.",
+    "force": "TrackType: SFX, deadly dark force magic, heavy low end, tearing electrical energy, close and dry, cinematic film sound design."
+  },
+  "spells": {
+    "fireball": {
+      "prepare": { "keep": 1.8, "prompt": "Flames igniting and gathering between two hands, a gas burner catching, crackling that grows louder and denser." },
+      "aim": { "prompt": "A contained ball of fire burning steadily in place, deep roaring flame with constant crackling, no explosion." },
+      "cast": { "keep": 0.9, "prompt": "A large fireball thrown, a sharp burst of compressed gas and a fast deep whoosh of flames rushing away." },
+      "impact": { "keep": 2.8, "prompt": "A huge fireball explosion, sharp crack, deep booming body, roaring flames rolling outward, burning debris tail." }
+    },
+    "fire-bolt": {
+      "prepare": { "keep": 1.8, "prompt": "A small flame igniting at a fingertip, a short gas catch and light crackling that grows." },
+      "aim": { "prompt": "A small flame burning steadily, soft hissing fire with light crackling, no explosion." },
+      "cast": { "keep": 0.6, "prompt": "A small bolt of fire shot forward, a short sharp whoosh of flame." },
+      "impact": { "keep": 1.2, "prompt": "A small fire bolt hitting a target, a short punchy fiery burst with sizzling crackle." }
+    },
+    "magic-missile": {
+      "shots": 3,
+      "prepare": { "keep": 1.8, "prompt": "Dark energy sucked inward and condensing, a rising electrical strain with low rumble, no tones." },
+      "aim": { "prompt": "Contained dark energy straining in place, low vibrating rumble with tearing electrical crackle, steady." },
+      "cast": { "keep": 0.4, "prompt": "One single fast dart of force launched, a short violent snap and tearing hiss." },
+      "impact": { "keep": 0.9, "prompt": "One single dart of force striking a body, a hard dull punch with a short electrical crack." }
+    },
+    "eldritch-blast": {
+      "prepare": { "keep": 1.8, "prompt": "Otherworldly energy being torn open, slow deep charge building with groaning metal strain and electrical crackle." },
+      "aim": { "prompt": "A held plasma cannon charge, deep pulsing electrical hum with unstable crackling, steady." },
+      "cast": { "keep": 0.9, "prompt": "A plasma cannon firing a heavy beam of dark energy, violent release, deep thump and tearing discharge." },
+      "impact": { "keep": 1.5, "prompt": "A beam of dark force slamming into a target, massive blunt detonation, plasma sizzle and a short low tail." }
+    }
+  }
+}

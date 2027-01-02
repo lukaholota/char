@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { listCueSounds } from "@/components/games/world3d/effects/cue-sounds";
+import { findSoundUrl } from "@/rules/world3d/spells/spell-sounds";
 import type { EffectCue, EffectOutcome } from "@/components/games/world3d/effects/effect-cue";
 import { findStepSound } from "@/components/games/world3d/sound/find-step-sound";
 import { CLIPS, CLIPS_FILE, LOOPS } from "@/components/games/world3d/sound/sound-catalog";
@@ -38,24 +39,24 @@ describe("Звуки показу", () => {
 
   it("різні результати одного закляття звучать кожен на своїй цілі", () => {
     const sounds = listCueSounds(buildCue("eldritch-blast", ["hit", "miss", "hit"]));
-    expect(sounds.filter(({ name }) => name === "eldritch-hit").map(({ at }) => at?.x)).toEqual([0, 2]);
+    expect(sounds.filter(({ name }) => name === "spell.eldritch-blast.impact").map(({ at }) => at?.x)).toEqual([0, 2]);
     expect(sounds.filter(({ name }) => name === "spell-pass").map(({ at }) => at?.x)).toEqual([1]);
-    expect(sounds.filter(({ name }) => name === "eldritch-launch")).toHaveLength(1);
+    expect(sounds.filter(({ name }) => name === "spell.eldritch-blast.cast")).toHaveLength(1);
   });
 
   it("стріли влучають одна за одною, а вибух області звучить раз на всіх", () => {
-    const notes = listCueSounds(buildCue("magic-missile", ["hit", "hit", "hit"])).filter(({ name }) => name === "missile-note").map(({ delay = 0 }) => delay);
+    const notes = listCueSounds(buildCue("magic-missile", ["hit", "hit", "hit"])).filter(({ name }) => name === "spell.magic-missile.impact").map(({ delay = 0 }) => delay);
     expect(notes).toEqual([...new Set(notes)].sort((left, right) => left - right));
     expect(notes).toHaveLength(3);
-    const countHits = (spell: string, dice?: number) => listNames(buildCue(spell, ["hit"], { dice })).filter((name) => name === "missile-note" || name === "eldritch-hit").length;
+    const countHits = (spell: string, dice?: number) => listNames(buildCue(spell, ["hit"], { dice })).filter((name) => name === "spell.magic-missile.impact" || name === "spell.eldritch-blast.impact").length;
     expect([countHits("magic-missile", 3), countHits("magic-missile", 5), countHits("magic-missile"), countHits("eldritch-blast", 2)]).toEqual([3, 5, 1, 1]);
     const volume: EffectCue["volume"] = { shape: "sphere", origin: [0, 0, 9000], sizeFeet: 20 };
-    expect(listNames(buildCue("fireball", ["hit", "saved", "saved"], { volume })).filter((name) => name === "fire-burst")).toHaveLength(1);
+    expect(listNames(buildCue("fireball", ["hit", "saved", "saved"], { volume })).filter((name) => name === "spell.fireball.impact")).toHaveLength(1);
   });
 
   it("усі назви є в каталозі", () => {
     const cues = [null, "fire-bolt"].flatMap((spell) => ["SLASHING", "PIERCING", "BLUDGEONING", "FIRE", "COLD", "LIGHTNING", "THUNDER", "ACID", "POISON", "NECROTIC", "RADIANT", "FORCE", "PSYCHIC", null].flatMap((damageType) => (["hit", "miss", "healed"] as const).map((outcome) => buildCue(spell, [outcome], { damageType }))));
-    expect(cues.flatMap(listNames).filter((name) => !(name in CLIPS))).toEqual([]);
+    expect(cues.flatMap(listNames).filter((name) => !(name in CLIPS) && !findSoundUrl(name))).toEqual([]);
     const named = PRESENTED_SPELLS.flatMap((spell) => (["RULES_2014", "RULES_2024"] as const).flatMap((ruleset) => findSpellPresentation(ruleset, spell)!.sounds.map(({ name }) => name)));
     expect(named.filter((name) => !(name in CLIPS))).toEqual([]);
   });

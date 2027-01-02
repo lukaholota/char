@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cancelAreaCast } from "@/lib/components/game/area-cast";
@@ -73,6 +74,9 @@ import { useTokenSelection } from "./TokenTransformControls";
 import { SelectedTokenPanel } from "./SelectedTokenPanel";
 import { TokenElevationRow, useTokenElevations } from "./TokenElevation";
 import { MapHints } from "./MapHints";
+
+const SoundPanel = dynamic(() => import("./world3d/sound/SoundPanel").then((module) => module.SoundPanel), { ssr: false });
+const SpellSoundRows = dynamic(() => import("./world3d/sound/SoundPanel").then((module) => module.SpellSoundRows), { ssr: false });
 
 type Point = { clientX: number; clientY: number };
 export type MapBoardProps = {
@@ -283,7 +287,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     : tool === "atmosphere" && canEditScene ? <AtmospherePanel view={view} onClose={() => changeTool(null)} />
     : tool === "summon" ? <SummonPanel sessionId={view.id} findPosition={findViewCentre} onClose={() => changeTool(null)} />
     : tool === "place" && canEditScene ? <HeroPlacementPanel view={view} placement={placement} creatures={creatures.tray} findViewCentre={findViewCentre} onClose={() => changeTool(null)} />
-    : tool === "sounds" && canEditScene ? <SoundsPanel view={view} onClose={() => changeTool(null)} />
+    : tool === "sounds" ? (canEditScene ? <SoundsPanel view={view} onClose={() => changeTool(null)}><SpellSoundRows /></SoundsPanel> : <SoundPanel isFlat view={view} onClose={() => changeTool(null)} />)
     : tool === "grid" ? <GridPanel grid={grid} aspect={aspect} isSaving={gridDraft.isSaving} onChange={gridDraft.changeGrid} tool={gridTool} onClose={() => changeTool(null)} />
     : tool === "view" ? <ViewPanel hasGrid={grid !== null} tokenScale={tokenScale} onTokenScaleChange={onTokenScaleChange} heroNames={heroNames} creatureNames={creatures.names} cutoutOutline={cutoutOutline} partyPortraits={partyPortraits} weather={atmosphere.weather === "none" ? null : { isOn: isWeatherShown, onChange: changeWeatherShown }} waterMotion={terrain.waterMotion} onClose={() => changeTool(null)} />
     : groupPanel ? groupPanel

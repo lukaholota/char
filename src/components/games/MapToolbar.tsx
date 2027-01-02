@@ -20,7 +20,7 @@ const TOOLS: Array<{ tool: MapTool; label: string; icon: LucideIcon; isGmOnly?: 
   { tool: "draw", label: "Малювання", icon: PencilLine },
   { tool: "text", label: "Текст", icon: Type },
   { tool: "place", label: "Розмістити", icon: MapPinned, isGmOnly: true },
-  { tool: "sounds", label: "Звуки", icon: Volume2, isGmOnly: true },
+  { tool: "sounds", label: "Звуки", icon: Volume2 },
   { tool: "objects", label: "Обʼєкти", icon: Package, isGmOnly: true, startsGroup: true },
   { tool: "terrain", label: "Місцевість", icon: Paintbrush, isGmOnly: true },
   { tool: "walls", label: "Стіни", icon: BrickWall, isGmOnly: true },

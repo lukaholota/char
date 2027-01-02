@@ -24,10 +24,12 @@ export function CastEffectsLayer({ boardRef, viewportRef, ...scene }: Props) {
   useEffect(() => {
     let isOpen = true, lastSeq = findNewestSeq();
     const readScene = (): StageScene | null => (boardRef.current && viewportRef.current ? { ...sceneRef.current, board: boardRef.current, viewport: viewportRef.current } : null);
+    /// Відкриваємо одразу, а не з першим кастом: інакше перше заклинання звучить глухим ударом, поки кліпи в дорозі.
+    const soundsReady = import("../world3d/sound/flat-cast-sounds").then(({ openCastSounds }) => openCastSounds(), () => null);
     const openStage = async () => {
-      const { openCastStage } = await import("./cast-stage");
+      const [{ openCastStage }, sounds] = await Promise.all([import("./cast-stage"), soundsReady]);
       const [ground, air, top] = [groundRef.current, airRef.current, topRef.current];
-      if (isOpen && ground && air && top) stageRef.current ??= openCastStage({ ground, air, top }, readScene);
+      if (isOpen && ground && air && top) stageRef.current ??= openCastStage({ ground, air, top }, readScene, sounds);
       return isOpen ? stageRef.current : null;
     };
     const stopListening = useGameSessionLiveStore.subscribe(({ events, liveFromSeq, sessionId: liveSessionId }, before) => {
@@ -41,6 +43,7 @@ export function CastEffectsLayer({ boardRef, viewportRef, ...scene }: Props) {
     });
     return () => {
       isOpen = false;
+      void soundsReady.then((sounds) => sounds?.close());
       stopListening();
       stageRef.current?.close();
       stageRef.current = null;

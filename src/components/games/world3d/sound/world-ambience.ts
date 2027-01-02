@@ -1,10 +1,15 @@
 import { MathUtils, Vector3 } from "three";
+import { toEntitySlug } from "@/lib/slug-utils";
 import { AMBIENT_SOUNDS } from "@/rules/game-atmosphere";
 import { findLitSettings, isLightOn, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
 import { BLOCKS_EFFECT } from "@/rules/world3d/solids";
 import { EAR_MM, findHeardZones, hasEcho } from "@/rules/world3d/sound-zones";
 import type { WorldSpace } from "@/rules/world3d/space";
+import { findChoiceLook } from "@/rules/world3d/spells/choice-looks";
+import { findSpellSound } from "@/rules/world3d/spells/spell-sounds";
 import type { Vec3Mm } from "@/rules/world3d/units";
+import type { ZoneView } from "@/rules/world3d/zones";
+import { findVolumeCenter } from "../effects/effect-stage";
 import { isRunningWater } from "./find-step-sound";
 import { LOOPS, type LoopName } from "./sound-catalog";
 import { findGain } from "./sound-levels";
@@ -35,17 +40,28 @@ export function listAmbientSources({ nodes }: WorldDocument, runtime: WorldRunti
   });
 }
 
-export function playAmbience(mixer: SoundMixer, sources: readonly Source[], { settings: worldSettings, nodes }: WorldDocument, runtime: WorldRuntime, space: WorldSpace, target: Vector3, hasRoomRain: boolean) {
+export function playAmbience(mixer: SoundMixer, sources: readonly Source[], { settings: worldSettings, nodes }: WorldDocument, runtime: WorldRuntime, space: WorldSpace, target: Vector3, hasRoomRain: boolean, castZones: ReturnType<typeof listCastZoneSounds>) {
   const settings = findLitSettings(worldSettings, runtime);
   const ear = target.clone().setY(target.y + EAR_METERS);
   const cover = findCover(space, ear);
-  const wanted = new Map<AmbienceName, Wanted>([...findPlaceSounds(space, sources, ear), ...findZoneSounds(space, nodes, target)]);
+  const wanted = new Map<AmbienceName, Wanted>([...findPlaceSounds(space, sources, ear), ...findZoneSounds(space, nodes, target), ...castZones]);
   const isRaining = settings.weather === "rain" && !settings.isUnderground && !hasRoomRain;
   if (isRaining) wanted.set("rain", { gain: cover === null ? 0.8 : 0.18 * FLOOR_SHARE ** cover, at: null });
   if (isRaining && cover !== null) wanted.set("roof", { gain: 0.75 * FLOOR_SHARE ** cover, at: null });
   if (!settings.isUnderground) wanted.set("wind", { gain: (settings.windPercent / 100) * (cover === null ? 0.7 : 0.15), at: null });
   new Set([...AMBIENCE_NAMES, ...wanted.keys(), ...mixer.listLoopNames()]).forEach((name) => mixer.setLoop(name, wanted.get(name) ?? null));
   mixer.setEcho(hasEcho(nodes, toMm(target)) ? CAVE_ECHO : cover !== null || settings.isUnderground ? INDOOR_ECHO : 0);
+}
+
+const CAST_ZONE_GAIN = 0.7;
+
+/// Закляття, що лишилось на полі, гуде з середини своєї зони, поки стоїть.
+export function listCastZoneSounds(zones: readonly Pick<ZoneView, "spell" | "choice" | "ruleset" | "volume">[]): [AmbienceName, Wanted][] {
+  return zones.flatMap(({ spell, choice, ruleset, volume }): [AmbienceName, Wanted][] => {
+    const slug = toEntitySlug(spell);
+    const sound = findSpellSound(slug, "sustain", findChoiceLook(ruleset, slug, choice)?.damageType);
+    return sound ? [[`spell:${sound}`, { gain: CAST_ZONE_GAIN, at: findVolumeCenter(volume) }]] : [];
+  });
 }
 
 /// null — просто неба; інакше скільки перекриттів між вухом і дахом.

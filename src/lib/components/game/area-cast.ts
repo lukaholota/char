@@ -17,7 +17,7 @@ import { findZoneForm } from "./zone-orders";
 
 export type CastArea = { name: string; shape: AreaShape; sizeFeet: number };
 /// show — закляття без кидка: замість кубиків стіл побачить його в поставленій зоні.
-export type AreaCast = { sessionId: number; roll: DiceRollContext; area: CastArea; isPlaced: boolean; spending?: AimSpending; show?: (area: AreaPlacement, targets: RollTargets) => void };
+export type AreaCast = { sessionId: number; roll: DiceRollContext; engName?: string; area: CastArea; isPlaced: boolean; spending?: AimSpending; show?: (area: AreaPlacement, targets: RollTargets) => void };
 
 const spellLists = new Map<string, Promise<AreaSpellList | null>>();
 const readyMapBoards = new Map<number, number>();
@@ -79,7 +79,7 @@ export async function startShownAreaCast(engName: string, { spending, show }: Pi
   const sessionId = findMapRoomId({ needsGrid: true });
   const area = sessionId === null ? null : await findListedArea(sessionId, engName);
   if (sessionId === null || !area) return false;
-  openAreaCast({ sessionId, roll: { title: area.name, actions: [] }, area, isPlaced: false, spending, show });
+  openAreaCast({ sessionId, roll: { title: area.name, actions: [] }, engName, area, isPlaced: false, spending, show });
   return true;
 }
 
