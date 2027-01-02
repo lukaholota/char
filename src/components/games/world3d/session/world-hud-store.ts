@@ -17,7 +17,8 @@ export type PlanCard = { costMm: number; leftMm: number | null; riseMm: number; 
 /// waiting — іде бій, а хід не ваш; helpless — герой не може діяти: сервер до речі не пустить, хоч би як близько вона була.
 export type ThingReach = "near" | "far" | "waiting" | "helpless";
 type Member = { key: string; name: string };
-export type GroupCard = { members: readonly Member[]; others: readonly Member[]; hasGoal: boolean; canGo: boolean };
+type Walker = Member & { persId: number | null; creatureId: number | null };
+export type GroupCard = { members: readonly Walker[]; others: readonly Member[]; hasGoal: boolean; canGo: boolean };
 export type TargetCard = { name: string; facts: string[]; cover?: string | null; advantages: string[]; disadvantages: string[]; warnings: string[] };
 export type Candidate = { id: string; label: string; note: string | null };
 /// moveFeet — на скільки футів за раз іде зона, що вже стоїть; null — її лише ставлять. warning не заважає підтвердити: рішення за майстром.

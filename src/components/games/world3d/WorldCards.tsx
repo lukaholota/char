@@ -13,6 +13,7 @@ import { formatFeet } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { GameAvatar } from "../GameAvatar";
 import { Segmented, Stepper, ToolPanel } from "../MapToolbar";
+import { useShareMapPick } from "../CombatTracker";
 import { frameDuel } from "./actors/frame-duel";
 import { listWorldPeople, type WorldPerson } from "./actors/people";
 import { BudgetButtons } from "./BudgetButtons";
@@ -205,6 +206,7 @@ function PlanNotes({ plan, notes }: { plan: PlanCard; notes: (string | null)[] }
 
 function GroupPanel({ group, isBusy, session }: { group: GroupCard; isBusy: boolean; session: WorldSession }) {
   const { hands } = session;
+  useShareMapPick({ persIds: group.members.flatMap(({ persId }) => persId ?? []), creatureIds: group.members.flatMap(({ creatureId }) => creatureId ?? []) });
   const act = (change: () => void) => () => { change(); session.wake(); };
   const hint = group.members.length < 2 ? "Додайте ще когось: торкніться фігурки чи імені" : group.hasGoal ? "Тіні показують, де стануть" : "Торкніться місця збору";
   const chip = "flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm";

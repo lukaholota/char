@@ -215,7 +215,7 @@ const SHORT_LETTERS = 7;
 
 /// Перше слово, а номер лишаємо: «Гоблін-лучник 2» і «Гоблін-лучник 3» мають різнитися.
 export function shortenName(name: string): string {
-  const [first = "", ...rest] = name.trim().split(/[\s-]+/);
+  const [first = "", ...rest] = name.trim().split(/[\s,-]+/);
   const word = first.length > SHORT_LETTERS ? `${first.slice(0, SHORT_LETTERS - 1)}…` : first;
   const number = rest.at(-1)?.match(/^\d+$/)?.[0];
   return number ? `${word} ${number}` : word;

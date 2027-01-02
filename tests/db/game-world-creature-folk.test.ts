@@ -67,6 +67,21 @@ describe("людиноподібна істота стоїть тілом гер
     expect(await findShown(mill, mill.player.id, creatureId)).toMatchObject({ look: null, creature: creatureLook });
   });
 
+  it("вигляд героя, даний істоті, сильніший за типове тіло й модель виду; картинка майстра ховає і його", async () => {
+    const { mill, creatureId, folk } = await openYard();
+    const own = { ...folk, body: { ...folk.body, heightCm: folk.body.heightCm + 30 } };
+    await prisma.gameWorldActor.updateMany({ where: { creatureId }, data: { creatureLook: own } });
+    for (const key of ["goblin", "wolf"]) {
+      await prisma.gameMapCreature.update({ where: { id: creatureId }, data: { creatureKey: key } });
+      const shown = await findShown(mill, mill.player.id, creatureId);
+      expect(shown.look).toEqual(own);
+      expect(shown).not.toHaveProperty("creature");
+    }
+    await prisma.userTokenImage.create({ data: { userId: mill.gm.id, imageKey: "tokens/mask.webp" } });
+    await setMapCreatureImage(mill.sessionId, mill.gm.id, creatureId, "tokens/mask.webp");
+    expect((await findShown(mill, mill.player.id, creatureId)).look).toBeNull();
+  });
+
   it("завантажена модель сильніша за типове тіло", async () => {
     const { mill, creatureId } = await openYard();
     const { id: assetId } = await prisma.worldAsset.create({ data: { ownerUserId: mill.gm.id, purpose: "creature", name: "Модель", author: "Автор", license: "own", rightsConfirmedAt: new Date(), currentVersion: 1 } });

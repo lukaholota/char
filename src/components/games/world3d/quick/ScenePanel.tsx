@@ -50,6 +50,16 @@ function WorldRows({ session, hud, edit }: { session: WorldSession; hud: WorldHu
           <WeatherPicker worldWeather={settings.weather} chosenWeather={runtime.weather} edit={edit} />
         </>
       )}
+      <Rows title="Групи обʼєктів">
+        {groups.map(({ group, count, isHidden }) => {
+          const name = group ?? "Без групи";
+          const order = (next: boolean) => ({ kind: "group-hide" as const, group, isHidden: next });
+          return (
+            <Row key={`${isHidden}:${group}`} name={name} note={isHidden ? "сховано від усіх" : `обʼєктів: ${count}`} action={isHidden ? "Показати" : "Сховати"} label={`${isHidden ? "Показати" : "Сховати"} групу «${name}»`}
+              onClick={() => void edit.change(order(!isHidden), group === null ? null : { text: `${isHidden ? "Показано" : "Сховано"}: ${name}`, order: order(isHidden) })} />
+          );
+        })}
+      </Rows>
       {places.map(({ place, lights }) => (
         <Rows key={place} title={`Світло · ${place}`}>
           {lights.map(({ nodeId, name, level, at, isOn }) => {
@@ -63,16 +73,6 @@ function WorldRows({ session, hud, edit }: { session: WorldSession; hud: WorldHu
           })}
         </Rows>
       ))}
-      <Rows title="Групи обʼєктів">
-        {groups.map(({ group, count, isHidden }) => {
-          const name = group ?? "Без групи";
-          const order = (next: boolean) => ({ kind: "group-hide" as const, group, isHidden: next });
-          return (
-            <Row key={`${isHidden}:${group}`} name={name} note={isHidden ? "сховано від усіх" : `обʼєктів: ${count}`} action={isHidden ? "Показати" : "Сховати"} label={`${isHidden ? "Показати" : "Сховати"} групу «${name}»`}
-              onClick={() => void edit.change(order(!isHidden), group === null ? null : { text: `${isHidden ? "Показано" : "Сховано"}: ${name}`, order: order(isHidden) })} />
-          );
-        })}
-      </Rows>
       <Rows title="Поставлено під час гри">
         {live.map((thing) => (
           <Row key={thing.liveId} name={thing.name} action="Прибрати" label={`Прибрати «${thing.name}»`}

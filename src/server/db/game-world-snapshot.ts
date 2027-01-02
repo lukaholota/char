@@ -95,7 +95,7 @@ function findShownLook({ row: { member } }: WorldActor, suggestedLooks: SceneFac
 
 /// Рецепт видає вид істоти, тож діє те саме правило, що й для портрета на пласкій мапі: власна картинка майстра приховує стандартну від усіх.
 function findShownCreature(actor: WorldActor): CreatureRecipe | null {
-  if (actor.row.creature?.customImageKey) return null;
+  if (actor.row.creature?.customImageKey || parseHeroAppearance(actor.row.creatureLook)) return null;
   const own = checkRecipe(actor.row.creatureLook);
   return own.isReady ? own.recipe : findCreatureModel(findStatblockRef(actor)?.creatureKey, actor.size);
 }
@@ -103,7 +103,7 @@ function findShownCreature(actor: WorldActor): CreatureRecipe | null {
 /// Людиноподібна істота без власної моделі стоїть на полі тілом героя. Картинка й вирізана фігурка майстра лишаються його вибором.
 function findFolkLook({ row, size }: WorldActor): WorldActorView["look"] {
   if (!row.creature || row.creatureId === null || row.creature.customImageKey || row.creature.isCutout) return null;
-  return findCreatureFolk(row.creature.creatureKey, row.creatureId, size);
+  return parseHeroAppearance(row.creatureLook) ?? findCreatureFolk(row.creature.creatureKey, row.creatureId, size);
 }
 
 /// Шлях, пройдений невидимим, глядачам не дістається навіть після розкриття.

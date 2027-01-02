@@ -122,7 +122,7 @@ export class WorldGroup {
     const homeless = this.goal ? members.filter(({ key }) => !this.places.has(key)).map(({ person }) => person.name) : [];
     this.crampedNote = homeless.length ? `Тут не стане місця для всіх: ${homeless.join(", ")}` : null;
     hud.setState({
-      group: members.length ? { members: members.map(({ key, person }) => ({ key, name: person.name })), others: this.listOthers(), hasGoal: this.goal !== null, canGo: this.canGo() } : null,
+      group: members.length ? { members: members.map(({ key, person: { name, persId, creatureId } }) => ({ key, name, persId, creatureId })), others: this.listOthers(), hasGoal: this.goal !== null, canGo: this.canGo() } : null,
       problem: this.crampedNote ?? note,
     });
   }

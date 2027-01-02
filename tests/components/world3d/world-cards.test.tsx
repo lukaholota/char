@@ -7,6 +7,8 @@ import { WorldCards } from "@/components/games/world3d/WorldCards";
 import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
+const shareMapPick = vi.fn();
+vi.mock("@/components/games/CombatTracker", () => ({ useShareMapPick: (pick: unknown) => shareMapPick(pick) }));
 vi.mock("@/components/games/world3d/MechanismCards", () => ({ MechanismCards: () => null }));
 vi.mock("@/components/games/world3d/ZoneCards", () => ({ ZoneCards: () => null }));
 vi.mock("@/components/games/world3d/loot/LootRequests", () => ({ LootRequests: () => null }));
@@ -194,4 +196,12 @@ it("картка постановки каже, хто в руці, чому с�
   expect(screen.getByText(/стане фігурка з портретом/)).toBeTruthy();
   expect(screen.getByText(/Ставимо/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
+});
+
+it("вибраних разом у 3D-світі отримує кнопка «Почати бій»", () => {
+  const hud = createWorldHudStore();
+  const members = [{ key: "hero:3", name: "Арвен", persId: 20, creatureId: null }, { key: "creature:5", name: "Гнат", persId: null, creatureId: 5 }];
+  hud.setState({ group: { members, others: [], hasGoal: false, canGo: false } });
+  render(<WorldCards view={{ myRole: "GM", creatures: [], participants: [] } as unknown as GameSessionView} session={{ ...session, hands: { group: {} } } as unknown as WorldSession} hud={hud} sheet={SHEET} />);
+  expect(shareMapPick).toHaveBeenLastCalledWith({ persIds: [20], creatureIds: [5] });
 });
