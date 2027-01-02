@@ -1,3 +1,4 @@
+import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { findGroupPlaces, type StandingPlace } from "@/rules/world3d/movement/place";
 import { GROUP_LIMIT } from "@/rules/world3d/path";
@@ -84,7 +85,7 @@ export class WorldGroup {
     if (!this.isActive()) this.goal = null;
     const { problem } = this.kit.hud.getState();
     this.paint(problem === this.crampedNote ? null : problem);
-    if (isFighting) this.kit.hud.setState({ problem: IN_COMBAT });
+    if (isFighting && useGameSessionLiveStore.getState().view?.myRole !== "GM") this.kit.hud.setState({ problem: IN_COMBAT });
   }
 
   dispose() {

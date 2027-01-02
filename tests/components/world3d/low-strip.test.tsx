@@ -10,6 +10,7 @@ import { useMapTargetingStore, type MapTargeting } from "@/lib/components/game/m
 import type { GameSessionView } from "@/server/db/game-sessions";
 
 vi.mock("@/components/games/world3d/actors/frame-duel", () => ({ frameDuel: vi.fn() }));
+vi.mock("@/components/games/CombatTracker", () => ({ useShareMapPick: () => {} }));
 vi.mock("@/components/games/world3d/ZoneCards", () => ({ ZoneCards: () => null }));
 vi.mock("@/components/games/world3d/loot/LootRequests", () => ({ LootRequests: () => null }));
 vi.mock("@/components/games/world3d/loot/LootCard", () => ({ LootCard: () => null }));

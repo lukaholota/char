@@ -124,11 +124,12 @@ function describeSceneAudience({ members, viewedSceneId, activeSceneId }: GameSe
 }
 
 function PickHeroHint({ view }: { view: GameSessionView }) {
+  const isPickerBeside = useRoomTabStore((state) => !state.isSideFolded && (state.sideTab ?? "hero") === "hero");
   if (view.myRole !== "PLAYER" || view.myPersId !== null || view.isArchived) return null;
   return (
     <div className="m-2 mb-0 flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-900/60 py-1 pl-3 pr-1">
       <p className="min-w-0 flex-1 basis-40 text-sm text-slate-300">Оберіть персонажа — і на мапі зʼявиться ваш герой.</p>
-      <Button type="button" variant="outline" onClick={() => showRoomTab("hero")} className="h-11 gap-2 px-3">
+      <Button type="button" variant="outline" onClick={() => showRoomTab("hero")} className={cn("h-11 gap-2 px-3", isPickerBeside && "lg:hidden")}>
         <UserRound className="h-4 w-4" aria-hidden />
         Обрати
       </Button>

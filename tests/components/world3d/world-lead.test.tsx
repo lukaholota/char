@@ -362,6 +362,14 @@ describe("рух загону", () => {
     expect(fighting.hud.getState()).toMatchObject({ group: null, problem: "Загін ходить разом лише поза боєм" });
   });
 
+  it("майстру, чий вибір почав бій, пояснення про загін не показує", () => {
+    const { hands, hud } = openHands();
+    hands.gather("hero:1");
+    useGameSessionLiveStore.setState({ view: { myRole: "GM", viewedSceneId: 5, combat: { sceneId: 5 } } as never });
+    hands.refresh();
+    expect(hud.getState()).toMatchObject({ group: null, problem: null });
+  });
+
   it("у хід невидимого швидкий рух чекає підтвердження, а картка каже те саме, що й у будь-який чужий хід", () => {
     quick.isOn = true;
     startFight();
